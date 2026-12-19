@@ -28,7 +28,7 @@ Each item has a code (F = finding, P = plan step, Q = question, D = deviation fr
   README, writing_style.md (how to write a question, a short answer and an explanation) and the MCP tool table are updated too.
 - P13 `done`: Skill: `skills/flashcards-tree-setup/SKILL.md` adapted from knowledge-tree-setup, without the seed step.
 - P14 `done`: Tests in `test/` cover the deck, card and language invariants, the field limits, export, and publish, including the refusal on uncommitted changes (against a local bare repo).
-- P15 `todo` (needs the user: an outward-facing change on GitHub): Enable GitHub Pages on the repo: source is the `gh-pages` branch at the root (manual in Settings, or with `gh api`).
+- P15 `done`: Enable GitHub Pages on the repo: source is the `gh-pages` branch at the root (manual in Settings, or with `gh api`).
 
 ## Questions
 - Q1 `answered`: Node site generator (P9).
@@ -54,3 +54,4 @@ Each item has a code (F = finding, P = plan step, Q = question, D = deviation fr
 - D5 `done` (P7): the editing session can also move cards between decks (move a `## Card <id>` section to another dumped deck file), add cards (`## Card new`) and delete them (with `allow_delete: true`), all in one transaction.
 - D6 `done` (P3): `fc_check` returns `{problems, warnings}`. Decks outside 5–10 cards and empty categories are warnings; `fc check` exits 1 only on problems.
 - D7 `done`: the seed (`seed/`, `seed.md`, `scripts/seed.js`) is not carried over (Q12).
+- D8 `done` (P8): opening the database must not write to it. Rule triggers are re-created only when their SQL changed; otherwise every open left the versioned file modified and `fc publish` refused (found on the first real publish, now covered by a test).
