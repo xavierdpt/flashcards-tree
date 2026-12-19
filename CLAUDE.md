@@ -7,6 +7,9 @@ Markdown with maths (`$...$`, `$$...$$`). You (Claude) add and reorganise conten
 `flashcards-tree` MCP tools, or the `fc` command line, following the rules and workflows below.
 The web viewer is read-only, and the published site (GitHub Pages) is generated from the database.
 How the project is built and run is in `README.md`; you don't need it to work on the tree.
+Put temporary work content of any kind (checked-out sources, downloaded files, text extracted
+from PDFs, ...) in `work/` at the root of the project: it is git-ignored, so nothing in it is
+committed.
 
 **Knowledge is fractal.** The tree starts broad at the root, and any topic can be broken down into
 narrower subtopics, each with its own cards, with no fixed depth. A deck is the current finest level
@@ -288,7 +291,10 @@ To dissolve a category (hoist its children into its parent), retire it into its 
 The database `data/flashcards.db` is **committed on the main branch**. It runs in rollback-journal
 mode, so the file is complete after every write: no checkpoint step is needed before a commit.
 Commit only when the user asks. **When the user says "commit", it means all three steps**: commit
-on main, push main to `origin`, then republish the site with `fc_publish` (below).
+on main, push main to `origin`, then republish the site with `fc_publish` (below). The commit
+includes **every pending change** in the working tree, not only the database: modified files and
+new untracked files (anything not git-ignored). Don't leave changes out and don't ask which files
+to include: just commit them all.
 
 **Publishing** (`fc_publish`, only when the user asks, which includes every "commit") generates the site and pushes it to the
 `gh-pages` branch:
