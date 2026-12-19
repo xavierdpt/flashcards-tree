@@ -8,6 +8,16 @@ Markdown with maths (`$...$`, `$$...$$`). You (Claude) add and reorganise conten
 The web viewer is read-only, and the published site (GitHub Pages) is generated from the database.
 How the project is built and run is in `README.md`; you don't need it to work on the tree.
 
+**Knowledge is fractal.** The tree starts broad at the root, and any topic can be broken down into
+narrower subtopics, each with its own cards, with no fixed depth. A deck is the current finest level
+of a topic, not a final one: when its theme needs more cards than one deck holds, or a card hides a
+topic of its own, the deck is **deepened** into a category with narrower decks beneath it (see
+"Deepening a deck"). Each level stays at one level of detail: overview cards above, detailed cards
+below. The size limits (10 cards per deck, 5 children per category) exist to push growth downward
+instead of letting decks and categories grow wide. The tree also grows **upward**: content broader
+than an existing subtree, of which the subtree is one case, gets a new parent above it (see "Generalizing a subtree"). The user decides what content goes in; **you decide how the
+tree is shaped** to hold it (see "Shaping the tree").
+
 ## Rules of the tree
 
 All rules are enforced by the database, so the tools cannot bypass them. **Never write to the
@@ -49,10 +59,35 @@ Write exactly what the user asks for, nothing more. When asked for cards on a th
 on that theme: no extra decks, categories or follow-ups that were not requested. If the request
 is unclear (scope, level, language), ask instead of filling the gap.
 
+This is about content. The shape of the tree is yours to decide (next section): restructuring the
+tree to hold the requested content is part of the work, not an extra.
+
 Work from your own knowledge and from what the user provides. Do not search the web, and do not
 write or run programs to check or extend the content, unless the user explicitly asks for it, or
 confirms it when you propose it. When you are not sure a card is correct, say so to the user
 instead of writing it.
+
+## Shaping the tree
+
+The user asks for content; you decide where it goes and how the tree changes to hold it, with the
+MCP tools, without asking first. Take a snapshot (`fc_snapshot`) before any restructuring beyond
+adding nodes, and report every node you created, moved, split or retired (see "Reporting what you
+changed"). The moves:
+
+| situation | move | section |
+|---|---|---|
+| content more detailed than a deck (a subtopic of its theme) | deepen the deck into a category | "Deepening a deck" |
+| content broader than a node, which the node is one case of | add a parent above it | "Generalizing a subtree" |
+| a category with 5 children needs another | group its children | "Splitting a full category" |
+| a deck above 10 cards on sibling themes, or two small decks on close themes | move cards, split or merge decks | "Rebalancing decks" |
+| a category that no longer earns its level | hoist its children into its parent | "Splitting a full category" (last line) |
+
+**A topic that fits in two places** gets one natural path in the tree, under the parent a reader
+would look in first, and **links** (with a `note`) from and to the related nodes on the other
+paths. Never duplicate cards to put a topic in two places.
+
+Restructure when the content calls for it, not ahead of it: no empty categories waiting for future
+content, no level with a single child unless more is coming in the same piece of work.
 
 ## Writing cards
 
@@ -84,16 +119,22 @@ list of `{id, title}`; `fc_find_nodes_by_tags` and `fc_search_text` give it alre
    - the card is already there (same question, or same fact asked another way) → drop it, or
      improve the existing card;
    - the theme of an existing deck → add the cards to that deck (`fc_add_cards`) while it stays at
-     or below 10 cards; past that, see "Rebalancing decks";
+     or below 10 cards; past that, see "Rebalancing decks" (sibling themes) or "Deepening a deck"
+     (subtopics of the deck's theme);
    - a new theme → create a new deck (`fc_create_node`, `kind: "deck"`, with its tags and its
      cards in the same call) under the most specific relevant category, creating that category if
-     the tree has none for the subject.
+     the tree has none for the subject;
+   - a subtopic of an existing deck's theme (more detail on something the deck covers) → it belongs
+     one level below that deck: deepen the deck first (see "Deepening a deck"), then create the new
+     deck under the category it becomes.
 4. **Respect the limits before writing**:
    - a card field over its limit → shorten it; an explanation that needs more than 2000 characters
      is usually two cards, or a fact to split into simpler questions;
    - the target category has 5 children (`free_child_slots` is 0 in `fc_get_node`) → **split it
      first** (see "Splitting a full category"), then create the deck under the right group;
-   - more than 10 cards for one theme → two decks on narrower themes, each near 10 cards.
+   - more than 10 cards for one theme → two decks on narrower themes, each near 10 cards; when
+     those narrower themes are parts of the theme rather than neighbours of it, deepen instead
+     (an overview deck plus detailed decks, under a category named after the theme).
 5. **Link** the new deck to related, non-ancestor nodes found in step 2 (`links` on create, or
    `fc_add_link`), with a short `note` saying why (e.g. a deck that uses a result taught in another
    deck).
@@ -173,6 +214,55 @@ decks on close themes, a deck whose cards cover two themes):
    that has links: deleting drops its links silently.
 6. Update the decks' titles and tags (`fc_update_node`) to match their new themes.
 7. `fc_check` after each step; finish with no warning on the decks you touched.
+
+If the new themes are subtopics of the deck's theme rather than siblings of it, don't split
+sideways: deepen the deck (next section).
+
+## Deepening a deck
+
+A deck is the finest level of its topic only until the topic needs more. Deepening turns deck D
+(theme T, under category P) into a category on T, holding an overview deck and narrower decks on
+parts of T. A node can never change kind, so the category is a new node that takes D's place:
+
+1. **`fc_snapshot`** with a label.
+2. `fc_get_node` on D and on P. Decide the subtopics of T from D's cards and the new content: an
+   **overview deck** keeps the cards that stay at T's level (definitions, the main facts, how the
+   subtopics fit together), and each subtopic gets a deck of about 10 cards. Every card ends up in
+   exactly one deck, at the level of detail it belongs to.
+3. P needs a free slot while D and the new category coexist: if `free_child_slots` is 0, split P
+   first (see "Splitting a full category"); D then sits under one of the groups, which becomes P.
+4. Create the category C under P (`fc_create_node`, `kind: "category"`, title T, a description
+   saying how its decks divide T), then the overview deck and the subtopic decks under C, with
+   their tags and their new cards. Don't link them to D: D's links move to C in step 6, and a link
+   from a node to its own ancestor is refused.
+5. Move D's cards into the new decks (`fc_move_cards`, or an editing session to reword them at the
+   same time). D ends with no cards.
+6. **`fc_retire_node`** `id: D, into: C` (`dry_run: true` first): D's links move to C, and D is
+   deleted, which frees its slot in P. Read `links_dropped`, and re-create on the right deck under C
+   the links that were about one subtopic rather than T as a whole.
+7. `fc_check`: no problem, and no warning on C or its decks.
+
+The same steps apply again to any deck under C: there is no limit to the depth.
+
+## Generalizing a subtree
+
+When new content is broader than an existing node N (deck or category, under category P), and N is
+one case of it, the new content gets a parent G above N, which holds N next to the other cases of
+G.
+
+1. **`fc_snapshot`** with a label.
+2. `fc_get_node` on P. Decide G's title (the broader subject) and which of P's children belong
+   under G: N, and any sibling that is also a case of G.
+3. Create G and put those children under it:
+   - **several children of P** belong under G → `fc_split_node` on P with one group G holding them
+     (the split reduces P's children, so it works even when P is full);
+   - **N alone** → `fc_create_node` G under P (if P is full, split P first, see "Splitting a full
+     category"), then `fc_move_node` N under G. N's subtree, cards and links move with it.
+4. Add the new content under G: an overview deck on G itself if there are cards at G's level, and
+   decks or categories for the other cases.
+5. Link the new nodes to related nodes in N's subtree (e.g. a deck that covers, for another
+   case of G, what a deck under N covers for N), and update the descriptions of G and P to say how they now divide their subjects.
+6. `fc_check`: no problem, and no warning on G or the nodes under it.
 
 **Restoring a snapshot** is manual, because no other process may have the database open: stop the
 web server and every Claude session using the MCP server, then

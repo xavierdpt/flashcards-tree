@@ -6,6 +6,21 @@ categories that organise the decks. You add and reorganise content by talking to
 works on the tree through MCP tools. A local web viewer shows the result, and the tree is
 published as a static site on GitHub Pages.
 
+**Knowledge is fractal.** The tree starts broad at the root, and any topic can be broken down into
+narrower subtopics, each with its own questions and answers, as far as you want to go. Depth is not
+fixed: a deck on "Integration" can later become a category holding a deck of overview cards plus
+decks on integration by parts, substitution, improper integrals, and so on, and each of those can be
+broken down again. Limits on deck size (about 10 cards) and on category width (5 children) are
+there to push growth downward: when a topic outgrows its deck, it gets its own level.
+
+The tree also grows upward: when new content is broader than an existing subtree, and the subtree
+is one case of it, the subtree gets a new parent that holds it next to the other cases. A topic that fits in two places gets one
+natural path in the tree and links to the related nodes elsewhere.
+
+You decide what content goes in. Claude decides how the tree is restructured to hold it (deepening
+a deck, adding a parent, splitting a full category, rebalancing decks) with the MCP tools, takes a
+snapshot first, and reports every node it created or moved.
+
 Adapted from [knowledge-tree-base](https://github.com/xavierdpt/knowledge-tree-base).
 
 ## First steps
@@ -24,6 +39,7 @@ Ask Claude things like:
 - "Add a deck of flashcards on integration by parts."
 - "Create a French category for French grammar, with a deck on the passé simple."
 - "Rebalance the decks under Calculus."
+- "Go deeper into integration by parts: break the deck down into subtopics."
 - "Publish the flashcards."
 
 `CLAUDE.md` holds the rules of the tree and the workflows Claude follows; `writing_style.md` says
