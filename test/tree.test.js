@@ -273,5 +273,12 @@ test('the database file is complete after each write (no WAL) and snapshots work
   await assert.rejects(runOp(fc, 'snapshot', { label: '../evil' }), (e) => e.code === 'INVALID_LABEL');
   assert.deepEqual((await runOp(fc, 'list_snapshots')).map((x) => x.label), ['before-x']);
   fc.close();
+  // opening (and reading) never writes to the file, so a committed database stays unmodified
+  const bytes = fs.readFileSync(file);
+  const again = new FlashcardsTree(file);
+  again.getTree();
+  again.check();
+  again.close();
+  assert.ok(fs.readFileSync(file).equals(bytes));
   fs.rmSync(dir, { recursive: true });
 });

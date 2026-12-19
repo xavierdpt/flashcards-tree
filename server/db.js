@@ -266,11 +266,16 @@ export class FlashcardsTree {
     if (dbPath !== ':memory:') this.db.pragma('journal_mode = DELETE');
     this.db.pragma('foreign_keys = ON');
     this.db.exec(SCHEMA);
-    this.tx(() => {
-      for (const [name, body] of Object.entries(RULE_TRIGGERS)) {
-        this.db.exec(`DROP TRIGGER IF EXISTS ${name}; CREATE TRIGGER ${name} ${body};`);
-      }
-    });
+    // Re-create only the triggers whose SQL changed (a new limit): opening the database must not
+    // write to it, or every open would leave the versioned file modified.
+    const stored = this.db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = ?").pluck();
+    const stale = Object.entries(RULE_TRIGGERS)
+      .filter(([name, body]) => stored.get(name) !== `CREATE TRIGGER ${name} ${body}`);
+    if (stale.length) {
+      this.tx(() => {
+        for (const [name, body] of stale) this.db.exec(`DROP TRIGGER IF EXISTS ${name}; CREATE TRIGGER ${name} ${body};`);
+      });
+    }
   }
 
   close() { this.db.close(); }
