@@ -33,7 +33,6 @@ h1 { margin: 6px 0 10px; font-size: 1.6rem; }
 .card::marker { color: var(--grey); font-weight: 600; }
 .question { font-weight: 600; }
 .question p, .answer p { margin: 0.3em 0; }
-details summary { cursor: pointer; color: var(--primary); font-weight: 600; font-size: 0.9rem; margin-top: 6px; }
 .answer { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--primary); background: var(--bg); border-radius: 0 6px 6px 0; }
 .explanation h3 { font-size: 0.85rem; color: var(--grey); margin: 10px 0 2px; text-transform: uppercase; letter-spacing: 0.04em; }
 .math.display { display: block; overflow-x: auto; overflow-y: hidden; }
@@ -44,3 +43,23 @@ table { border-collapse: collapse; }
 td, th { border: 1px solid var(--grey-light); padding: 4px 8px; }
 .see-also h2 { font-size: 1rem; }
 footer { margin-top: 30px; font-size: 0.8rem; }
+
+/* deck pages. Without JavaScript every card is shown in full; with it (html.js), one card at a
+   time, and its answer and explanation only once revealed (server/site/deck.js). */
+.reveal { display: none; }
+.js .cards { list-style: none; padding: 0; }
+.js .card { display: none; padding: 20px 24px; min-height: 160px; }
+.js .card.current { display: block; }
+.js .card .answer, .js .card .explanation { display: none; }
+.js .card.show-answer .answer, .js .card.show-explanation .explanation { display: block; }
+.js .card .reveal { display: inline-block; }
+.js .card.show-answer .reveal[data-reveal="answer"], .js .card.show-explanation .reveal[data-reveal="explanation"] { display: none; }
+.js .card:not(.show-answer) .reveal[data-reveal="explanation"] { display: none; }
+.js .question { font-size: 1.15rem; }
+button { font: inherit; cursor: pointer; border: none; border-radius: 6px; padding: 6px 14px; font-weight: 600; }
+.reveal { margin-top: 10px; background: var(--primary-light); color: var(--primary-dark); }
+.deck-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.deck-nav[hidden] { display: none; }
+.nav { background: var(--primary); color: var(--white); min-width: 120px; }
+.nav:disabled { opacity: 0.4; cursor: default; }
+.position { color: var(--grey); font-weight: 600; font-variant-numeric: tabular-nums; }

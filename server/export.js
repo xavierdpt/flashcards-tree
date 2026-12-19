@@ -4,8 +4,11 @@
 //   assets/style.css          the knowledge-tree-base palette (server/site/style.css)
 //   assets/mathjax-config.js  shared/mathjax-config.js, for MathJax from its CDN
 //   .nojekyll                 GitHub Pages serves the files as they are
-// Plain browsing: categories list their children; deck pages show each card's question, with
-// the short answer and the explanation in a <details> block.
+//   assets/deck.js            one card at a time on deck pages (server/site/deck.js)
+// Plain browsing: categories list their children. A deck page shows one card at a time with
+// Previous / Next (also the arrow keys; Next on the last card goes back to the first): first
+// the question, one click reveals the short answer, another the explanation. Without
+// JavaScript, every card is shown in full.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +29,7 @@ export function pageName(node, rootId) {
   return node.id === rootId ? 'index.html' : `${node.id}-${slugify(node.title)}.html`;
 }
 
-function page({ lang, title, siteTitle, body, math }) {
+function page({ lang, title, siteTitle, body, math, deck }) {
   return `<!doctype html>
 <html lang="${esc(lang)}">
 <head>
@@ -34,7 +37,7 @@ function page({ lang, title, siteTitle, body, math }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title === siteTitle ? title : `${title} · ${siteTitle}`)}</title>
 <link rel="stylesheet" href="assets/style.css">
-${math ? `<script src="assets/mathjax-config.js"></script>\n<script defer src="${MATHJAX_URL}"></script>\n` : ''}</head>
+${deck ? '<script>document.documentElement.classList.add(\'js\')</script>\n<script defer src="assets/deck.js"></script>\n' : ''}${math ? `<script src="assets/mathjax-config.js"></script>\n<script defer src="${MATHJAX_URL}"></script>\n` : ''}</head>
 <body>
 <header><a class="site" href="index.html">${esc(siteTitle)}</a></header>
 <main>
@@ -89,15 +92,21 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
     } else {
       cardTotal += node.cards.length;
       if (!node.cards.length) parts.push(`<p class="muted">${esc(L.emptyDeck)}</p>`);
+      if (node.cards.length) {
+        parts.push(`<div class="deck-nav" hidden>
+<button type="button" class="nav prev" data-prev>← ${esc(L.previous)}</button>
+<span class="position" data-position aria-live="polite"></span>
+<button type="button" class="nav next" data-next>${esc(L.next)} →</button>
+</div>`);
+      }
       parts.push(`<ol class="cards">${node.cards.map((c) => {
         texts.push(c.question, c.short_answer, c.explanation);
         return `<li class="card" id="card-${c.id}">
 <div class="question">${renderMarkdown(c.question)}</div>
-<details>
-<summary>${esc(L.showAnswer)}</summary>
+<button type="button" class="reveal" data-reveal="answer">${esc(L.showAnswer)}</button>
 <div class="answer">${renderMarkdown(c.short_answer)}</div>
-${c.explanation ? `<div class="explanation"><h3>${esc(L.explanation)}</h3>${renderMarkdown(c.explanation)}</div>\n` : ''}</details>
-</li>`;
+${c.explanation ? `<button type="button" class="reveal" data-reveal="explanation">${esc(L.showExplanation)}</button>
+<div class="explanation"><h3>${esc(L.explanation)}</h3>${renderMarkdown(c.explanation)}</div>\n` : ''}</li>`;
       }).join('\n')}</ol>`);
     }
 
@@ -109,11 +118,11 @@ ${c.explanation ? `<div class="explanation"><h3>${esc(L.explanation)}</h3>${rend
     parts.push(`<footer class="muted">${esc(L.generated)} ${date}</footer>`);
 
     fs.writeFileSync(path.join(target, href(node.id)), page({
-      lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: texts.some(hasMath),
+      lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: texts.some(hasMath), deck: node.kind === 'deck' && node.cards.length > 0,
     }));
   }
 
-  fs.copyFileSync(path.join(HERE, 'site', 'style.css'), path.join(target, 'assets', 'style.css'));
+  for (const f of ['style.css', 'deck.js']) fs.copyFileSync(path.join(HERE, 'site', f), path.join(target, 'assets', f));
   fs.writeFileSync(path.join(target, 'assets', 'mathjax-config.js'), `window.MathJax = ${JSON.stringify(mathjaxConfig, null, 2)};\n`);
   fs.writeFileSync(path.join(target, '.nojekyll'), '');
   return { dir: target, pages: nodes.size, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal };

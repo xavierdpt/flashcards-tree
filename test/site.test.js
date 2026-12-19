@@ -49,15 +49,22 @@ test('export: one page per node, relative links, languages, MathJax only where n
   assert.match(deckPage, /<html lang="en">/);
   assert.match(deckPage, /<a href="index.html">My flashcards<\/a> › <a href="\d+-maths.html">Maths<\/a>/);
   assert.match(deckPage, /<span class="math">\\\(\\int_0\^1 x\\,dx\\\)<\/span>/);
-  assert.match(deckPage, /<summary>Show answer<\/summary>/);
+  assert.match(deckPage, /<button type="button" class="reveal" data-reveal="answer">Show answer<\/button>/);
+  assert.match(deckPage, /data-reveal="explanation">Show explanation<\/button>/);
+  assert.match(deckPage, /data-next>Next →<\/button>/);
+  assert.match(deckPage, /<script defer src="assets\/deck.js"><\/script>/);
   assert.match(deckPage, /mathjax-config.js/);
   assert.match(deckPage, new RegExp(`href="${ids.frDeck}-conjugaison.html">Conjugaison</a>`)); // see also
   const frPage = fs.readFileSync(path.join(dir, `${ids.frDeck}-conjugaison.html`), 'utf8');
   assert.match(frPage, /<html lang="fr">/);
-  assert.match(frPage, /<summary>Voir la réponse<\/summary>/);
+  assert.match(frPage, /data-reveal="answer">Voir la réponse<\/button>/);
+  assert.doesNotMatch(frPage, /data-reveal="explanation"/); // this card has no explanation
+  assert.match(frPage, /data-prev>← Précédente<\/button>/);
   assert.doesNotMatch(frPage, /mathjax/);
   assert.match(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), /Generated on 2026-01-02/);
   assert.ok(fs.existsSync(path.join(dir, 'assets', 'style.css')));
+  assert.ok(fs.existsSync(path.join(dir, 'assets', 'deck.js')));
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), /deck.js/);
   assert.match(fs.readFileSync(path.join(dir, 'assets', 'mathjax-config.js'), 'utf8'), /processHtmlClass/);
   assert.equal(code(() => exportSite(fc, dir)), 'EXPORT_DIR_NOT_EMPTY');
   assert.equal(code(() => exportSite(new FlashcardsTree(':memory:'), path.join(dir, 'x'))), 'EMPTY_TREE');
