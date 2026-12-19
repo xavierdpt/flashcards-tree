@@ -1,0 +1,341 @@
+// One registry of operations shared by the MCP server, the CLI and the REST API.
+// Each op: { description, input (zod raw shape), run(fc, args), write?: true, local?: true }
+// Write ops (write: true) and local file-system ops (local: true) are exposed to MCP and the
+// CLI only; the HTTP API (web UI) is read-only.
+import { z } from 'zod';
+import {
+  FcError, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_TAGS,
+  MIN_TAGS, TARGET_CARDS, DEFAULT_LANG,
+} from './db.js';
+import { dumpedIds, editClose, editDump, editStart, editStatus } from './edit-session.js';
+import { exportSite } from './export.js';
+import { publishSite } from './publish.js';
+
+const id = z.number().int().positive();
+const tags = z.array(z.string()).min(MIN_TAGS).max(MAX_TAGS);
+const lang = z.string().describe(`language code, e.g. "${DEFAULT_LANG}", "fr"`);
+const card = z.object({
+  question: z.string().describe(`at most ${MAX_QUESTION} characters, Markdown + $maths$`),
+  short_answer: z.string().describe(`at most ${MAX_ANSWER} characters, Markdown + $maths$`),
+  explanation: z.string().default('').describe(`at most ${MAX_EXPLANATION} characters, Markdown + $maths$ / $$display$$`),
+});
+
+function refuseIfDumped(fc, ids, what) {
+  const dumped = new Set(dumpedIds(fc));
+  const hit = ids.filter((i) => dumped.has(i));
+  if (hit.length) {
+    throw new FcError('EDIT_SESSION_OPEN',
+      `node(s) ${hit.join(', ')} are dumped in the open editing session: close it (edit_close) before ${what}`);
+  }
+}
+
+const deckOfCards = (fc, ids) => [...new Set(ids.map((c) => fc._card(c).deck_id))];
+
+export const ops = {
+  list_tags: {
+    description: 'List the tag vocabulary (deck tags) with usage counts, most used first. Check it ' +
+      'before choosing candidate tags so new decks reuse existing tags.',
+    input: { prefix: z.string().optional().describe('only tags starting with this') },
+    run: (fc, a) => fc.listTags(a.prefix ?? ''),
+  },
+
+  find_nodes_by_tags: {
+    description: 'Find decks sharing tags with a list of candidate tags, best match first. Returns ' +
+      'summaries (id, title, kind, lang, path, tags, card_count, score); read the cards with get_node.',
+    input: {
+      tags: z.array(z.string()).min(1).describe('candidate tags'),
+      min_match: z.number().int().min(1).default(1).describe('minimum number of candidates matched'),
+      partial: z.boolean().default(false).describe('also match substrings (e.g. "integral" ~ "integrals")'),
+      limit: z.number().int().min(1).max(100).default(20),
+    },
+    run: (fc, a) => fc.findByTags(a.tags, { minMatch: a.min_match ?? 1, partial: a.partial ?? false, limit: a.limit ?? 20 }),
+  },
+
+  search_text: {
+    description: 'Full-text search over node titles and descriptions and over every card field ' +
+      '(complements tag search). Card hits carry card_id and the summary of their deck.',
+    input: { query: z.string().min(1), limit: z.number().int().min(1).max(100).default(20) },
+    run: (fc, a) => fc.searchText(a.query, a.limit ?? 20),
+  },
+
+  get_node: {
+    description: 'Read one node: kind, language, description, breadcrumb path, links; for a ' +
+      'category its children and free child slots, for a deck its tags and cards.',
+    input: { id, include_content: z.boolean().default(true).describe('false: no description, card questions only') },
+    run: (fc, a) => fc.getNode(a.id, { includeContent: a.include_content ?? true }),
+  },
+
+  get_tree: {
+    description: 'Outline of the tree (titles, kinds, languages, tags, counts) from a node (default: the root).',
+    input: { root_id: id.optional(), depth: z.number().int().min(0).max(50).optional() },
+    run: (fc, a) => fc.getTree(a.root_id ?? null, a.depth ?? Infinity),
+  },
+
+  create_node: {
+    write: true,
+    description: `Create a category or a deck under parent_id. A category organises the tree (no tags, at ` +
+      `most ${MAX_CHILDREN} children); a deck is a leaf with ${MIN_TAGS}-${MAX_TAGS} tags and up to ${MAX_CARDS} ` +
+      `cards (target ${TARGET_CARDS}), which can be given here. Fails with PARENT_FULL if the parent ` +
+      `already has ${MAX_CHILDREN} children: split the parent first. lang defaults to the parent's language ` +
+      `when it is not "${DEFAULT_LANG}". Omit parent_id only to create the root (a category) of an empty tree.`,
+    input: {
+      parent_id: id.optional(),
+      kind: z.enum(['category', 'deck']),
+      title: z.string().min(1),
+      description: z.string().default('').describe(`optional, at most ${MAX_DESCRIPTION} characters`),
+      tags: tags.optional().describe('decks only, required for them'),
+      lang: lang.optional(),
+      cards: z.array(card).max(MAX_CARDS).default([]).describe('decks only: the first cards'),
+      links: z.array(z.object({ to: id, note: z.string().optional() })).default([])
+        .describe('links to related, non-ancestor nodes'),
+    },
+    run: (fc, a) => fc.createNode({
+      parentId: a.parent_id ?? null, kind: a.kind, title: a.title, description: a.description ?? '',
+      tags: a.tags, lang: a.lang, cards: a.cards ?? [], links: a.links ?? [],
+    }),
+  },
+
+  update_node: {
+    write: true,
+    description: 'Change the title, description, tags (decks only; replaces the whole tag set) and/or ' +
+      `language of a node. A language other than "${DEFAULT_LANG}" is applied to the whole subtree; ` +
+      `"${DEFAULT_LANG}" changes the node only. Cards are changed with the card tools or an editing session.`,
+    input: {
+      id, title: z.string().min(1).optional(), description: z.string().optional(), tags: tags.optional(), lang: lang.optional(),
+    },
+    run: (fc, a) => {
+      if (a.description !== undefined) refuseIfDumped(fc, [a.id], 'changing its description');
+      return fc.updateNode(a.id, { title: a.title, description: a.description, tags: a.tags, lang: a.lang });
+    },
+  },
+
+  split_node: {
+    write: true,
+    description: 'Restructure a category by grouping some of its children under new intermediate ' +
+      `categories, so that it has free child slots again (max ${MAX_CHILDREN} children). Each group gets ` +
+      'its own title and optional description. Optionally restate the category itself.',
+    input: {
+      id,
+      groups: z.array(z.object({
+        title: z.string().min(1),
+        description: z.string().default(''),
+        lang: lang.optional(),
+        children: z.array(id).min(1).max(MAX_CHILDREN).describe('ids of current children to move in'),
+      })).min(1),
+      parent: z.object({ title: z.string().optional(), description: z.string().optional() })
+        .optional().describe('optional new title/description for the split category'),
+    },
+    run: (fc, a) => fc.splitNode(a.id, a.groups, a.parent ?? null),
+  },
+
+  move_node: {
+    write: true,
+    description: 'Move a node (with its subtree) under another category that has a free slot.',
+    input: { id, new_parent_id: id },
+    run: (fc, a) => fc.moveNode(a.id, a.new_parent_id),
+  },
+
+  add_link: {
+    write: true,
+    description: 'Link a node to a related node that is not one of its ancestors.',
+    input: { from_id: id, to_id: id, note: z.string().default('') },
+    run: (fc, a) => fc.addLink(a.from_id, a.to_id, a.note ?? ''),
+  },
+
+  remove_link: {
+    write: true,
+    description: 'Remove a link.',
+    input: { from_id: id, to_id: id },
+    run: (fc, a) => fc.removeLink(a.from_id, a.to_id),
+  },
+
+  delete_node: {
+    write: true,
+    description: 'Delete an empty category or a deck without cards (and its links).',
+    input: { id },
+    run: (fc, a) => fc.deleteNode(a.id),
+  },
+
+  // ---- cards
+
+  add_cards: {
+    write: true,
+    description: `Append cards to a deck (max ${MAX_CARDS} per deck, target ${TARGET_CARDS}). Each card: ` +
+      `question (≤ ${MAX_QUESTION}), short_answer (≤ ${MAX_ANSWER}), explanation (≤ ${MAX_EXPLANATION}, optional).`,
+    input: { deck_id: id, cards: z.array(card).min(1).max(MAX_CARDS) },
+    run: (fc, a) => { refuseIfDumped(fc, [a.deck_id], 'adding cards'); return fc.addCards(a.deck_id, a.cards); },
+  },
+
+  update_card: {
+    write: true,
+    description: 'Change the question, short answer and/or explanation of one card. To change several ' +
+      'cards, use an editing session.',
+    input: { id, question: z.string().optional(), short_answer: z.string().optional(), explanation: z.string().optional() },
+    run: (fc, a) => {
+      refuseIfDumped(fc, deckOfCards(fc, [a.id]), 'changing its cards');
+      return fc.updateCard(a.id, { question: a.question, short_answer: a.short_answer, explanation: a.explanation });
+    },
+  },
+
+  delete_cards: {
+    write: true,
+    description: 'Delete cards.',
+    input: { ids: z.array(id).min(1) },
+    run: (fc, a) => { refuseIfDumped(fc, deckOfCards(fc, a.ids), 'deleting its cards'); return fc.deleteCards(a.ids); },
+  },
+
+  move_cards: {
+    write: true,
+    description: 'Move cards (from any decks) to the end of deck `to`, in the order given; for ' +
+      `rebalancing decks towards ${TARGET_CARDS} cards. Fails with DECK_FULL past ${MAX_CARDS}.`,
+    input: { ids: z.array(id).min(1), to: id, dry_run: z.boolean().default(false) },
+    run: (fc, a) => {
+      refuseIfDumped(fc, [...deckOfCards(fc, a.ids), a.to], 'moving cards');
+      return fc.moveCards(a.ids, a.to, { dryRun: a.dry_run ?? false });
+    },
+  },
+
+  order_cards: {
+    write: true,
+    description: 'Reorder the cards of a deck: ids lists every card of the deck once, in the new order.',
+    input: { deck_id: id, ids: z.array(id).min(1) },
+    run: (fc, a) => { refuseIfDumped(fc, [a.deck_id], 'reordering its cards'); return fc.orderCards(a.deck_id, a.ids); },
+  },
+
+  // ---- restructuring helpers: structure and links only
+
+  retire_node: {
+    write: true,
+    description: 'Retire a node once what it held has moved elsewhere (cards moved with move_cards, ' +
+      'description merged in an editing session): moves its children under `into`, re-points its ' +
+      'outgoing and incoming links to `into`, then deletes it. A deck must have no cards left. Links that ' +
+      'would become self-links or ancestor links, or that already exist, are dropped and listed in ' +
+      'links_dropped. `into` may be its parent (to dissolve a category). Use dry_run first.',
+    input: {
+      id: id.describe('the node to retire'),
+      into: id.describe('the node that took over what it held'),
+      dry_run: z.boolean().default(false).describe('report what would happen, change nothing'),
+    },
+    run: (fc, a) => {
+      refuseIfDumped(fc, [a.id], 'retiring it');
+      return fc.retireNode(a.id, a.into, { dryRun: a.dry_run ?? false });
+    },
+  },
+
+  copy_links: {
+    write: true,
+    description: 'Copy (or, with move: true, move) the links of node `from` to node `to`, keeping their ' +
+      'notes. direction "out": from->X becomes to->X; "in": X->from becomes X->to. ids limits it to those ' +
+      'X. Invalid or existing links are skipped and listed.',
+    input: {
+      from: id,
+      to: id,
+      direction: z.enum(['out', 'in']).default('out'),
+      ids: z.array(id).optional().describe('only the links with these nodes (default: all)'),
+      move: z.boolean().default(false).describe('also remove the original links that were copied'),
+      dry_run: z.boolean().default(false).describe('report what would happen, change nothing'),
+    },
+    run: (fc, a) => fc.copyLinks(a.from, a.to, {
+      direction: a.direction ?? 'out', ids: a.ids ?? null, move: a.move ?? false, dryRun: a.dry_run ?? false,
+    }),
+  },
+
+  snapshot: {
+    local: true,
+    description: 'Save a consistent copy of the database to <snapshot folder>/<label>.db (data/snapshots/ ' +
+      'next to the DB, or FC_SNAPSHOT_DIR): take one before each restructuring step. Restoring is manual ' +
+      '(see CLAUDE.md).',
+    input: { label: z.string().min(1).describe('file name: letters, digits, ".", "_", "-"') },
+    run: (fc, a) => fc.snapshot(a.label),
+  },
+
+  list_snapshots: {
+    local: true,
+    description: 'List the snapshots in the snapshot folder.',
+    input: {},
+    run: (fc) => fc.listSnapshots(),
+  },
+
+  // ---- content-editing session (server/edit-session.js); file-system ops, so not served over HTTP
+
+  edit_start: {
+    write: true,
+    description: 'Open a content-editing session: clears the edit folder. Refused with ' +
+      'EDIT_SESSION_OPEN if the open session has uncommitted edits, unless discard is true.',
+    input: { discard: z.boolean().default(false).describe('drop the uncommitted edits of an open session') },
+    run: (fc, a) => editStart(fc, { discard: a.discard ?? false }),
+  },
+
+  edit_dump: {
+    write: true,
+    description: 'Write nodes to <edit folder>/<id>.md so they can be edited with file tools: a category ' +
+      'as its description; a deck as its description then one "## Card <id>" section per card with ' +
+      '"### Question", "### Short answer" and "### Explanation". Needs an open session; never overwrites ' +
+      'a file already modified.',
+    input: { ids: z.array(id).min(1).describe('node ids to dump') },
+    run: (fc, a) => editDump(fc, a.ids),
+  },
+
+  edit_status: {
+    local: true,
+    description: 'State of the editing session: dumped files, which are modified, their card counts and ' +
+      'problems (format, limits), and stray files.',
+    input: {},
+    run: (fc) => editStatus(fc),
+  },
+
+  edit_close: {
+    write: true,
+    description: 'Close the editing session: checks every file (format, limits, deck sizes, cards ' +
+      'appearing twice or missing, nodes not changed in the database meanwhile, no stray files), writes ' +
+      'the changes in one transaction (descriptions, card texts, order, cards moved between files, ' +
+      '"## Card new" sections), then clears the folder. On any problem nothing is written ' +
+      '(EDIT_INVALID) and the session stays open. Cards removed from every file are deleted only with ' +
+      'allow_delete: true. With discard: true, just clears the folder.',
+    input: {
+      discard: z.boolean().default(false).describe('drop all edits instead of committing them'),
+      allow_delete: z.boolean().default(false).describe('delete the cards that are in no file'),
+    },
+    run: (fc, a) => editClose(fc, { discard: a.discard ?? false, allowDelete: a.allow_delete ?? false }),
+  },
+
+  check: {
+    description: 'Verify every rule; returns {problems, warnings}. problems must be empty; warnings list ' +
+      'decks to rebalance and empty categories.',
+    input: {},
+    run: (fc) => fc.check(),
+  },
+
+  // ---- publishing
+
+  export_site: {
+    local: true,
+    description: 'Generate the static site (HTML, MathJax) from the database into an empty or new folder.',
+    input: { dir: z.string().min(1).describe('target folder (must not exist, or be empty)') },
+    run: (fc, a) => exportSite(fc, a.dir),
+  },
+
+  publish: {
+    local: true,
+    description: 'Publish the site to GitHub Pages: refuses if data/flashcards.db has uncommitted ' +
+      'changes; exports into a temporary folder, commits it as a single orphan commit and force-pushes ' +
+      'it to the gh-pages branch of the remote, then deletes the temporary folder.',
+    input: {
+      remote: z.string().default('origin'),
+      branch: z.string().default('gh-pages'),
+      dry_run: z.boolean().default(false).describe('export and commit in the temporary folder, but do not push'),
+    },
+    run: (fc, a) => publishSite(fc, { remote: a.remote ?? 'origin', branch: a.branch ?? 'gh-pages', dryRun: a.dry_run ?? false }),
+  },
+};
+
+/** Validate args against an op's schema, then run it. */
+export async function runOp(fc, name, args = {}) {
+  const op = ops[name];
+  if (!op) throw new FcError('UNKNOWN_OP', `unknown operation "${name}"`);
+  const parsed = z.object(op.input).strict().safeParse(args);
+  if (!parsed.success) {
+    throw new FcError('INVALID_INPUT', parsed.error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; '));
+  }
+  return op.run(fc, parsed.data);
+}

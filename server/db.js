@@ -1,0 +1,1114 @@
+// Flashcards tree storage layer (SQLite).
+//
+// Every rule of the tree is enforced here, so the REST API, the MCP server and the CLI cannot
+// diverge. The code checks each rule first, with a precise error code and message; SQL triggers
+// are safety nets that hold even for writes that bypass this class.
+//   - a single root, which is a category; every other node has exactly one parent
+//   - two kinds of nodes: categories (organise the tree, no tags, no cards) and decks
+//     (leaves: no child nodes, 1-10 tags, up to MAX_CARDS cards)
+//   - at most MAX_CHILDREN children per category: split it first
+//   - card fields and descriptions have length limits
+//   - language: a node whose language is not DEFAULT_LANG imposes its language on its whole
+//     subtree (equivalently: a node has its parent's language unless the parent is DEFAULT_LANG)
+//   - links only to nodes that are not ancestors of the source (nor itself)
+//
+// The database is versioned in git, so it uses the rollback journal (journal_mode = DELETE):
+// after each transaction data/flashcards.db is complete on its own, ready to be committed.
+import Database from 'better-sqlite3';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
+  MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
+} from './limits.js';
+
+export {
+  DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
+  MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
+};
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const DEFAULT_DB_PATH = process.env.FC_DB || path.join(ROOT_DIR, 'data', 'flashcards.db');
+
+export class FcError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export const CARD_FIELDS = {
+  question: { max: MAX_QUESTION, code: 'QUESTION_TOO_LARGE', label: 'question', required: true },
+  short_answer: { max: MAX_ANSWER, code: 'ANSWER_TOO_LARGE', label: 'short answer', required: true },
+  explanation: { max: MAX_EXPLANATION, code: 'EXPLANATION_TOO_LARGE', label: 'explanation', required: false },
+};
+
+// Tables, indexes and full-text indexes: created once.
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS nodes (
+  id          INTEGER PRIMARY KEY,
+  parent_id   INTEGER REFERENCES nodes(id) ON DELETE RESTRICT,
+  kind        TEXT NOT NULL CHECK (kind IN ('category', 'deck')),
+  title       TEXT NOT NULL CHECK (length(trim(title)) > 0),
+  description TEXT NOT NULL DEFAULT '',
+  lang        TEXT NOT NULL DEFAULT '${DEFAULT_LANG}',
+  position    INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (parent_id IS NULL OR parent_id <> id)
+);
+CREATE INDEX IF NOT EXISTS nodes_parent ON nodes(parent_id);
+-- only one node may have no parent
+CREATE UNIQUE INDEX IF NOT EXISTS nodes_single_root ON nodes((parent_id IS NULL)) WHERE parent_id IS NULL;
+
+CREATE TABLE IF NOT EXISTS node_tags (
+  node_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+  tag     TEXT NOT NULL,
+  PRIMARY KEY (node_id, tag)
+);
+CREATE INDEX IF NOT EXISTS node_tags_tag ON node_tags(tag);
+
+CREATE TABLE IF NOT EXISTS links (
+  from_id    INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+  to_id      INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+  note       TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (from_id, to_id),
+  CHECK (from_id <> to_id)
+);
+CREATE INDEX IF NOT EXISTS links_to ON links(to_id);
+
+CREATE TABLE IF NOT EXISTS cards (
+  id           INTEGER PRIMARY KEY,
+  deck_id      INTEGER NOT NULL REFERENCES nodes(id) ON DELETE RESTRICT,
+  position     INTEGER NOT NULL DEFAULT 0,
+  question     TEXT NOT NULL CHECK (length(trim(question)) > 0),
+  short_answer TEXT NOT NULL CHECK (length(trim(short_answer)) > 0),
+  explanation  TEXT NOT NULL DEFAULT '',
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS cards_deck ON cards(deck_id, position);
+
+-- Set only inside a bulk transaction (split, retire, editing session), never committed: lets
+-- nodes and cards pass through a full parent or deck; the counts are checked again at the end.
+CREATE TABLE IF NOT EXISTS fc_bulk (flag INTEGER PRIMARY KEY);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS nodes_fts USING fts5(title, description, content='nodes', content_rowid='id');
+CREATE TRIGGER IF NOT EXISTS nodes_fts_ai AFTER INSERT ON nodes BEGIN
+  INSERT INTO nodes_fts(rowid, title, description) VALUES (NEW.id, NEW.title, NEW.description);
+END;
+CREATE TRIGGER IF NOT EXISTS nodes_fts_ad AFTER DELETE ON nodes BEGIN
+  INSERT INTO nodes_fts(nodes_fts, rowid, title, description) VALUES ('delete', OLD.id, OLD.title, OLD.description);
+END;
+CREATE TRIGGER IF NOT EXISTS nodes_fts_au AFTER UPDATE OF title, description ON nodes BEGIN
+  INSERT INTO nodes_fts(nodes_fts, rowid, title, description) VALUES ('delete', OLD.id, OLD.title, OLD.description);
+  INSERT INTO nodes_fts(rowid, title, description) VALUES (NEW.id, NEW.title, NEW.description);
+END;
+
+CREATE VIRTUAL TABLE IF NOT EXISTS cards_fts USING fts5(question, short_answer, explanation, content='cards', content_rowid='id');
+CREATE TRIGGER IF NOT EXISTS cards_fts_ai AFTER INSERT ON cards BEGIN
+  INSERT INTO cards_fts(rowid, question, short_answer, explanation) VALUES (NEW.id, NEW.question, NEW.short_answer, NEW.explanation);
+END;
+CREATE TRIGGER IF NOT EXISTS cards_fts_ad AFTER DELETE ON cards BEGIN
+  INSERT INTO cards_fts(cards_fts, rowid, question, short_answer, explanation) VALUES ('delete', OLD.id, OLD.question, OLD.short_answer, OLD.explanation);
+END;
+CREATE TRIGGER IF NOT EXISTS cards_fts_au AFTER UPDATE OF question, short_answer, explanation ON cards BEGIN
+  INSERT INTO cards_fts(cards_fts, rowid, question, short_answer, explanation) VALUES ('delete', OLD.id, OLD.question, OLD.short_answer, OLD.explanation);
+  INSERT INTO cards_fts(rowid, question, short_answer, explanation) VALUES (NEW.id, NEW.question, NEW.short_answer, NEW.explanation);
+END;
+`;
+
+// Rule triggers: they embed the limits, so they are dropped and re-created at every open. A
+// change in server/limits.js then applies to an existing database; `check` reports any content
+// that breaks a lowered limit.
+const RULE_TRIGGERS = {
+  nodes_max_children_ins: `BEFORE INSERT ON nodes WHEN NEW.parent_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM fc_bulk)
+    AND (SELECT count(*) FROM nodes WHERE parent_id = NEW.parent_id) >= ${MAX_CHILDREN}
+    BEGIN SELECT RAISE(ABORT, 'PARENT_FULL: parent already has ${MAX_CHILDREN} children: split it first'); END`,
+  nodes_max_children_upd: `BEFORE UPDATE OF parent_id ON nodes WHEN NEW.parent_id IS NOT NULL
+    AND NEW.parent_id IS NOT OLD.parent_id AND NOT EXISTS (SELECT 1 FROM fc_bulk)
+    AND (SELECT count(*) FROM nodes WHERE parent_id = NEW.parent_id) >= ${MAX_CHILDREN}
+    BEGIN SELECT RAISE(ABORT, 'PARENT_FULL: parent already has ${MAX_CHILDREN} children: split it first'); END`,
+  nodes_parent_kind_ins: `BEFORE INSERT ON nodes WHEN NEW.parent_id IS NOT NULL
+    AND (SELECT kind FROM nodes WHERE id = NEW.parent_id) <> 'category'
+    BEGIN SELECT RAISE(ABORT, 'DECK_IS_LEAF: a deck cannot have child nodes'); END`,
+  nodes_parent_kind_upd: `BEFORE UPDATE OF parent_id ON nodes WHEN NEW.parent_id IS NOT NULL
+    AND (SELECT kind FROM nodes WHERE id = NEW.parent_id) <> 'category'
+    BEGIN SELECT RAISE(ABORT, 'DECK_IS_LEAF: a deck cannot have child nodes'); END`,
+  nodes_root_kind: `BEFORE INSERT ON nodes WHEN NEW.parent_id IS NULL AND NEW.kind <> 'category'
+    BEGIN SELECT RAISE(ABORT, 'INVALID_KIND: the root must be a category'); END`,
+  nodes_kind_fixed: `BEFORE UPDATE OF kind ON nodes WHEN NEW.kind <> OLD.kind
+    BEGIN SELECT RAISE(ABORT, 'INVALID_KIND: the kind of a node cannot change'); END`,
+  nodes_description_ins: `BEFORE INSERT ON nodes WHEN length(NEW.description) > ${MAX_DESCRIPTION}
+    BEGIN SELECT RAISE(ABORT, 'DESCRIPTION_TOO_LARGE: description over ${MAX_DESCRIPTION} characters'); END`,
+  nodes_description_upd: `BEFORE UPDATE OF description ON nodes WHEN length(NEW.description) > ${MAX_DESCRIPTION}
+    BEGIN SELECT RAISE(ABORT, 'DESCRIPTION_TOO_LARGE: description over ${MAX_DESCRIPTION} characters'); END`,
+  nodes_lang_ins: `BEFORE INSERT ON nodes WHEN NEW.parent_id IS NOT NULL
+    AND (SELECT lang FROM nodes WHERE id = NEW.parent_id) NOT IN ('${DEFAULT_LANG}', NEW.lang)
+    BEGIN SELECT RAISE(ABORT, 'INVALID_LANG: a node must have the language of its parent unless the parent is in ${DEFAULT_LANG}'); END`,
+  nodes_lang_upd: `BEFORE UPDATE OF parent_id, lang ON nodes WHEN
+    (NEW.parent_id IS NOT NULL AND (SELECT lang FROM nodes WHERE id = NEW.parent_id) NOT IN ('${DEFAULT_LANG}', NEW.lang))
+    OR (NEW.lang <> '${DEFAULT_LANG}' AND EXISTS (SELECT 1 FROM nodes WHERE parent_id = NEW.id AND lang <> NEW.lang))
+    BEGIN SELECT RAISE(ABORT, 'INVALID_LANG: a node not in ${DEFAULT_LANG} imposes its language on its whole subtree'); END`,
+  node_tags_max: `BEFORE INSERT ON node_tags
+    WHEN (SELECT count(*) FROM node_tags WHERE node_id = NEW.node_id) >= ${MAX_TAGS}
+    BEGIN SELECT RAISE(ABORT, 'INVALID_TAGS: a deck cannot have more than ${MAX_TAGS} tags'); END`,
+  node_tags_deck_only: `BEFORE INSERT ON node_tags
+    WHEN (SELECT kind FROM nodes WHERE id = NEW.node_id) <> 'deck'
+    BEGIN SELECT RAISE(ABORT, 'INVALID_TAGS: only decks have tags'); END`,
+  cards_max_ins: `BEFORE INSERT ON cards WHEN NOT EXISTS (SELECT 1 FROM fc_bulk)
+    AND (SELECT count(*) FROM cards WHERE deck_id = NEW.deck_id) >= ${MAX_CARDS}
+    BEGIN SELECT RAISE(ABORT, 'DECK_FULL: a deck has at most ${MAX_CARDS} cards'); END`,
+  cards_max_upd: `BEFORE UPDATE OF deck_id ON cards WHEN NEW.deck_id <> OLD.deck_id
+    AND NOT EXISTS (SELECT 1 FROM fc_bulk)
+    AND (SELECT count(*) FROM cards WHERE deck_id = NEW.deck_id) >= ${MAX_CARDS}
+    BEGIN SELECT RAISE(ABORT, 'DECK_FULL: a deck has at most ${MAX_CARDS} cards'); END`,
+  cards_deck_kind_ins: `BEFORE INSERT ON cards WHEN (SELECT kind FROM nodes WHERE id = NEW.deck_id) IS NOT 'deck'
+    BEGIN SELECT RAISE(ABORT, 'NOT_A_DECK: cards belong to decks only'); END`,
+  cards_deck_kind_upd: `BEFORE UPDATE OF deck_id ON cards WHEN (SELECT kind FROM nodes WHERE id = NEW.deck_id) IS NOT 'deck'
+    BEGIN SELECT RAISE(ABORT, 'NOT_A_DECK: cards belong to decks only'); END`,
+  cards_length_ins: `BEFORE INSERT ON cards WHEN length(NEW.question) > ${MAX_QUESTION}
+    OR length(NEW.short_answer) > ${MAX_ANSWER} OR length(NEW.explanation) > ${MAX_EXPLANATION}
+    BEGIN SELECT RAISE(ABORT, 'CARD_TOO_LARGE: a card field is over its limit'); END`,
+  cards_length_upd: `BEFORE UPDATE OF question, short_answer, explanation ON cards WHEN length(NEW.question) > ${MAX_QUESTION}
+    OR length(NEW.short_answer) > ${MAX_ANSWER} OR length(NEW.explanation) > ${MAX_EXPLANATION}
+    BEGIN SELECT RAISE(ABORT, 'CARD_TOO_LARGE: a card field is over its limit'); END`,
+};
+
+/** Tags are lowercase kebab-case: "Linear Algebra" -> "linear-algebra". */
+export function normalizeTag(tag) {
+  return String(tag)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // "dérivée" -> "derivee"
+    .replace(/[\s_/]+/g, '-')
+    .replace(/[^a-z0-9.+#-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
+}
+
+export function normalizeTags(tags) {
+  if (!Array.isArray(tags)) throw new FcError('INVALID_TAGS', 'tags must be an array of strings');
+  return [...new Set(tags.map(normalizeTag).filter(Boolean))];
+}
+
+/** Language codes are lowercase BCP 47 tags: "en", "fr", "pt-br". */
+export function normalizeLang(lang) {
+  const l = String(lang).trim().toLowerCase().replace(/_/g, '-');
+  if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/.test(l)) {
+    throw new FcError('INVALID_LANG', `"${lang}" is not a language code (use e.g. "en", "fr")`);
+  }
+  return l;
+}
+
+function checkDescription(text, what = 'description') {
+  if (typeof text !== 'string') throw new FcError('INVALID_INPUT', `${what} must be a string`);
+  if (text.length > MAX_DESCRIPTION) {
+    throw new FcError('DESCRIPTION_TOO_LARGE',
+      `${what} is ${text.length} characters, the maximum is ${MAX_DESCRIPTION}: keep it short, ` +
+      'the knowledge itself belongs in cards');
+  }
+  return text;
+}
+
+/** Problems of one card's fields ([] = fine). `partial`: only the fields present are checked. */
+export function cardFieldProblems(card, { partial = false } = {}) {
+  const problems = [];
+  for (const [field, spec] of Object.entries(CARD_FIELDS)) {
+    const v = card[field];
+    if (v === undefined) {
+      if (spec.required && !partial) problems.push({ code: 'INVALID_CARD', message: `the ${spec.label} is missing` });
+      continue;
+    }
+    if (typeof v !== 'string') { problems.push({ code: 'INVALID_CARD', message: `the ${spec.label} must be a string` }); continue; }
+    if (spec.required && !v.trim()) problems.push({ code: 'INVALID_CARD', message: `the ${spec.label} is empty` });
+    if (v.length > spec.max) {
+      problems.push({ code: spec.code,
+        message: `the ${spec.label} is ${v.length} characters, the maximum is ${spec.max}` });
+    }
+  }
+  return problems;
+}
+
+function checkCard(card, { partial = false, what = 'card' } = {}) {
+  const p = cardFieldProblems(card, { partial });
+  if (p.length) throw new FcError(p[0].code, `${what}: ${p.map((x) => x.message).join('; ')}`);
+}
+
+/** Card fields are stored trimmed, as the editing session writes them. */
+function trimCard(card) {
+  const out = { ...card };
+  for (const f of Object.keys(CARD_FIELDS)) if (typeof out[f] === 'string') out[f] = out[f].trim();
+  return out;
+}
+
+/** SQLite trigger messages start with an error code ("DECK_FULL: ..."): turn them into FcError. */
+function wrapSqlite(e) {
+  const m = /^([A-Z_]+): (.*)$/s.exec(e?.message ?? '');
+  if (e?.code?.startsWith?.('SQLITE_CONSTRAINT') && m) return new FcError(m[1], m[2]);
+  return e;
+}
+
+export class FlashcardsTree {
+  constructor(dbPath = DEFAULT_DB_PATH, { editDir, snapshotDir } = {}) {
+    if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    this.dbPath = dbPath;
+    this.snapshotDir = snapshotDir ?? process.env.FC_SNAPSHOT_DIR
+      ?? (dbPath === ':memory:' ? null : path.join(path.dirname(path.resolve(dbPath)), 'snapshots'));
+    this.editDir = editDir ?? process.env.FC_EDIT_DIR
+      ?? (dbPath === ':memory:' ? null : path.join(path.dirname(path.resolve(dbPath)), 'edit'));
+    this.db = new Database(dbPath);
+    this.db.pragma('busy_timeout = 5000'); // the MCP server, the viewer and the CLI share the file
+    if (dbPath !== ':memory:') this.db.pragma('journal_mode = DELETE');
+    this.db.pragma('foreign_keys = ON');
+    this.db.exec(SCHEMA);
+    this.tx(() => {
+      for (const [name, body] of Object.entries(RULE_TRIGGERS)) {
+        this.db.exec(`DROP TRIGGER IF EXISTS ${name}; CREATE TRIGGER ${name} ${body};`);
+      }
+    });
+  }
+
+  close() { this.db.close(); }
+
+  tx(fn) {
+    try {
+      return this.db.transaction(fn)();
+    } catch (e) {
+      throw wrapSqlite(e);
+    }
+  }
+
+  /** Run fn in a transaction; with dryRun, return its result and roll everything back. */
+  _txMaybeDry(fn, dryRun) {
+    if (!dryRun) return this.tx(fn);
+    const rollback = new Error('dry run');
+    let result;
+    try {
+      this.tx(() => { result = fn(); throw rollback; });
+    } catch (e) {
+      if (e !== rollback) throw e;
+    }
+    return { dry_run: true, ...result };
+  }
+
+  _bulk(fn) {
+    this.db.prepare('INSERT OR IGNORE INTO fc_bulk(flag) VALUES (1)').run();
+    try {
+      return fn();
+    } finally {
+      this.db.prepare('DELETE FROM fc_bulk').run();
+    }
+  }
+
+  // ---------- reads ----------
+
+  _row(id) {
+    const row = this.db.prepare('SELECT * FROM nodes WHERE id = ?').get(id);
+    if (!row) throw new FcError('NOT_FOUND', `node ${id} does not exist`);
+    return row;
+  }
+
+  _deck(id) {
+    const row = this._row(id);
+    if (row.kind !== 'deck') throw new FcError('NOT_A_DECK', `node ${id} ("${row.title}") is a category, not a deck`);
+    return row;
+  }
+
+  _card(id) {
+    const row = this.db.prepare('SELECT * FROM cards WHERE id = ?').get(id);
+    if (!row) throw new FcError('NOT_FOUND', `card ${id} does not exist`);
+    return row;
+  }
+
+  tagsOf(id) {
+    return this.db.prepare('SELECT tag FROM node_tags WHERE node_id = ? ORDER BY tag').pluck().all(id);
+  }
+
+  childCount(id) {
+    return this.db.prepare('SELECT count(*) FROM nodes WHERE parent_id = ?').pluck().get(id);
+  }
+
+  cardCount(id) {
+    return this.db.prepare('SELECT count(*) FROM cards WHERE deck_id = ?').pluck().get(id);
+  }
+
+  cardsOf(deckId) {
+    return this.db.prepare(
+      'SELECT id, position, question, short_answer, explanation FROM cards WHERE deck_id = ? ORDER BY position, id')
+      .all(deckId);
+  }
+
+  /** Ancestor ids, nearest first (parent, grand-parent, ..., root). */
+  ancestorIds(id) {
+    return this.db.prepare(`
+      WITH RECURSIVE up(id, parent_id, depth) AS (
+        SELECT id, parent_id, 0 FROM nodes WHERE id = ?
+        UNION ALL
+        SELECT n.id, n.parent_id, up.depth + 1 FROM nodes n JOIN up ON n.id = up.parent_id
+      )
+      SELECT id FROM up WHERE depth > 0 ORDER BY depth`).pluck().all(id);
+  }
+
+  /** Root-to-node breadcrumb: [{id, title}, ...]. */
+  path(id) {
+    const ids = [id, ...this.ancestorIds(id)].reverse();
+    const get = this.db.prepare('SELECT id, title FROM nodes WHERE id = ?');
+    return ids.map((i) => get.get(i));
+  }
+
+  /** Descendant ids, parents before their children. */
+  descendantIds(id) {
+    return this.db.prepare(`
+      WITH RECURSIVE down(id, depth) AS (
+        SELECT id, 1 FROM nodes WHERE parent_id = ?
+        UNION ALL
+        SELECT n.id, down.depth + 1 FROM nodes n JOIN down ON n.parent_id = down.id
+      )
+      SELECT id FROM down ORDER BY depth, id`).pluck().all(id);
+  }
+
+  root() {
+    return this.db.prepare('SELECT id, title FROM nodes WHERE parent_id IS NULL').get() || null;
+  }
+
+  summary(id) {
+    const row = this._row(id);
+    return {
+      id: row.id,
+      title: row.title,
+      kind: row.kind,
+      lang: row.lang,
+      parent_id: row.parent_id,
+      tags: this.tagsOf(id),
+      ...(row.kind === 'deck' ? { card_count: this.cardCount(id) } : { child_count: this.childCount(id) }),
+      path: this.path(id).map((p) => p.title).join(' > '),
+    };
+  }
+
+  getNode(id, { includeContent = true } = {}) {
+    const row = this._row(id);
+    const deck = row.kind === 'deck';
+    const children = this.db.prepare(
+      'SELECT id, title, kind, lang FROM nodes WHERE parent_id = ? ORDER BY position, id').all(id)
+      .map((c) => ({
+        ...c,
+        ...(c.kind === 'deck'
+          ? { tags: this.tagsOf(c.id), card_count: this.cardCount(c.id) }
+          : { child_count: this.childCount(c.id) }),
+      }));
+    const linksOut = this.db.prepare(`
+      SELECT l.to_id AS id, n.title, l.note FROM links l JOIN nodes n ON n.id = l.to_id
+      WHERE l.from_id = ? ORDER BY n.title`).all(id);
+    const linksIn = this.db.prepare(`
+      SELECT l.from_id AS id, n.title, l.note FROM links l JOIN nodes n ON n.id = l.from_id
+      WHERE l.to_id = ? ORDER BY n.title`).all(id);
+    const node = {
+      id: row.id,
+      title: row.title,
+      kind: row.kind,
+      lang: row.lang,
+      parent_id: row.parent_id,
+      path: this.path(id),
+      tags: this.tagsOf(id),
+      ...(includeContent ? { description: row.description } : {}),
+      description_length: row.description.length,
+      max_description: MAX_DESCRIPTION,
+    };
+    if (deck) {
+      const cards = this.cardsOf(id);
+      Object.assign(node, {
+        card_count: cards.length,
+        target_cards: TARGET_CARDS,
+        max_cards: MAX_CARDS,
+        free_card_slots: MAX_CARDS - cards.length,
+        cards: includeContent ? cards : cards.map((c) => ({ id: c.id, position: c.position, question: c.question })),
+      });
+    } else {
+      Object.assign(node, { children, free_child_slots: MAX_CHILDREN - children.length });
+    }
+    return {
+      ...node,
+      links_out: linksOut,
+      links_in: linksIn,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+    };
+  }
+
+  /** Nested tree (titles, kinds, languages, tags, counts) from rootId (default: the root). */
+  getTree(rootId = null, depth = Infinity) {
+    const start = rootId ?? this.root()?.id;
+    if (start == null) return null;
+    const kids = this.db.prepare('SELECT id FROM nodes WHERE parent_id = ? ORDER BY position, id').pluck();
+    const build = (id, d) => {
+      const row = this._row(id);
+      if (row.kind === 'deck') {
+        return { id, title: row.title, kind: 'deck', lang: row.lang, tags: this.tagsOf(id), card_count: this.cardCount(id) };
+      }
+      const childIds = kids.all(id);
+      return {
+        id,
+        title: row.title,
+        kind: 'category',
+        lang: row.lang,
+        child_count: childIds.length,
+        ...(d < depth ? { children: childIds.map((c) => build(c, d + 1)) } : {}),
+      };
+    };
+    return build(start, 0);
+  }
+
+  /** All tags with their usage count, most used first. */
+  listTags(prefix = '') {
+    return this.db.prepare(`
+      SELECT tag, count(*) AS count FROM node_tags
+      WHERE tag LIKE ? ESCAPE '\\' GROUP BY tag ORDER BY count DESC, tag`)
+      .all(normalizeTag(prefix).replace(/[%_\\]/g, '\\$&') + '%');
+  }
+
+  /**
+   * Decks sharing tags with the candidates, best match first.
+   * partial: also match a candidate as a substring of a stored tag (and vice versa).
+   */
+  findByTags(tags, { minMatch = 1, partial = false, limit = 20 } = {}) {
+    const cands = normalizeTags(tags);
+    if (!cands.length) throw new FcError('INVALID_TAGS', 'give at least one tag');
+    const allTags = this.db.prepare('SELECT DISTINCT tag FROM node_tags').pluck().all();
+    const hits = new Map(); // stored tag -> candidates it answers to
+    for (const t of allTags) {
+      for (const c of cands) {
+        if (t === c || (partial && (t.includes(c) || c.includes(t)))) {
+          if (!hits.has(t)) hits.set(t, new Set());
+          hits.get(t).add(c);
+        }
+      }
+    }
+    if (!hits.size) return [];
+    const stored = [...hits.keys()];
+    const rows = this.db.prepare(`
+      SELECT node_id, group_concat(tag, '\u0001') AS tags FROM node_tags
+      WHERE tag IN (${stored.map(() => '?').join(',')}) GROUP BY node_id`).all(...stored);
+    return rows
+      .map((r) => {
+        const matchedTags = r.tags.split('\u0001');
+        const matchedCands = new Set(matchedTags.flatMap((t) => [...hits.get(t)]));
+        const exact = matchedTags.filter((t) => cands.includes(t)).length;
+        return { node_id: r.node_id, matched_tags: matchedTags.sort(), score: matchedCands.size, exact };
+      })
+      .filter((r) => r.score >= minMatch)
+      .sort((a, b) => b.score - a.score || b.exact - a.exact || a.node_id - b.node_id)
+      .slice(0, limit)
+      .map((r) => ({ ...this.summary(r.node_id), score: r.score, matched_tags: r.matched_tags }));
+  }
+
+  /** Full-text search over node titles and descriptions, and over every card field. */
+  searchText(query, limit = 20) {
+    const q = String(query).trim();
+    if (!q) throw new FcError('INVALID_QUERY', 'empty query');
+    // quote each word so user input is never parsed as FTS syntax
+    const fts = q.split(/\s+/).map((w) => `"${w.replace(/"/g, '""')}"`).join(' ');
+    const nodes = this.db.prepare(`
+      SELECT rowid AS id, rank, snippet(nodes_fts, -1, '[', ']', '…', 12) AS snippet
+      FROM nodes_fts WHERE nodes_fts MATCH ? ORDER BY rank LIMIT ?`).all(fts, limit)
+      .map((r) => ({ rank: r.rank, hit: { ...this.summary(r.id), snippet: r.snippet } }));
+    const cards = this.db.prepare(`
+      SELECT f.rowid AS card_id, f.rank, c.deck_id, c.position, snippet(cards_fts, -1, '[', ']', '…', 12) AS snippet
+      FROM cards_fts f JOIN cards c ON c.id = f.rowid WHERE cards_fts MATCH ? ORDER BY f.rank LIMIT ?`).all(fts, limit)
+      .map((r) => ({ rank: r.rank, hit: { ...this.summary(r.deck_id), card_id: r.card_id, card_position: r.position, snippet: r.snippet } }));
+    return [...nodes, ...cards].sort((a, b) => a.rank - b.rank).slice(0, limit).map((r) => r.hit);
+  }
+
+  // ---------- writes: nodes ----------
+
+  _setTags(id, tags) {
+    const norm = normalizeTags(tags);
+    if (norm.length < MIN_TAGS || norm.length > MAX_TAGS) {
+      throw new FcError('INVALID_TAGS',
+        `a deck must have between ${MIN_TAGS} and ${MAX_TAGS} distinct tags (got ${norm.length})`);
+    }
+    this.db.prepare('DELETE FROM node_tags WHERE node_id = ?').run(id);
+    const ins = this.db.prepare('INSERT INTO node_tags(node_id, tag) VALUES (?, ?)');
+    for (const t of norm) ins.run(id, t);
+    return norm;
+  }
+
+  _assertCanLink(fromId, toId) {
+    this._row(fromId);
+    this._row(toId);
+    if (fromId === toId) throw new FcError('INVALID_LINK', 'a node cannot link to itself');
+    if (this.ancestorIds(fromId).includes(toId)) {
+      throw new FcError('INVALID_LINK',
+        `node ${toId} is an ancestor of node ${fromId}: links may only target non-ancestor nodes`);
+    }
+  }
+
+  _assertCanHoldChildren(parentId, extra = 1) {
+    const parent = this._row(parentId);
+    if (parent.kind !== 'category') {
+      throw new FcError('DECK_IS_LEAF', `node ${parentId} ("${parent.title}") is a deck: decks cannot have child nodes`);
+    }
+    const n = this.childCount(parentId);
+    if (n + extra > MAX_CHILDREN) {
+      throw new FcError('PARENT_FULL',
+        `node ${parentId} already has ${n}/${MAX_CHILDREN} children: split it first ` +
+        '(fc_split_node) to restructure it, then add the node under the right group');
+    }
+    return parent;
+  }
+
+  /** The language a node under `parent` must have, or may default to. */
+  _langUnder(parent, lang) {
+    const want = lang == null ? null : normalizeLang(lang);
+    if (!parent) return want ?? DEFAULT_LANG;
+    if (parent.lang !== DEFAULT_LANG) {
+      if (want && want !== parent.lang) {
+        throw new FcError('INVALID_LANG',
+          `node ${parent.id} ("${parent.title}") is in "${parent.lang}", so everything under it must be ` +
+          `in "${parent.lang}" (got "${want}")`);
+      }
+      return parent.lang;
+    }
+    return want ?? DEFAULT_LANG;
+  }
+
+  _nextPosition(parentId) {
+    return this.db.prepare('SELECT coalesce(max(position), -1) + 1 FROM nodes WHERE parent_id IS ?')
+      .pluck().get(parentId);
+  }
+
+  /**
+   * Create a category or a deck. parentId null creates the root (a category, only when the
+   * tree is empty). Decks need tags and may come with their first cards.
+   */
+  createNode({ parentId = null, kind, title, description = '', tags, lang, links = [], cards = [] }) {
+    return this.tx(() => {
+      if (kind !== 'category' && kind !== 'deck') {
+        throw new FcError('INVALID_KIND', 'kind must be "category" or "deck"');
+      }
+      let parent = null;
+      if (parentId == null) {
+        if (this.root()) throw new FcError('ROOT_EXISTS', 'the tree already has a root: give a parent_id');
+        if (kind !== 'category') throw new FcError('INVALID_KIND', 'the root must be a category');
+      } else {
+        parent = this._assertCanHoldChildren(parentId);
+      }
+      if (kind === 'category' && tags?.length) {
+        throw new FcError('INVALID_TAGS', 'categories have no tags: only decks do');
+      }
+      if (kind === 'category' && cards?.length) {
+        throw new FcError('NOT_A_DECK', 'categories hold no cards: create a deck');
+      }
+      if (kind === 'deck' && !tags) throw new FcError('INVALID_TAGS', `a deck needs ${MIN_TAGS}-${MAX_TAGS} tags`);
+      checkDescription(description);
+      const nodeLang = this._langUnder(parent, lang);
+      const { lastInsertRowid } = this.db.prepare(
+        'INSERT INTO nodes(parent_id, kind, title, description, lang, position) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(parentId, kind, String(title).trim(), description, nodeLang, this._nextPosition(parentId));
+      const id = Number(lastInsertRowid);
+      if (kind === 'deck') {
+        this._setTags(id, tags);
+        if (cards.length) this.addCards(id, cards);
+      }
+      for (const l of links) {
+        const { to, note = '' } = typeof l === 'object' ? l : { to: l };
+        this.addLink(id, to, note);
+      }
+      return this.getNode(id);
+    });
+  }
+
+  /**
+   * Change the title, description, tags (decks only) and/or language of a node. A language
+   * other than DEFAULT_LANG is applied to the whole subtree; DEFAULT_LANG changes the node only.
+   */
+  updateNode(id, { title, description, tags, lang }) {
+    return this.tx(() => {
+      const row = this._row(id);
+      if (title !== undefined) {
+        this.db.prepare("UPDATE nodes SET title = ?, updated_at = datetime('now') WHERE id = ?")
+          .run(String(title).trim(), id);
+      }
+      if (description !== undefined) {
+        checkDescription(description);
+        this.db.prepare("UPDATE nodes SET description = ?, updated_at = datetime('now') WHERE id = ?")
+          .run(description, id);
+      }
+      if (tags !== undefined) {
+        if (row.kind !== 'deck') throw new FcError('INVALID_TAGS', 'categories have no tags: only decks do');
+        this._setTags(id, tags);
+      }
+      if (lang !== undefined) this._setLang(row, lang);
+      return this.getNode(id);
+    });
+  }
+
+  _setLang(row, lang) {
+    const l = normalizeLang(lang);
+    const parent = row.parent_id == null ? null : this._row(row.parent_id);
+    this._langUnder(parent, l);
+    const set = this.db.prepare("UPDATE nodes SET lang = ?, updated_at = datetime('now') WHERE id = ? AND lang <> ?");
+    if (l !== DEFAULT_LANG) {
+      // deepest first, so that every node meets the rule at each step
+      for (const d of this.descendantIds(row.id).reverse()) set.run(l, d, l);
+    }
+    set.run(l, row.id, l);
+  }
+
+  /** Re-parent a node (its whole subtree moves with it). */
+  moveNode(id, newParentId) {
+    return this.tx(() => {
+      const row = this._row(id);
+      this._row(newParentId);
+      if (row.parent_id == null) throw new FcError('INVALID_MOVE', 'the root cannot be moved');
+      if (row.parent_id === newParentId) return this.getNode(id);
+      if (id === newParentId || this.descendantIds(id).includes(newParentId)) {
+        throw new FcError('INVALID_MOVE', 'a node cannot be moved under itself or its own descendant');
+      }
+      const parent = this._assertCanHoldChildren(newParentId);
+      if (parent.lang !== DEFAULT_LANG && row.lang !== parent.lang) {
+        throw new FcError('INVALID_LANG',
+          `node ${newParentId} is in "${parent.lang}" and node ${id} is in "${row.lang}": change the ` +
+          `language of node ${id} first (fc_update_node with lang) or choose another parent`);
+      }
+      this.db.prepare("UPDATE nodes SET parent_id = ?, position = ?, updated_at = datetime('now') WHERE id = ?")
+        .run(newParentId, this._nextPosition(newParentId), id);
+      this._assertLinksValid();
+      return this.getNode(id);
+    });
+  }
+
+  /**
+   * Split a category: create intermediate categories under it and move some of its current
+   * children into them, so that it has room again.
+   * groups: [{ title, description?, lang?, children: [childId, ...] }]
+   * parentUpdate: optional { title?, description? } to restate the node itself.
+   */
+  splitNode(id, groups, parentUpdate = null) {
+    return this.tx(() => {
+      const row = this._row(id);
+      if (row.kind !== 'category') throw new FcError('INVALID_SPLIT', `node ${id} is a deck: only categories are split`);
+      if (!Array.isArray(groups) || !groups.length) throw new FcError('INVALID_SPLIT', 'give at least one group');
+      const current = new Map(this.db.prepare('SELECT id, lang FROM nodes WHERE parent_id = ?').all(id).map((r) => [r.id, r]));
+      const seen = new Set();
+      for (const g of groups) {
+        checkDescription(g.description ?? '', `description of group "${g.title}"`);
+        g.lang = this._langUnder(row, g.lang);
+        if (!Array.isArray(g.children) || !g.children.length) {
+          throw new FcError('INVALID_SPLIT', `group "${g.title}" must take at least one existing child`);
+        }
+        if (g.children.length > MAX_CHILDREN) {
+          throw new FcError('INVALID_SPLIT', `group "${g.title}" would have more than ${MAX_CHILDREN} children`);
+        }
+        for (const c of g.children) {
+          if (!current.has(c)) throw new FcError('INVALID_SPLIT', `node ${c} is not a child of node ${id}`);
+          if (seen.has(c)) throw new FcError('INVALID_SPLIT', `node ${c} is listed in two groups`);
+          if (g.lang !== DEFAULT_LANG && current.get(c).lang !== g.lang) {
+            throw new FcError('INVALID_LANG', `group "${g.title}" is in "${g.lang}" but node ${c} is in "${current.get(c).lang}"`);
+          }
+          seen.add(c);
+        }
+      }
+      const finalCount = current.size - seen.size + groups.length;
+      if (finalCount >= current.size) {
+        throw new FcError('INVALID_SPLIT',
+          `the split must reduce the number of children of node ${id} (${current.size} -> ${finalCount}): ` +
+          'put several children in at least one group');
+      }
+      const created = this._bulk(() => {
+        const move = this.db.prepare('UPDATE nodes SET parent_id = ?, position = ? WHERE id = ?');
+        return groups.map((g) => {
+          const { lastInsertRowid } = this.db.prepare(
+            "INSERT INTO nodes(parent_id, kind, title, description, lang, position) VALUES (?, 'category', ?, ?, ?, ?)")
+            .run(id, String(g.title).trim(), g.description ?? '', g.lang, this._nextPosition(id));
+          const gid = Number(lastInsertRowid);
+          g.children.forEach((c, i) => move.run(gid, i, c));
+          return gid;
+        });
+      });
+      if (this.childCount(id) > MAX_CHILDREN) {
+        throw new FcError('INVALID_SPLIT', `split left node ${id} with more than ${MAX_CHILDREN} children`);
+      }
+      if (parentUpdate) this.updateNode(id, parentUpdate);
+      this._assertLinksValid();
+      return { node: this.getNode(id), groups: created.map((g) => this.getNode(g, { includeContent: false })) };
+    });
+  }
+
+  addLink(fromId, toId, note = '') {
+    return this.tx(() => {
+      this._assertCanLink(fromId, toId);
+      this.db.prepare('INSERT OR IGNORE INTO links(from_id, to_id, note) VALUES (?, ?, ?)').run(fromId, toId, note);
+      return { from_id: fromId, to_id: toId, note };
+    });
+  }
+
+  removeLink(fromId, toId) {
+    const { changes } = this.db.prepare('DELETE FROM links WHERE from_id = ? AND to_id = ?').run(fromId, toId);
+    if (!changes) throw new FcError('NOT_FOUND', `no link ${fromId} -> ${toId}`);
+    return { removed: true };
+  }
+
+  /** Delete an empty category or an empty deck (its links go with it). */
+  deleteNode(id) {
+    return this.tx(() => {
+      const row = this._row(id);
+      if (this.childCount(id)) throw new FcError('HAS_CHILDREN', `node ${id} has children: move or delete them first`);
+      if (this.cardCount(id)) {
+        throw new FcError('HAS_CARDS', `deck ${id} still has ${this.cardCount(id)} cards: move them to another ` +
+          'deck (fc_move_cards) or delete them (fc_delete_cards) first');
+      }
+      if (row.parent_id == null && this.db.prepare('SELECT count(*) FROM nodes').pluck().get() > 1) {
+        throw new FcError('INVALID_DELETE', 'the root cannot be deleted');
+      }
+      this.db.prepare('DELETE FROM nodes WHERE id = ?').run(id);
+      return { deleted: id };
+    });
+  }
+
+  /**
+   * Retire a node once what it held has been moved elsewhere by hand (cards moved with
+   * move_cards, a description merged in an editing session). Structure and links only: the
+   * children of `fromId` move under `intoId`, its links are re-pointed to `intoId`, then
+   * `fromId` is deleted. A deck must be empty of cards first. Links that would become self-links
+   * or ancestor links, or that `intoId` already has, are dropped and reported.
+   */
+  retireNode(fromId, intoId, { dryRun = false } = {}) {
+    return this._txMaybeDry(() => {
+      const from = this._row(fromId);
+      const into = this._row(intoId);
+      if (from.parent_id == null) throw new FcError('INVALID_RETIRE', 'the root cannot be retired');
+      if (fromId === intoId) throw new FcError('INVALID_RETIRE', 'a node cannot be retired into itself');
+      if (this.cardCount(fromId)) {
+        throw new FcError('HAS_CARDS', `deck ${fromId} still has ${this.cardCount(fromId)} cards: ` +
+          `move them first (fc_move_cards, e.g. into deck ${intoId})`);
+      }
+      if (this.descendantIds(fromId).includes(intoId)) {
+        throw new FcError('INVALID_RETIRE',
+          `node ${intoId} is a descendant of node ${fromId}: move it out first, or retire into another node`);
+      }
+      const children = this.db.prepare('SELECT id, lang FROM nodes WHERE parent_id = ? ORDER BY position, id').all(fromId);
+      if (children.length && into.kind !== 'category') {
+        throw new FcError('INVALID_RETIRE', `node ${fromId} has children and node ${intoId} is a deck`);
+      }
+      const wrongLang = children.filter((c) => into.lang !== DEFAULT_LANG && c.lang !== into.lang);
+      if (wrongLang.length) {
+        throw new FcError('INVALID_LANG', `node ${intoId} is in "${into.lang}" but child node(s) ` +
+          `${wrongLang.map((c) => c.id).join(', ')} are not`);
+      }
+      const finalCount = this.childCount(intoId) - (from.parent_id === intoId ? 1 : 0) + children.length;
+      if (finalCount > MAX_CHILDREN) {
+        throw new FcError('PARENT_FULL',
+          `node ${intoId} would have ${finalCount} children (max ${MAX_CHILDREN}): make room first`);
+      }
+      const linksOut = this.db.prepare('SELECT to_id, note FROM links WHERE from_id = ?').all(fromId);
+      const linksIn = this.db.prepare('SELECT from_id, note FROM links WHERE to_id = ?').all(fromId);
+
+      this._bulk(() => {
+        const move = this.db.prepare("UPDATE nodes SET parent_id = ?, position = ?, updated_at = datetime('now') WHERE id = ?");
+        for (const c of children) move.run(intoId, this._nextPosition(intoId), c.id);
+        this.db.prepare('DELETE FROM links WHERE from_id = ? OR to_id = ?').run(fromId, fromId);
+        this.db.prepare('DELETE FROM nodes WHERE id = ?').run(fromId);
+      });
+      if (this.childCount(intoId) > MAX_CHILDREN) {
+        throw new FcError('PARENT_FULL', `node ${intoId} would have more than ${MAX_CHILDREN} children`);
+      }
+
+      // links of the moved subtrees that now target one of their new ancestors are dropped
+      const dropped = [];
+      const noteOf = this.db.prepare('SELECT note FROM links WHERE from_id = ? AND to_id = ?');
+      for (const b of this.invalidLinks()) {
+        dropped.push({ was: { ...b, note: noteOf.get(b.from_id, b.to_id).note },
+          reason: `node ${b.to_id} became an ancestor of node ${b.from_id}` });
+        this.db.prepare('DELETE FROM links WHERE from_id = ? AND to_id = ?').run(b.from_id, b.to_id);
+      }
+
+      // re-point the links, now that the tree has its final shape
+      const intoAncestors = new Set(this.ancestorIds(intoId));
+      const exists = this.db.prepare('SELECT note FROM links WHERE from_id = ? AND to_id = ?');
+      const ins = this.db.prepare('INSERT INTO links(from_id, to_id, note) VALUES (?, ?, ?)');
+      const moved = { out: [], in: [] };
+      for (const l of linksOut) {
+        const link = { from_id: intoId, to_id: l.to_id, note: l.note };
+        let reason = null;
+        if (l.to_id === intoId) reason = 'would link the node to itself';
+        else if (intoAncestors.has(l.to_id)) reason = `node ${l.to_id} is an ancestor of node ${intoId}`;
+        else if (exists.get(intoId, l.to_id)) reason = `node ${intoId} already links to node ${l.to_id}`;
+        if (reason) { dropped.push({ was: { from_id: fromId, to_id: l.to_id, note: l.note }, reason }); continue; }
+        ins.run(link.from_id, link.to_id, link.note);
+        moved.out.push(link);
+      }
+      for (const l of linksIn) {
+        const link = { from_id: l.from_id, to_id: intoId, note: l.note };
+        let reason = null;
+        if (l.from_id === intoId) reason = 'would link the node to itself';
+        else if (this.ancestorIds(l.from_id).includes(intoId)) reason = `node ${intoId} is an ancestor of node ${l.from_id}`;
+        else if (exists.get(l.from_id, intoId)) reason = `node ${l.from_id} already links to node ${intoId}`;
+        if (reason) { dropped.push({ was: { from_id: l.from_id, to_id: fromId, note: l.note }, reason }); continue; }
+        ins.run(link.from_id, link.to_id, link.note);
+        moved.in.push(link);
+      }
+      this._assertLinksValid();
+      return {
+        retired: fromId,
+        into: intoId,
+        children_moved: children.map((c) => c.id),
+        links_moved_out: moved.out,
+        links_moved_in: moved.in,
+        links_dropped: dropped,
+      };
+    }, dryRun);
+  }
+
+  /**
+   * Copy (or move) links of `fromId` to `toId`, keeping their notes.
+   * direction 'out': fromId -> X becomes toId -> X; 'in': X -> fromId becomes X -> toId.
+   * ids: limit to these X (default: all). move: also remove the original links that were copied
+   * (or that toId already had). Invalid ones are skipped and reported, and the originals kept.
+   */
+  copyLinks(fromId, toId, { direction = 'out', ids = null, move = false, dryRun = false } = {}) {
+    return this._txMaybeDry(() => {
+      this._row(fromId);
+      this._row(toId);
+      if (fromId === toId) throw new FcError('INVALID_LINK', 'from and to are the same node');
+      const out = direction === 'out';
+      let links = out
+        ? this.db.prepare('SELECT to_id AS other, note FROM links WHERE from_id = ?').all(fromId)
+        : this.db.prepare('SELECT from_id AS other, note FROM links WHERE to_id = ?').all(fromId);
+      if (ids) {
+        const known = new Set(links.map((l) => l.other));
+        const missing = ids.filter((i) => !known.has(i));
+        if (missing.length) {
+          throw new FcError('NOT_FOUND', `node ${fromId} has no ${direction} link with node(s) ${missing.join(', ')}`);
+        }
+        links = links.filter((l) => ids.includes(l.other));
+      }
+      const exists = this.db.prepare('SELECT 1 FROM links WHERE from_id = ? AND to_id = ?');
+      const ins = this.db.prepare('INSERT INTO links(from_id, to_id, note) VALUES (?, ?, ?)');
+      const del = this.db.prepare('DELETE FROM links WHERE from_id = ? AND to_id = ?');
+      const copied = [];
+      const skipped = [];
+      for (const l of links) {
+        const [f, t] = out ? [toId, l.other] : [l.other, toId];
+        const original = out ? [fromId, l.other] : [l.other, fromId];
+        let reason = null;
+        if (f === t) reason = 'would link a node to itself';
+        else if (this.ancestorIds(f).includes(t)) reason = `node ${t} is an ancestor of node ${f}`;
+        if (reason) { skipped.push({ from_id: f, to_id: t, reason }); continue; }
+        if (exists.get(f, t)) skipped.push({ from_id: f, to_id: t, reason: 'already exists' });
+        else { ins.run(f, t, l.note); copied.push({ from_id: f, to_id: t, note: l.note }); }
+        if (move) del.run(...original);
+      }
+      return { copied, skipped, moved: move };
+    }, dryRun);
+  }
+
+  // ---------- writes: cards ----------
+
+  _nextCardPosition(deckId) {
+    return this.db.prepare('SELECT coalesce(max(position), -1) + 1 FROM cards WHERE deck_id = ?').pluck().get(deckId);
+  }
+
+  _assertDeckRoom(deckId, extra) {
+    const n = this.cardCount(deckId);
+    if (n + extra > MAX_CARDS) {
+      throw new FcError('DECK_FULL',
+        `deck ${deckId} has ${n} cards and would get ${n + extra} (max ${MAX_CARDS}, target ${TARGET_CARDS}): ` +
+        'create another deck, or move cards out first (fc_move_cards)');
+    }
+  }
+
+  _renumber(deckId) {
+    const set = this.db.prepare('UPDATE cards SET position = ? WHERE id = ?');
+    this.db.prepare('SELECT id FROM cards WHERE deck_id = ? ORDER BY position, id').pluck().all(deckId)
+      .forEach((cid, i) => set.run(i, cid));
+  }
+
+  /** Append cards to a deck: [{question, short_answer, explanation?}]. */
+  addCards(deckId, cards) {
+    return this.tx(() => {
+      this._deck(deckId);
+      if (!Array.isArray(cards) || !cards.length) throw new FcError('INVALID_CARD', 'give at least one card');
+      cards = cards.map(trimCard);
+      cards.forEach((c, i) => checkCard(c, { what: `card ${i + 1}` }));
+      this._assertDeckRoom(deckId, cards.length);
+      const ins = this.db.prepare(
+        'INSERT INTO cards(deck_id, position, question, short_answer, explanation) VALUES (?, ?, ?, ?, ?)');
+      let pos = this._nextCardPosition(deckId);
+      const ids = cards.map((c) => Number(ins.run(deckId, pos++, c.question, c.short_answer, c.explanation ?? '').lastInsertRowid));
+      return { deck_id: deckId, added: ids, card_count: this.cardCount(deckId) };
+    });
+  }
+
+  updateCard(id, fields) {
+    return this.tx(() => {
+      this._card(id);
+      fields = trimCard(fields);
+      checkCard(fields, { partial: true, what: `card ${id}` });
+      for (const f of Object.keys(CARD_FIELDS)) {
+        if (fields[f] === undefined) continue;
+        this.db.prepare(`UPDATE cards SET ${f} = ?, updated_at = datetime('now') WHERE id = ?`).run(fields[f], id);
+      }
+      const { deck_id: deckId, ...card } = this.db.prepare(
+        'SELECT id, deck_id, position, question, short_answer, explanation FROM cards WHERE id = ?').get(id);
+      return { deck_id: deckId, card: { ...card } };
+    });
+  }
+
+  deleteCards(ids) {
+    return this.tx(() => {
+      const cards = ids.map((i) => this._card(i));
+      const decks = new Set(cards.map((c) => c.deck_id));
+      const del = this.db.prepare('DELETE FROM cards WHERE id = ?');
+      for (const c of cards) del.run(c.id);
+      for (const d of decks) this._renumber(d);
+      return { deleted: ids };
+    });
+  }
+
+  /** Move cards (from any decks) to the end of deck `toId`, in the order given. */
+  moveCards(ids, toId, { dryRun = false } = {}) {
+    return this._txMaybeDry(() => {
+      this._deck(toId);
+      if (new Set(ids).size !== ids.length) throw new FcError('INVALID_INPUT', 'a card is listed twice');
+      const cards = ids.map((i) => this._card(i));
+      const incoming = cards.filter((c) => c.deck_id !== toId).length;
+      this._assertDeckRoom(toId, incoming);
+      const set = this.db.prepare("UPDATE cards SET deck_id = ?, position = ?, updated_at = datetime('now') WHERE id = ?");
+      let pos = this._nextCardPosition(toId);
+      for (const c of cards) set.run(toId, pos++, c.id);
+      const from = [...new Set(cards.map((c) => c.deck_id))];
+      for (const d of new Set([...from, toId])) this._renumber(d);
+      const counts = Object.fromEntries([...new Set([...from, toId])].map((d) => [d, this.cardCount(d)]));
+      return { moved: ids, to: toId, card_counts: counts };
+    }, dryRun);
+  }
+
+  /** Reorder the cards of a deck: ids must list every card of the deck once. */
+  orderCards(deckId, ids) {
+    return this.tx(() => {
+      this._deck(deckId);
+      const current = this.db.prepare('SELECT id FROM cards WHERE deck_id = ?').pluck().all(deckId);
+      const given = new Set(ids);
+      if (given.size !== ids.length || given.size !== current.length || current.some((c) => !given.has(c))) {
+        throw new FcError('INVALID_INPUT', `ids must list every card of deck ${deckId} exactly once: ${current.join(', ')}`);
+      }
+      const set = this.db.prepare('UPDATE cards SET position = ? WHERE id = ?');
+      ids.forEach((c, i) => set.run(i, c));
+      return { deck_id: deckId, order: ids };
+    });
+  }
+
+  // ---------- snapshots ----------
+
+  /** Write a consistent copy of the database to <snapshotDir>/<label>.db (SQLite backup API). */
+  async snapshot(label) {
+    if (!this.snapshotDir) throw new FcError('SNAPSHOT_NO_DIR', 'no snapshot folder (in-memory database?)');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(label)) {
+      throw new FcError('INVALID_LABEL', 'label: letters, digits, ".", "_" and "-" only (max 80)');
+    }
+    fs.mkdirSync(this.snapshotDir, { recursive: true });
+    const file = path.join(this.snapshotDir, `${label}.db`);
+    if (fs.existsSync(file)) throw new FcError('SNAPSHOT_EXISTS', `${file} already exists: choose another label`);
+    await this.db.backup(file);
+    const count = (t) => this.db.prepare(`SELECT count(*) FROM ${t}`).pluck().get();
+    return { file, nodes: count('nodes'), cards: count('cards'), links: count('links'), created_at: new Date().toISOString() };
+  }
+
+  listSnapshots() {
+    if (!this.snapshotDir || !fs.existsSync(this.snapshotDir)) return [];
+    return fs.readdirSync(this.snapshotDir).filter((f) => f.endsWith('.db')).sort().map((f) => {
+      const st = fs.statSync(path.join(this.snapshotDir, f));
+      return { label: f.replace(/\.db$/, ''), file: path.join(this.snapshotDir, f), size: st.size, modified_at: st.mtime.toISOString() };
+    });
+  }
+
+  // ---------- invariants ----------
+
+  _assertLinksValid() {
+    const bad = this.invalidLinks();
+    if (bad.length) {
+      const b = bad[0];
+      throw new FcError('INVALID_LINK',
+        `operation would make node ${b.to_id} an ancestor of node ${b.from_id}, which links to it ` +
+        '(links must target non-ancestor nodes): remove the link first');
+    }
+  }
+
+  invalidLinks() {
+    return this.db.prepare(`
+      WITH RECURSIVE anc(node, ancestor) AS (
+        SELECT id, parent_id FROM nodes WHERE parent_id IS NOT NULL
+        UNION
+        SELECT anc.node, n.parent_id FROM anc JOIN nodes n ON n.id = anc.ancestor WHERE n.parent_id IS NOT NULL
+      )
+      SELECT l.from_id, l.to_id FROM links l JOIN anc ON anc.node = l.from_id AND anc.ancestor = l.to_id`).all();
+  }
+
+  /**
+   * Full check, for `fc check`. problems: broken rules (must be empty). warnings: decks to
+   * rebalance (fewer than MIN_CARDS_WARN or more than TARGET_CARDS cards) and empty categories.
+   */
+  check() {
+    const problems = [];
+    const warnings = [];
+    const all = (sql) => this.db.prepare(sql).all();
+    const roots = this.db.prepare('SELECT id, kind FROM nodes WHERE parent_id IS NULL').all();
+    const total = this.db.prepare('SELECT count(*) FROM nodes').pluck().get();
+    if (total && roots.length !== 1) problems.push(`expected exactly one root, found ${roots.length}`);
+    for (const r of roots) if (r.kind !== 'category') problems.push(`the root ${r.id} is not a category`);
+    for (const r of all(`SELECT parent_id, count(*) n FROM nodes WHERE parent_id IS NOT NULL GROUP BY parent_id HAVING n > ${MAX_CHILDREN}`)) {
+      problems.push(`node ${r.parent_id} has ${r.n} children (max ${MAX_CHILDREN})`);
+    }
+    for (const r of all("SELECT DISTINCT p.id FROM nodes c JOIN nodes p ON p.id = c.parent_id WHERE p.kind = 'deck'")) {
+      problems.push(`deck ${r.id} has child nodes`);
+    }
+    for (const r of all(`
+      SELECT n.id, n.kind, count(t.tag) c FROM nodes n LEFT JOIN node_tags t ON t.node_id = n.id GROUP BY n.id
+      HAVING (n.kind = 'deck' AND (c < ${MIN_TAGS} OR c > ${MAX_TAGS})) OR (n.kind = 'category' AND c > 0)`)) {
+      problems.push(r.kind === 'deck' ? `deck ${r.id} has ${r.c} tags (must be ${MIN_TAGS}-${MAX_TAGS})`
+        : `category ${r.id} has ${r.c} tags (categories have none)`);
+    }
+    for (const r of all(`SELECT id FROM nodes WHERE length(description) > ${MAX_DESCRIPTION}`)) {
+      problems.push(`node ${r.id}: description over ${MAX_DESCRIPTION} characters`);
+    }
+    for (const r of all("SELECT DISTINCT c.deck_id FROM cards c JOIN nodes n ON n.id = c.deck_id WHERE n.kind <> 'deck'")) {
+      problems.push(`category ${r.deck_id} holds cards`);
+    }
+    for (const r of all(`SELECT id, length(question) q, length(short_answer) a, length(explanation) e FROM cards
+      WHERE length(question) > ${MAX_QUESTION} OR length(short_answer) > ${MAX_ANSWER} OR length(explanation) > ${MAX_EXPLANATION}`)) {
+      problems.push(`card ${r.id}: a field is over its limit (question ${r.q}/${MAX_QUESTION}, ` +
+        `short answer ${r.a}/${MAX_ANSWER}, explanation ${r.e}/${MAX_EXPLANATION})`);
+    }
+    for (const r of all(`
+      SELECT n.id, n.title, count(c.id) k FROM nodes n LEFT JOIN cards c ON c.deck_id = n.id
+      WHERE n.kind = 'deck' GROUP BY n.id`)) {
+      if (r.k > MAX_CARDS) problems.push(`deck ${r.id} has ${r.k} cards (max ${MAX_CARDS})`);
+      else if (r.k < MIN_CARDS_WARN || r.k > TARGET_CARDS) {
+        warnings.push(`deck ${r.id} ("${r.title}") has ${r.k} cards: rebalance it towards ${TARGET_CARDS}`);
+      }
+    }
+    for (const r of all("SELECT n.id, n.title FROM nodes n WHERE n.kind = 'category' AND NOT EXISTS (SELECT 1 FROM nodes c WHERE c.parent_id = n.id)")) {
+      warnings.push(`category ${r.id} ("${r.title}") is empty`);
+    }
+    for (const r of this.invalidLangs()) {
+      problems.push(`node ${r.id} is in "${r.lang}" under node ${r.parent_id}, which is in "${r.parent_lang}"`);
+    }
+    if (roots.length === 1) {
+      const reachable = 1 + this.descendantIds(roots[0].id).length;
+      if (reachable !== total) problems.push(`${total - reachable} node(s) not reachable from the root (cycle?)`);
+    }
+    for (const l of this.invalidLinks()) problems.push(`link ${l.from_id} -> ${l.to_id} targets an ancestor`);
+    return { problems, warnings };
+  }
+
+  invalidLangs() {
+    return this.db.prepare(`
+      SELECT c.id, c.lang, p.id AS parent_id, p.lang AS parent_lang FROM nodes c JOIN nodes p ON p.id = c.parent_id
+      WHERE p.lang <> ? AND c.lang <> p.lang`).all(DEFAULT_LANG);
+  }
+}

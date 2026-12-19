@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__flashcards-tree__fc_list_tags",
+      "mcp__flashcards-tree__fc_find_nodes_by_tags",
+      "mcp__flashcards-tree__fc_search_text",
+      "mcp__flashcards-tree__fc_get_node",
+      "mcp__flashcards-tree__fc_get_tree",
+      "mcp__flashcards-tree__fc_check",
+      "mcp__flashcards-tree__fc_list_snapshots",
+      "mcp__flashcards-tree__fc_edit_status"
+    ]
+  }
+}

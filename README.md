@@ -1,0 +1,125 @@
+# Flashcards Tree
+
+A tree of flashcard decks, stored in SQLite. **Leaves are decks** of about 10 flashcards on one
+theme (question, short answer, explanation, with Markdown and maths); the other nodes are
+categories that organise the decks. You add and reorganise content by talking to Claude, which
+works on the tree through MCP tools. A local web viewer shows the result, and the tree is
+published as a static site on GitHub Pages.
+
+Adapted from [knowledge-tree-base](https://github.com/xavierdpt/knowledge-tree-base).
+
+## First steps
+
+Requires Node.js 18.18 or later and git.
+
+```sh
+npm install
+npm run build && npm start  # the viewer on http://127.0.0.1:3001
+```
+
+Then start Claude Code in this folder and approve the `flashcards-tree` MCP server when asked.
+Ask Claude things like:
+
+- "Show me the tree."
+- "Add a deck of flashcards on integration by parts."
+- "Create a French category for French grammar, with a deck on the passé simple."
+- "Rebalance the decks under Calculus."
+- "Publish the flashcards."
+
+`CLAUDE.md` holds the rules of the tree and the workflows Claude follows; `writing_style.md` says
+how cards are written. The tree starts empty: the first category Claude creates becomes the root.
+
+## Commands
+
+```sh
+npm run dev                 # API on :3001 + Vite on :5173 (proxies /api), with hot reload
+npm run build && npm start  # API + built UI on http://127.0.0.1:3001 (HOST, PORT to change)
+npm test                    # tests (in-memory or temporary databases and git repositories)
+npm run check               # verify the rules on data/flashcards.db
+npm run export -- --dir <folder>   # generate the static site into a new folder
+npm run publish-site        # publish the site to the gh-pages branch (see below)
+node bin/fc.js help         # the command-line tool: the same operations as the MCP tools
+```
+
+## Stack and layout
+
+| part | tech | where |
+|---|---|---|
+| frontend (read-only viewer) | React 18, built with Vite 5, MathJax 4 (CDN) | `client/` (`index.html`, `src/App.jsx`, `src/styles.css`, `src/api.js`) |
+| rendering shared by viewer and site | `marked`, with maths protected and marked for MathJax | `shared/render.js`, `shared/mathjax-config.js`, `shared/labels.js` |
+| backend | Node.js (v18) + Express 5 | `server/index.js` (HTTP), `server/ops.js` (operations) |
+| database | SQLite via `better-sqlite3` 11 (FTS5 for full-text) | `server/db.js` (schema + rules), file `data/flashcards.db` |
+| editing sessions | files on disk | `server/edit-session.js`, `server/deck-file.js`, folder `data/edit/` |
+| static site | generated HTML + CSS | `server/export.js`, `server/site/style.css` |
+| publishing | git (temporary repository, force-push) | `server/publish.js` |
+| MCP server | `@modelcontextprotocol/sdk`, stdio | `mcp/server.js`, registered in `.mcp.json` as `flashcards-tree` |
+| CLI | same operations as the MCP tools | `bin/fc.js`; `bin/fc-dump.js` for diffs |
+| tests | `node --test` | `test/` |
+
+The code runs on Node 18: keep `better-sqlite3@11` (v12+ needs Node 20/22) and `vite@5`.
+
+Environment variables: `FC_DB` (database file), `FC_EDIT_DIR` (editing-session folder),
+`FC_SNAPSHOT_DIR` (snapshot folder), `HOST` and `PORT` (web server).
+
+## The database is versioned
+
+`data/flashcards.db` is committed on the main branch. It runs in rollback-journal mode
+(`journal_mode = DELETE`), so the file is complete after every write and can be committed as it
+is; `data/*.db-journal`, `data/edit/` and `data/snapshots/` are ignored.
+
+### Readable diffs
+
+`.gitattributes` marks `*.db` as binary with the `fcdump` diff driver. To see diffs of the
+database as text (every node and card, in tree order), enable the driver in your local git config:
+
+```sh
+git config diff.fcdump.textconv "node bin/fc-dump.js"
+```
+
+`git diff`, `git log -p` and `git show` then show the cards that changed.
+
+## Publishing to GitHub Pages
+
+The site is plain HTML (one page per node, relative links, MathJax from its CDN on the pages that
+have maths), in the colours of the viewer. Publishing, from Claude (`fc_publish`) or
+`npm run publish-site`:
+
+1. refuses unless `data/flashcards.db` is committed with no pending change;
+2. exports the site into a new temporary folder;
+3. commits it there as a single orphan commit;
+4. force-pushes it to the `gh-pages` branch of `origin` (one commit, no history);
+5. deletes the temporary folder.
+
+Once, in the repository settings on GitHub: **Pages → Build and deployment → Source: Deploy from a
+branch → `gh-pages`, `/ (root)`**. The site is then at `https://<user>.github.io/flashcards-tree/`.
+
+## Web UI and HTTP API
+
+- The UI is a **read-only viewer**: tree (decks show their card count, in orange outside 5–10),
+  tag and text search (card hits jump to the card), the result of `check`, node descriptions,
+  and every card with meters of its fields against their limits, rendered with MathJax as on the
+  site. A Refresh button picks up changes made from Claude sessions. Do not add editing features
+  to the UI.
+- UI colours are neutral, as CSS variables named by role in `client/src/styles.css` (the same
+  palette in `server/site/style.css`): `--primary` `#1e88e5`, `--text` `#162142`, greys `#585a5e`,
+  `#a8acb2`, background `#ebf0f7`, `--warning` `#ff6600`, `--danger` `#c94d48`. System font.
+- HTTP: `POST /api/ops/<operation>` with the operation input as the JSON body →
+  `{result}` or `{error: {code, message}}` (404 for `NOT_FOUND`, 400 for rule violations).
+  Only read operations are served: write operations (`write: true` in `server/ops.js`) and local
+  operations (`local: true`) get 403 `READ_ONLY`. `GET /api/ops` lists the read operations.
+
+## Changing the code
+
+- New operation: add it to `ops` in `server/ops.js` (zod input + `run`, and `write: true` if it
+  changes the database, `local: true` if it touches files); it then appears as an MCP tool and an
+  `fc` command, and, if it is a read operation, an HTTP endpoint. Document it in the MCP tool table
+  of `CLAUDE.md`. A new read tool can be added to the allow list in `.claude/settings.json`.
+- Limits live in `server/limits.js`, shared by the server and the UI. The SQL triggers that embed
+  them are re-created each time the database is opened, so a changed limit applies to an existing
+  database; `check` reports content that breaks a lowered limit. Restart the web server and the MCP
+  server afterwards.
+- New rule: enforce it in `server/db.js` (in code, and in a trigger when possible), add a test in
+  `test/tree.test.js`, extend `check()`, and document it in the rules table of `CLAUDE.md`.
+- Card file format of editing sessions: `server/deck-file.js`, tested in `test/edit-session.test.js`.
+- Site: `server/export.js` and `server/site/style.css`; interface words per language in
+  `shared/labels.js`.

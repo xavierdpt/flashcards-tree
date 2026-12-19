@@ -1,0 +1,319 @@
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import DOMPurify from 'dompurify';
+import { renderMarkdown } from '../../shared/render.js';
+import {
+  DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
+  MIN_CARDS_WARN, TARGET_CARDS, op, parseTags,
+} from './api.js';
+
+// Read-only viewer: nodes and cards are created and edited only from Claude sessions through
+// the MCP / command line tools (see CLAUDE.md). Markdown and maths are rendered by the same
+// code as the published site (shared/render.js).
+
+/** Markdown + maths, typeset by MathJax once it is loaded. */
+function Md({ text, className = '' }) {
+  const ref = useRef(null);
+  const html = useMemo(() => ({ __html: DOMPurify.sanitize(renderMarkdown(text || '')) }), [text]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const mj = window.MathJax;
+    if (!el || !mj?.startup?.promise) return undefined; // not loaded yet: its startup typesets the page
+    mj.startup.promise.then(() => { mj.typesetClear?.([el]); return mj.typesetPromise([el]); }).catch(() => {});
+    return undefined;
+  }, [html]);
+  return <div ref={ref} className={`md ${className}`} dangerouslySetInnerHTML={html} />;
+}
+
+const fmt = (n) => n.toLocaleString('en-US');
+
+/** How full a text is, against its limit: blue, orange from 75 %, red from 90 %. */
+function Meter({ length, max, label, wide = false }) {
+  const pct = Math.min(100, (length / max) * 100);
+  const level = pct >= 90 ? 'high' : pct >= 75 ? 'mid' : 'low';
+  return (
+    <span className={`meter ${level}${wide ? ' wide' : ''}`} title={`${fmt(max - length)} characters left`}>
+      {label && <span className="meter-name">{label}</span>}
+      <span className="meter-bar" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={length}
+        aria-label={label || 'size'}>
+        <span className="meter-fill" style={{ width: `${pct}%` }} />
+      </span>
+      <span className="meter-label">{fmt(length)}/{fmt(max)}</span>
+    </span>
+  );
+}
+
+/** Deck size against the target (TARGET_CARDS) and the hard limit (MAX_CARDS). */
+function DeckSize({ count }) {
+  const level = count >= MAX_CARDS ? 'high' : count < MIN_CARDS_WARN || count > TARGET_CARDS ? 'mid' : 'low';
+  return (
+    <span className={`meter ${level} wide`}
+      title={`target ${TARGET_CARDS} cards, ${MIN_CARDS_WARN}–${MAX_CARDS} while restructuring`}>
+      <span className="meter-name">cards</span>
+      <span className="meter-bar"><span className="meter-fill" style={{ width: `${(count / MAX_CARDS) * 100}%` }} />
+        <span className="meter-target" style={{ left: `${(TARGET_CARDS / MAX_CARDS) * 100}%` }} /></span>
+      <span className="meter-label">{count} (target {TARGET_CARDS}, max {MAX_CARDS})</span>
+    </span>
+  );
+}
+
+const Lang = ({ lang }) => (lang && lang !== DEFAULT_LANG ? <span className="lang" title="language">{lang}</span> : null);
+
+function TreeItem({ node, selectedId, onSelect, open, toggle }) {
+  const isOpen = open.has(node.id);
+  const deck = node.kind === 'deck';
+  const off = deck && (node.card_count < MIN_CARDS_WARN || node.card_count > TARGET_CARDS);
+  return (
+    <li>
+      <div className={`tree-row${node.id === selectedId ? ' selected' : ''}`}>
+        <button className="twisty" onClick={() => toggle(node.id)} disabled={deck || !node.child_count}
+          aria-label={isOpen ? 'collapse' : 'expand'}>
+          {deck ? '▪' : node.child_count ? (isOpen ? '▾' : '▸') : '·'}
+        </button>
+        <button className={`tree-title ${node.kind}`} onClick={() => onSelect(node.id)}>{node.title}</button>
+        <Lang lang={node.lang} />
+        {deck && <span className={`count${off ? ' off' : ''}`} title="cards">{node.card_count}</span>}
+        {!deck && node.child_count >= MAX_CHILDREN && <span className="full" title={`${MAX_CHILDREN}/${MAX_CHILDREN} children`}>full</span>}
+      </div>
+      {isOpen && node.children?.length > 0 && (
+        <ul>{node.children.map((c) => (
+          <TreeItem key={c.id} node={c} selectedId={selectedId} onSelect={onSelect} open={open} toggle={toggle} />
+        ))}</ul>
+      )}
+    </li>
+  );
+}
+
+const Tags = ({ tags, onTag }) => (
+  <div className="tags">{tags.map((t) => (
+    <button key={t} className="tag" onClick={() => onTag?.(t)} title="find decks with this tag">{t}</button>
+  ))}</div>
+);
+
+function SearchPanel({ onSelect, initialTag }) {
+  const [mode, setMode] = useState('text');
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState(null);
+  const [error, setError] = useState('');
+
+  const run = useCallback(async (m = mode, query = q) => {
+    if (!query.trim()) return;
+    setError('');
+    try {
+      setResults(m === 'tags'
+        ? await op('find_nodes_by_tags', { tags: parseTags(query), partial: true })
+        : await op('search_text', { query }));
+    } catch (e) { setError(e.message); }
+  }, [mode, q]);
+
+  useEffect(() => {
+    if (initialTag) { setMode('tags'); setQ(initialTag.tag); run('tags', initialTag.tag); }
+  }, [initialTag]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="search">
+      <div className="row">
+        <select value={mode} onChange={(e) => setMode(e.target.value)}>
+          <option value="text">Text</option>
+          <option value="tags">Tags</option>
+        </select>
+        <input placeholder={mode === 'tags' ? 'integrals, calculus, …' : 'full-text search'} value={q}
+          onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && run()} />
+      </div>
+      {error && <p className="error">{error}</p>}
+      {results && (
+        <ul className="results">
+          {results.length === 0 && <li className="muted">No match</li>}
+          {results.map((r) => (
+            <li key={`${r.id}-${r.card_id ?? ''}`}>
+              <button onClick={() => onSelect(r.id, r.card_id)}>
+                {r.title}{r.card_id && <span className="muted"> · card {r.card_position + 1}</span>}
+              </button>
+              <div className="muted small">{r.path}</div>
+              {r.matched_tags && <div className="small">matched: {r.matched_tags.join(', ')}</div>}
+              {r.snippet && <div className="small">{r.snippet}</div>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Card({ card, index, showAnswers }) {
+  const [open, setOpen] = useState(showAnswers);
+  useEffect(() => setOpen(showAnswers), [showAnswers]);
+  return (
+    <li className="flashcard card" id={`card-${card.id}`}>
+      <div className="card-head">
+        <span className="card-num">{index + 1}</span>
+        <span className="muted small">card {card.id}</span>
+        <span className="card-meters">
+          <Meter length={card.question.length} max={MAX_QUESTION} label="Q" />
+          <Meter length={card.short_answer.length} max={MAX_ANSWER} label="A" />
+          <Meter length={card.explanation.length} max={MAX_EXPLANATION} label="E" />
+        </span>
+      </div>
+      <Md className="question" text={card.question} />
+      <button className="link" onClick={() => setOpen(!open)}>{open ? 'Hide answer' : 'Show answer'}</button>
+      {open && (
+        <>
+          <Md className="answer" text={card.short_answer} />
+          {card.explanation && <Md className="explanation" text={card.explanation} />}
+        </>
+      )}
+    </li>
+  );
+}
+
+function CheckBanner({ check }) {
+  const [open, setOpen] = useState(false);
+  if (!check) return null;
+  const { problems, warnings } = check;
+  if (!problems.length && !warnings.length) return null;
+  return (
+    <div className={`check ${problems.length ? 'bad' : 'warn'}`}>
+      <button className="link" onClick={() => setOpen(!open)}>
+        check: {problems.length} problem(s), {warnings.length} warning(s) {open ? '▾' : '▸'}
+      </button>
+      {open && <ul>{[...problems, ...warnings].map((p) => <li key={p}>{p}</li>)}</ul>}
+    </div>
+  );
+}
+
+export default function App() {
+  const [tree, setTree] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [node, setNode] = useState(null);
+  const [open, setOpen] = useState(new Set());
+  const [tagQuery, setTagQuery] = useState(null);
+  const [check, setCheck] = useState(null);
+  const [showAnswers, setShowAnswers] = useState(true);
+  const [scrollTo, setScrollTo] = useState(null);
+  const [error, setError] = useState('');
+
+  const loadTree = useCallback(async () => {
+    const [t, c] = await Promise.all([op('get_tree'), op('check')]);
+    setTree(t);
+    setCheck(c);
+    return t;
+  }, []);
+
+  useEffect(() => {
+    loadTree().then((t) => {
+      if (t) { setSelectedId(t.id); setOpen(new Set([t.id])); }
+    }).catch((e) => setError(e.message));
+  }, [loadTree]);
+
+  useEffect(() => {
+    if (selectedId == null) return;
+    op('get_node', { id: selectedId }).then(setNode).catch((e) => setError(e.message));
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (!scrollTo || node?.id !== scrollTo.deck) return;
+    document.getElementById(`card-${scrollTo.card}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setScrollTo(null);
+  }, [node, scrollTo]);
+
+  const select = (id, cardId) => {
+    setSelectedId(id);
+    if (cardId) setScrollTo({ deck: id, card: cardId });
+    op('get_node', { id, include_content: false }).then((n) => {
+      setOpen((o) => new Set([...o, ...n.path.slice(0, -1).map((p) => p.id), ...(n.kind === 'category' ? [id] : [])]));
+    });
+  };
+
+  const toggle = (id) => setOpen((o) => {
+    const n = new Set(o);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+
+  // Content changes happen in Claude sessions: reload the tree, the check and the current node.
+  const refresh = async () => {
+    setError('');
+    try {
+      const t = await loadTree();
+      const id = selectedId ?? t?.id;
+      if (id != null) {
+        setNode(await op('get_node', { id }).catch(() => (setSelectedId(t?.id), null)));
+      }
+    } catch (e) { setError(e.message); }
+  };
+
+  return (
+    <div className="app">
+      <header>
+        <h1>Flashcards Tree</h1>
+        <span className="muted">read-only · content is edited from Claude sessions</span>
+        <button className="secondary refresh" onClick={refresh}>Refresh</button>
+      </header>
+      <aside>
+        <SearchPanel onSelect={select} initialTag={tagQuery} />
+        <CheckBanner check={check} />
+        <nav className="tree">
+          {tree ? <ul><TreeItem node={tree} selectedId={selectedId} onSelect={select} open={open} toggle={toggle} /></ul>
+            : <p className="muted">Empty tree: ask Claude to create the first category.</p>}
+        </nav>
+      </aside>
+      <main>
+        {error && <p className="error" onClick={() => setError('')}>{error}</p>}
+        {node && (
+          <article lang={node.lang}>
+            <div className="breadcrumb">
+              {node.path.map((p, i) => (
+                <span key={p.id}>{i > 0 && ' › '}<button onClick={() => select(p.id)}>{p.title}</button></span>
+              ))}
+            </div>
+            <h2>{node.title} <span className="kind">{node.kind}</span> <Lang lang={node.lang} /></h2>
+            {node.kind === 'deck' && <Tags tags={node.tags} onTag={(t) => setTagQuery({ tag: t, at: Date.now() })} />}
+            <div className="meters">
+              <Meter length={node.description_length} max={node.max_description ?? MAX_DESCRIPTION} label="description" wide />
+              {node.kind === 'deck' && <DeckSize count={node.card_count} />}
+            </div>
+            {node.description && <Md className="description card" text={node.description} />}
+
+            {node.kind === 'deck' ? (
+              <>
+                <label className="toggle">
+                  <input type="checkbox" checked={showAnswers} onChange={(e) => setShowAnswers(e.target.checked)} />
+                  show answers
+                </label>
+                {node.cards.length === 0 ? <p className="muted">No cards yet.</p> : (
+                  <ol className="flashcards">
+                    {node.cards.map((c, i) => <Card key={c.id} card={c} index={i} showAnswers={showAnswers} />)}
+                  </ol>
+                )}
+              </>
+            ) : (
+              <section className="card">
+                <h4>Children ({node.children.length}/{MAX_CHILDREN})</h4>
+                {node.children.length === 0 ? <p className="muted">none</p> : (
+                  <ul>{node.children.map((c) => (
+                    <li key={c.id}>
+                      <button onClick={() => select(c.id)}>{c.title}</button> <Lang lang={c.lang} />
+                      <span className="muted small"> {c.kind === 'deck' ? `deck · ${c.card_count} cards` : `category · ${c.child_count} children`}</span>
+                    </li>
+                  ))}</ul>
+                )}
+              </section>
+            )}
+
+            <section className="card links">
+              <h4>Links</h4>
+              {node.links_out.length + node.links_in.length === 0 && <p className="muted">none</p>}
+              <ul>
+                {node.links_out.map((l) => (
+                  <li key={`o${l.id}`}>→ <button onClick={() => select(l.id)}>{l.title}</button>{l.note && <span className="muted"> — {l.note}</span>}</li>
+                ))}
+                {node.links_in.map((l) => (
+                  <li key={`i${l.id}`}>← <button onClick={() => select(l.id)}>{l.title}</button>{l.note && <span className="muted"> — {l.note}</span>}</li>
+                ))}
+              </ul>
+            </section>
+          </article>
+        )}
+      </main>
+    </div>
+  );
+}

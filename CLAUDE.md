@@ -1,0 +1,278 @@
+# Flashcards Tree
+
+A tree of flashcard decks stored in SQLite (`data/flashcards.db`, committed to git). **Leaves are
+decks** of about 10 flashcards on one theme; **categories** (all the other nodes) organise the
+decks. Each card has a **question**, a **short answer** and an optional **explanation**, all in
+Markdown with maths (`$...$`, `$$...$$`). You (Claude) add and reorganise content through the
+`flashcards-tree` MCP tools, or the `fc` command line, following the rules and workflows below.
+The web viewer is read-only, and the published site (GitHub Pages) is generated from the database.
+How the project is built and run is in `README.md`; you don't need it to work on the tree.
+
+## Rules of the tree
+
+All rules are enforced by the database, so the tools cannot bypass them. **Never write to the
+database with raw SQL**: go through the MCP tools or `fc`.
+
+| rule | limit | error code when violated |
+|---|---|---|
+| Each node has **exactly one parent**; there is a single root, which is a **category** | — | `ROOT_EXISTS`, `INVALID_KIND` |
+| A node is a **category** or a **deck**, for good | — | `INVALID_KIND` |
+| A **deck is a leaf**: it holds cards and no child nodes | — | `DECK_IS_LEAF` |
+| A **category** holds child nodes only: no cards, no tags | — | `NOT_A_DECK`, `INVALID_TAGS` |
+| A category has **at most 5 child nodes** | 5 | `PARENT_FULL` |
+| A deck has **between 1 and 10 tags** (normalized to lowercase kebab-case, accents removed) | 1–10 | `INVALID_TAGS` |
+| A deck has **at most 15 cards**; the **target is 10** | 15 | `DECK_FULL` |
+| Card **question at most 300 characters**, **short answer at most 300**, **explanation at most 2000** (TeX included); question and short answer not empty | 300 / 300 / 2000 | `QUESTION_TOO_LARGE`, `ANSWER_TOO_LARGE`, `EXPLANATION_TOO_LARGE`, `INVALID_CARD` |
+| A node's **description is at most 2000 characters** | 2000 | `DESCRIPTION_TOO_LARGE` |
+| **Language**: English (`en`) by default. A node in another language L makes its **whole subtree** be in L: a node has its parent's language unless the parent is in English | — | `INVALID_LANG` |
+| A node can **link to any node that is not one of its ancestors** (nor itself) | — | `INVALID_LINK` |
+| A split must **reduce** the number of children of the split category | — | `INVALID_SPLIT` |
+| Only empty nodes can be deleted (no children, no cards); the root cannot be moved | — | `HAS_CHILDREN`, `HAS_CARDS`, `INVALID_MOVE` |
+| A node is retired only once it has no cards, into a node outside its own subtree with room for its children | 5 | `HAS_CARDS`, `INVALID_RETIRE`, `PARENT_FULL` |
+
+On an empty tree, the first node created (`fc_create_node`, `kind: "category"`, without
+`parent_id`) becomes the root.
+
+**Deck size.** Aim for **10 cards per deck**. Between 5 and 15 is tolerated while you restructure
+(moving cards between decks); `fc_check` returns a **warning** for every deck below 5 or above 10
+cards, and for every empty category. Warnings are not errors, but rebalance before you finish a
+piece of work unless the user says otherwise.
+
+**Language.** New nodes under a non-English node inherit its language. A French topic gets a
+French category (`lang: "fr"`) and everything under it is French: titles, descriptions and cards.
+`fc_update_node` with `lang` set to a language other than English changes the **whole subtree**;
+setting `en` changes the node only. Tags are always lowercase ASCII, whatever the language.
+
+## Stick to what is asked for
+
+Write exactly what the user asks for, nothing more. When asked for cards on a theme, write cards
+on that theme: no extra decks, categories or follow-ups that were not requested. If the request
+is unclear (scope, level, language), ask instead of filling the gap.
+
+Work from your own knowledge and from what the user provides. Do not search the web, and do not
+write or run programs to check or extend the content, unless the user explicitly asks for it, or
+confirms it when you propose it. When you are not sure a card is correct, say so to the user
+instead of writing it.
+
+## Writing cards
+
+How cards, descriptions, titles and tags are written is defined in `writing_style.md`. Follow it
+for every card and node you create or edit.
+
+## Reporting what you changed
+
+After any change to the tree, list **every node you created, edited, moved, split or retired**,
+each with its **full path** from the root and its id, and for decks the number of cards added,
+changed, moved or deleted, so that the user can find them in the viewer by unfolding the tree.
+Write the titles from the root separated by ` > `, e.g. `Flashcards > Mathematics > Calculus >
+Integrals of trigonometric functions (id 12): 10 cards added`. `fc_get_node` gives the path as a
+list of `{id, title}`; `fc_find_nodes_by_tags` and `fc_search_text` give it already joined with
+` > `. For a retired node, give the path of the node it was retired into; for a move, the new path.
+
+## Adding flashcards: the mandatory workflow
+
+1. **Generate keywords and candidate tags.** For the new content, produce 3–10 lowercase
+   kebab-case tags (the subject, the sub-topic, the technique, e.g. `calculus`, `integrals`,
+   `integration-by-parts`), and a few keywords for text search (words that would appear in the
+   questions). Call `fc_list_tags` first and **reuse existing tags** wherever they fit, so that the
+   decks can be found again.
+2. **Find existing decks** with `fc_find_nodes_by_tags` (try `partial: true` too), and
+   `fc_search_text` with the keywords (it searches every card field, and card hits name their
+   deck). Look at the outline with `fc_get_tree` (`depth: 2` or so) to see where the theme would
+   sit.
+3. **Read the decks found** with `fc_get_node` (their cards included). Then decide, card by card:
+   - the card is already there (same question, or same fact asked another way) → drop it, or
+     improve the existing card;
+   - the theme of an existing deck → add the cards to that deck (`fc_add_cards`) while it stays at
+     or below 10 cards; past that, see "Rebalancing decks";
+   - a new theme → create a new deck (`fc_create_node`, `kind: "deck"`, with its tags and its
+     cards in the same call) under the most specific relevant category, creating that category if
+     the tree has none for the subject.
+4. **Respect the limits before writing**:
+   - a card field over its limit → shorten it; an explanation that needs more than 2000 characters
+     is usually two cards, or a fact to split into simpler questions;
+   - the target category has 5 children (`free_child_slots` is 0 in `fc_get_node`) → **split it
+     first** (see "Splitting a full category"), then create the deck under the right group;
+   - more than 10 cards for one theme → two decks on narrower themes, each near 10 cards.
+5. **Link** the new deck to related, non-ancestor nodes found in step 2 (`links` on create, or
+   `fc_add_link`), with a short `note` saying why (e.g. a deck that uses a result taught in another
+   deck).
+6. Run `fc_check` at the end; `problems` must be empty, and `warnings` should list no deck you
+   touched.
+
+## Editing several cards or decks: the editing session
+
+To change existing cards, especially several at once or across decks, don't call `fc_update_card`
+card by card: use an editing session and edit the files with the file tools.
+
+1. `fc_edit_start`: opens a session and clears the edit folder (`data/edit/`). It is refused
+   (`EDIT_SESSION_OPEN`) if the open session has uncommitted edits, unless you pass
+   `discard: true`.
+2. `fc_edit_dump` with `ids[]`: writes each node to `<edit folder>/<id>.md` and returns the file
+   paths. A category file is its description. A deck file is its description, then one section per
+   card:
+
+   ```markdown
+   Optional description of the deck.
+
+   ## Card 12
+
+   ### Question
+
+   What is $\int_0^1 x\,dx$?
+
+   ### Short answer
+
+   $\frac12$
+
+   ### Explanation
+
+   The antiderivative of $x$ is $\frac{x^2}{2}$, so ...
+   ```
+
+   A file already modified is never overwritten.
+3. Read the files, then make targeted edits with the Edit tool. In the files you can:
+   - change any text, and the description;
+   - **reorder** the card sections;
+   - **move a card to another deck** by moving its whole `## Card <id>` section to that deck's
+     file (both decks must be dumped);
+   - **add a card** with a `## Card new` section (all three `###` headings, explanation may be
+     empty);
+   - **delete a card** by removing its section; this needs `allow_delete: true` at close.
+   Keep the `## Card <id>` lines and the three `###` headings as they are. Don't create or delete
+   `.md` files in the folder.
+4. `fc_edit_status` (optional): which files are modified, their card counts and their problems
+   (format, limits).
+5. `fc_edit_close`: validates **every** file (format, limits, at most 15 cards per deck, no card
+   twice, no card from a deck that was not dumped, cards missing only with `allow_delete: true`,
+   no node changed in the database since it was dumped, no stray files), writes everything in
+   **one transaction**, and clears the folder. On any problem, nothing is written (`EDIT_INVALID`
+   lists every problem) and the session stays open: fix the files and close again.
+   `discard: true` drops all edits instead.
+
+Titles, tags and languages don't go through the session: change them with `fc_update_node`. While
+a node is dumped, the tools that would change its content (`fc_add_cards`, `fc_update_card`,
+`fc_move_cards`, `fc_retire_node`, ...) refuse with `EDIT_SESSION_OPEN`: close the session first.
+All session state lives in the folder, so the MCP tools and `fc` share the same session.
+
+## Rebalancing decks
+
+Decks drift away from 10 cards as content is added. To rebalance (one deck above 10, two small
+decks on close themes, a deck whose cards cover two themes):
+
+1. **`fc_snapshot`** with a label before you start: a consistent copy of the database in
+   `data/snapshots/<label>.db`. Never back up with `cp` while a tool may be writing.
+2. Decide the new themes, each with about 10 cards, from the cards themselves (`fc_get_node`).
+3. Create the new decks you need (`fc_create_node`, with tags, no cards).
+4. Move the cards: **`fc_move_cards`** `ids[], to` (with `dry_run: true` first if unsure), or an
+   editing session where you move the `## Card <id>` sections between the deck files, which also
+   lets you reword the cards and fix the descriptions in the same transaction.
+5. **Merging deck A into deck B**: move all of A's cards into B, then **`fc_retire_node`**
+   `id: A, into: B` (with `dry_run: true` first): it re-points A's links to B and deletes A. Read
+   `links_dropped` and re-create the useful links elsewhere. Don't use `fc_delete_node` on a node
+   that has links: deleting drops its links silently.
+6. Update the decks' titles and tags (`fc_update_node`) to match their new themes.
+7. `fc_check` after each step; finish with no warning on the decks you touched.
+
+**Restoring a snapshot** is manual, because no other process may have the database open: stop the
+web server and every Claude session using the MCP server, then
+`cp data/snapshots/<label>.db data/flashcards.db && rm -f data/flashcards.db-journal`.
+Only on the user's explicit request.
+
+## Splitting a full category
+
+When a category already has 5 children, restructure it **before** adding the new node:
+
+1. `fc_get_node` on the category and read its children.
+2. Group the children by theme. Each group becomes a new intermediate category with its own title
+   and optional description, e.g. 5 children → 2 groups of 3 + 2.
+3. Call `fc_split_node` with the groups (and, if useful, a restated `parent` description).
+   The category must end with fewer children than before; ideally leave room for the new node.
+4. Create the new node under the category or under the group it belongs to.
+
+To dissolve a category (hoist its children into its parent), retire it into its parent with
+`fc_retire_node`.
+
+## Committing and publishing
+
+The database `data/flashcards.db` is **committed on the main branch**. It runs in rollback-journal
+mode, so the file is complete after every write: no checkpoint step is needed before a commit.
+Commit only when the user asks.
+
+**Publishing** (`fc_publish`, only when the user asks) generates the site and pushes it to the
+`gh-pages` branch:
+
+1. it refuses (`DB_UNCOMMITTED`, `DB_NOT_COMMITTED`) unless `data/flashcards.db` is committed with
+   no pending change, so that the site always matches a commit of main;
+2. it exports the site into a new temporary folder;
+3. it makes that folder a git repository with a single orphan commit
+   (`Publish flashcards from <main commit>`);
+4. it force-pushes that commit to the `gh-pages` branch of `origin` (the branch never has more
+   than one commit);
+5. it deletes the temporary folder, whether the push worked or not.
+
+`dry_run: true` does steps 1–3 and 5 without pushing. To look at the site locally without
+publishing, `fc_export_site` with a new folder (e.g. in the scratchpad), then open its
+`index.html`.
+
+## MCP tools (server `flashcards-tree`)
+
+Every tool returns JSON text; on error it returns `isError` with `CODE: message`. Ids are
+integers. The read tools (`fc_list_tags`, `fc_find_nodes_by_tags`, `fc_search_text`,
+`fc_get_node`, `fc_get_tree`, `fc_check`, `fc_list_snapshots`, `fc_edit_status`) run without a
+permission prompt; the others ask.
+
+| tool | input | returns / effect |
+|---|---|---|
+| `fc_list_tags` | `prefix?` | `[{tag, count}]`, most used first: the tag vocabulary of the decks |
+| `fc_find_nodes_by_tags` | `tags[]`, `min_match`=1, `partial`=false, `limit`=20 | deck summaries `{id, title, kind, lang, path, tags, card_count, score, matched_tags}`, best first |
+| `fc_search_text` | `query`, `limit`=20 | full-text hits on titles, descriptions and card fields, with `snippet`; card hits add `card_id`, `card_position` |
+| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, position, question, short_answer, explanation}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
+| `fc_get_tree` | `root_id?`, `depth?` | nested outline `{id, title, kind, lang, child_count \| tags + card_count, children}` |
+| `fc_create_node` | `parent_id` (omit only for the root), `kind` (`category` \| `deck`), `title`, `description`, `tags[]` (decks), `lang?`, `cards[{question, short_answer, explanation}]` (decks), `links[{to, note?}]` | the new node |
+| `fc_update_node` | `id`, `title?`, `description?`, `tags?` (decks; replaces the set), `lang?` | the updated node |
+| `fc_split_node` | `id`, `groups[{title, description, lang?, children[ids]}]`, `parent?{title?, description?}` | `{node, groups}` |
+| `fc_move_node` | `id`, `new_parent_id` | the moved node (subtree follows) |
+| `fc_add_link` / `fc_remove_link` | `from_id`, `to_id`, `note`="" | the link / `{removed: true}` |
+| `fc_delete_node` | `id` (no children, no cards) | `{deleted: id}` (its links are deleted too) |
+| `fc_add_cards` | `deck_id`, `cards[{question, short_answer, explanation}]` | `{deck_id, added[ids], card_count}`, appended at the end |
+| `fc_update_card` | `id`, `question?`, `short_answer?`, `explanation?` | `{deck_id, card}` |
+| `fc_delete_cards` | `ids[]` | `{deleted[]}` |
+| `fc_move_cards` | `ids[]`, `to`, `dry_run`=false | `{moved[], to, card_counts{deck: count}}`: appended to `to` in the order given |
+| `fc_order_cards` | `deck_id`, `ids[]` (every card of the deck once) | `{deck_id, order[]}` |
+| `fc_retire_node` | `id`, `into`, `dry_run`=false | `{retired, into, children_moved[], links_moved_out[], links_moved_in[], links_dropped[{was, reason}]}` |
+| `fc_copy_links` | `from`, `to`, `direction`="out" \| "in", `ids?[]`, `move`=false, `dry_run`=false | `{copied[], skipped[{from_id, to_id, reason}], moved}` |
+| `fc_snapshot` | `label` | `{file, nodes, cards, links, created_at}`: copy in `data/snapshots/<label>.db`; never overwrites |
+| `fc_list_snapshots` | — | `[{label, file, size, modified_at}]` |
+| `fc_edit_start` | `discard`=false | `{dir, started}` |
+| `fc_edit_dump` | `ids[]` | `[{id, title, kind, file, card_count?}]` |
+| `fc_edit_status` | — | `{dir, started_at, nodes[{id, title, kind, file, modified, card_count, problems[]}], unknown_files}` |
+| `fc_edit_close` | `discard`=false, `allow_delete`=false | `{closed, updated[], cards_created[], cards_moved[{id, from, to}], cards_deleted[], unchanged[]}` |
+| `fc_check` | — | `{problems: [], warnings: []}` |
+| `fc_export_site` | `dir` (new or empty) | `{dir, pages, decks, cards}` |
+| `fc_publish` | `remote`="origin", `branch`="gh-pages", `dry_run`=false | `{published, branch, source_commit, site_commit, pages, decks, cards}` |
+
+## Command line: `bin/fc.js`
+
+When the MCP server is not connected, `node bin/fc.js` runs the same operations, against the same
+database, without the `fc_` prefix. Output is JSON on stdout; errors go to stderr as
+`CODE: message` with exit status 1 (`check` also exits 1 when it finds problems, not for
+warnings).
+
+- `node bin/fc.js help` lists the operations; `node bin/fc.js help <operation>` shows its options.
+- Options are the tool input fields (`--min_match` or `--min-match`).
+- Arrays take comma-separated values: `--tags calculus,integrals`; or a JSON array.
+- Numbers and booleans are parsed; a bare flag is `true`: `--partial`.
+- Object fields and complex input: `--json '{...}'`, `--json @file.json`, or a value of `-` to read
+  stdin.
+
+Examples:
+
+```sh
+node bin/fc.js get_tree --depth 2
+node bin/fc.js find_nodes_by_tags --tags calculus,integrals --partial
+node bin/fc.js search_text --query "integration by parts"
+node bin/fc.js create_node --json @deck.json   # {"parent_id":3,"kind":"deck","title":..,"tags":[..],"cards":[..]}
+node bin/fc.js move_cards --ids 41,42,43 --to 17 --dry_run
+node bin/fc.js check
+```

@@ -1,0 +1,2 @@
+# The flashcards database is binary. For readable diffs, see "Readable diffs" in README.md.
+*.db binary diff=fcdump

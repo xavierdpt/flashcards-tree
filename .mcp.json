@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "flashcards-tree": {
+      "command": "node",
+      "args": ["mcp/server.js"]
+    }
+  }
+}
