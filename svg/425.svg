@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 276" width="320" height="276" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Two triangles sharing edge ab. Consistent: (a, b, c) and (b, a, d) traverse ab in opposite directions, both wind counterclockwise and both normals point toward the viewer. Inconsistent: (a, b, c) and (a, b, d) traverse ab in the same direction, and the second normal points away.</title>
+<desc>Each triangle's vertex order is drawn as arrows along its edges; a dotted circle marks a normal toward the viewer, a crossed circle one pointing away (right-hand rule).</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="h1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1e88e5"/></marker><marker id="h2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f57c00"/></marker></defs>
+<text x="80" y="22" font-size="15" text-anchor="middle" font-weight="700" fill="#1565c0">consistent</text>
+<polygon points="80,172 80,58 28,115" fill="#1e88e5" fill-opacity="0.12" stroke="#a8acb2" stroke-width="1"/>
+<line x1="76.53" y1="147.83" x2="76.53" y2="82.17" stroke="#1e88e5" stroke-width="2" marker-end="url(#h1)"/>
+<line x1="70.71" y1="75.78" x2="40.76" y2="108.62" stroke="#1e88e5" stroke-width="2" marker-end="url(#h1)"/>
+<line x1="40.76" y1="121.38" x2="70.71" y2="154.22" stroke="#1e88e5" stroke-width="2" marker-end="url(#h1)"/>
+<circle cx="62.666666666666664" cy="117" r="7" fill="#ffffff" stroke="#1e88e5" stroke-width="1.8"/><circle cx="62.666666666666664" cy="117" r="2.4" fill="#1e88e5"/>
+<polygon points="80,58 80,172 132,115" fill="#f57c00" fill-opacity="0.12" stroke="#a8acb2" stroke-width="1"/>
+<line x1="83.47" y1="82.17" x2="83.47" y2="147.83" stroke="#f57c00" stroke-width="2" marker-end="url(#h2)"/>
+<line x1="89.29" y1="154.22" x2="119.24" y2="121.38" stroke="#f57c00" stroke-width="2" marker-end="url(#h2)"/>
+<line x1="119.24" y1="108.62" x2="89.29" y2="75.78" stroke="#f57c00" stroke-width="2" marker-end="url(#h2)"/>
+<circle cx="97.33333333333333" cy="117" r="7" fill="#ffffff" stroke="#f57c00" stroke-width="1.8"/><circle cx="97.33333333333333" cy="117" r="2.4" fill="#f57c00"/>
+<circle cx="80" cy="172" r="2.5" fill="#162142"/><text x="80" y="189" font-size="15" text-anchor="middle" font-weight="600" font-style="italic">a</text>
+<circle cx="80" cy="58" r="2.5" fill="#162142"/><text x="80" y="51" font-size="15" text-anchor="middle" font-weight="600" font-style="italic">b</text>
+<circle cx="28" cy="115" r="2.5" fill="#162142"/><text x="18" y="120" font-size="15" text-anchor="end" font-weight="600" font-style="italic">c</text>
+<circle cx="132" cy="115" r="2.5" fill="#162142"/><text x="142" y="120" font-size="15" text-anchor="start" font-weight="600" font-style="italic">d</text>
+<text x="80" y="214" font-size="14" text-anchor="middle">(a, b, c)  (b, a, d)</text>
+<text x="80" y="233" font-size="13" text-anchor="middle" fill="#585a5e">normals agree</text>
+<line x1="160" y1="36" x2="160" y2="238" stroke="#a8acb2" stroke-width="1"/>
+<text x="240" y="22" font-size="15" text-anchor="middle" font-weight="700">inconsistent</text>
+<polygon points="240,172 240,58 188,115" fill="#1e88e5" fill-opacity="0.12" stroke="#a8acb2" stroke-width="1"/>
+<line x1="236.53" y1="147.83" x2="236.53" y2="82.17" stroke="#1e88e5" stroke-width="2" marker-end="url(#h1)"/>
+<line x1="230.71" y1="75.78" x2="200.76" y2="108.62" stroke="#1e88e5" stroke-width="2" marker-end="url(#h1)"/>
+<line x1="200.76" y1="121.38" x2="230.71" y2="154.22" stroke="#1e88e5" stroke-width="2" marker-end="url(#h1)"/>
+<circle cx="222.66666666666666" cy="117" r="7" fill="#ffffff" stroke="#1e88e5" stroke-width="1.8"/><circle cx="222.66666666666666" cy="117" r="2.4" fill="#1e88e5"/>
+<polygon points="240,172 240,58 292,115" fill="#f57c00" fill-opacity="0.12" stroke="#a8acb2" stroke-width="1"/>
+<line x1="243.47" y1="147.83" x2="243.47" y2="82.17" stroke="#f57c00" stroke-width="2" marker-end="url(#h2)"/>
+<line x1="249.29" y1="75.78" x2="279.24" y2="108.62" stroke="#f57c00" stroke-width="2" marker-end="url(#h2)"/>
+<line x1="279.24" y1="121.38" x2="249.29" y2="154.22" stroke="#f57c00" stroke-width="2" marker-end="url(#h2)"/>
+<circle cx="257.3333333333333" cy="117" r="7" fill="#ffffff" stroke="#f57c00" stroke-width="1.8"/><line x1="252.43" y1="112.1" x2="262.23" y2="121.9" stroke="#f57c00" stroke-width="1.8"/><line x1="252.43" y1="121.9" x2="262.23" y2="112.1" stroke="#f57c00" stroke-width="1.8"/>
+<circle cx="240" cy="172" r="2.5" fill="#162142"/><text x="240" y="189" font-size="15" text-anchor="middle" font-weight="600" font-style="italic">a</text>
+<circle cx="240" cy="58" r="2.5" fill="#162142"/><text x="240" y="51" font-size="15" text-anchor="middle" font-weight="600" font-style="italic">b</text>
+<circle cx="188" cy="115" r="2.5" fill="#162142"/><text x="178" y="120" font-size="15" text-anchor="end" font-weight="600" font-style="italic">c</text>
+<circle cx="292" cy="115" r="2.5" fill="#162142"/><text x="302" y="120" font-size="15" text-anchor="start" font-weight="600" font-style="italic">d</text>
+<text x="240" y="214" font-size="14" text-anchor="middle">(a, b, c)  (a, b, d)</text>
+<text x="240" y="233" font-size="13" text-anchor="middle" fill="#585a5e">normals disagree</text>
+<circle cx="64" cy="257" r="7" fill="#ffffff" stroke="#162142" stroke-width="1.8"/><circle cx="64" cy="257" r="2.4" fill="#162142"/>
+<text x="76" y="262" font-size="13" fill="#585a5e">normal toward you</text>
+<circle cx="208" cy="257" r="7" fill="#ffffff" stroke="#162142" stroke-width="1.8"/><line x1="203.1" y1="252.1" x2="212.9" y2="261.9" stroke="#162142" stroke-width="1.8"/><line x1="203.1" y1="261.9" x2="212.9" y2="252.1" stroke="#162142" stroke-width="1.8"/>
+<text x="220" y="262" font-size="13" fill="#585a5e">away</text>
+</svg>
