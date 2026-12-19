@@ -1,0 +1,206 @@
+# Card illustrations (SVG images)
+
+A card can have **one illustration**: an SVG image shown **under its explanation**, in the viewer
+and on the published site. Most cards have none. Some don't need one, and each image is made by
+hand, one card at a time. This document says which cards get one, how an image is made, and the
+rules it follows.
+
+**A separate task.** Images are made only when the user asks for illustrations, never while
+creating content. New cards and decks are always created without images. Writing, deepening,
+rebalancing or editing decks never makes an image, even for a card that obviously needs one. New
+cards simply join the pool that `fc_image_candidates` draws from.
+
+## Where things are
+
+| path | what | committed |
+|---|---|---|
+| `svg/<card id>.svg` | the image of card `<card id>`: the only thing the viewer and the site read | yes |
+| `svg-tools/node/generators/<card id>.mjs` | the generator of an image made with Node.js | yes |
+| `svg-tools/python/generators/<card id>.py` | ... made with Python | yes |
+| `svg-tools/shell/generators/<card id>.sh` | ... made by combining tools (bash) | yes |
+| `svg-tools/node/` | **one** Node project for all Node generators: `package.json`, lock file, `lib/` helpers | yes (not `node_modules/`) |
+| `svg-tools/python/` | **one** Python environment for all Python generators: `requirements.txt`, `setup.sh`, `lib/` | yes (not `.venv/`) |
+| `svg-tools/docker/` | one Dockerfile per ecosystem, to run generators with pinned runtime versions | yes |
+| `svg-tools/build.mjs` | runs a generator, checks the SVG, writes `svg/<id>.svg` | yes |
+| `svg-tools/preview.mjs` | renders `svg/<id>.svg` to `work/svg-preview/<id>.png` so you can look at it | yes |
+| database table `card_no_image` | cards judged not to need an image, with a short reason | (in the database) |
+
+**Card ids are stable.** A card keeps its id when it moves to another deck or is edited, and the
+id of a deleted card is never given to a new one. So `svg/<id>.svg` names its card for good, and
+nothing needs to be renamed when the tree is restructured.
+
+Every image has its **generator**, exactly one per card, kept in the repository. An image is
+never edited by hand: change the generator and build again.
+
+## Workflow: illustrating cards, one draw at a time
+
+1. **Draw**: `fc_image_candidates` (default 15 cards). It returns random cards that have no image
+   and are not marked "no image", each with its question, short answer, explanation, deck path
+   and language, plus counts over the tree (`stats`).
+2. **Judge each card** (see "Which cards get an image"). Mark **every card that doesn't need an
+   image** in one call: `fc_mark_no_image` with `ids[]` and a short shared `reason`. Use one call
+   per reason if the reasons differ. The cards that would benefit from an image stay unmarked and
+   come back in later draws.
+3. **Pick one card**: the one, among the draw, that **needs an illustration the most**. That is
+   the card whose idea is hardest to get from text alone and easiest to see in a picture. Make
+   **only that one** image in this draw.
+4. **Choose the tools** (see "Choosing the tools") and write the generator
+   `svg-tools/<ecosystem>/generators/<id>.<ext>`. It prints the SVG document on stdout.
+5. **Build**: `node svg-tools/build.mjs <id>`, or add `--docker` to run it in the pinned runtime.
+   The build refuses an SVG that breaks the rules below, and writes nothing then.
+6. **Look at it**: `node svg-tools/preview.mjs <id>`, then read `work/svg-preview/<id>.png` (the
+   image at a phone's width). Check that it is correct, legible and uncluttered, and that it fits
+   the card. Fix the generator and build again until it is right.
+7. `fc_check`: no problem and no warning about images.
+8. **Report**: the card (id, question, full path of its deck), what the image shows, the tools
+   used, and the cards marked "no image" with their reason.
+
+Repeat with a new draw when the user asks for more. If a draw has no card worth illustrating,
+mark the ones that don't need an image and say so. Don't force an image.
+
+Generating and previewing images means writing and running programs. For images this is part of
+the work and needs no extra confirmation. The rule against checking or extending content with
+programs (CLAUDE.md) still applies to the cards themselves.
+
+## Which cards get an image
+
+An image earns its place when it shows something the text can only describe:
+
+- **shape and space**: geometry, vectors, meshes, a garment pattern, a cloth simulation set-up,
+  a camera frustum;
+- **graphs of functions**, curves, fields, distributions, a comparison of rates of growth;
+- **structures**: trees, graphs, linked data, memory layouts, matrices, pipelines, architecture
+  and data-flow diagrams, state machines;
+- **algorithms**: the steps of a sort, a traversal, a collision test, an iteration converging,
+  shown as a sequence or an animation;
+- **domain notations**: circuits and schematics, molecules and reactions, timing diagrams, maps.
+
+It does **not** earn its place for a definition, a date, a name, a list of facts, syntax that the
+explanation already shows as code, or an analogy that is clearer in words. An image that only
+repeats the text, or decorates it, is worse than none. Those cards get `fc_mark_no_image`.
+
+## What an image shows
+
+- **Exactly the card's content**: what the question, the answer and the explanation say,
+  drawn. Add no facts the card doesn't state, and never contradict it. If drawing the idea
+  needs a fact you are not sure of, ask the user instead.
+- **One idea**: few elements, labelled directly (no legend when a label fits next to the thing),
+  with the essential part in the accent colour and the rest in greys.
+- **The card's language**: labels in the language of its deck (`lang` in the draw).
+- **Maths as in the cards**: TeX typeset by MathJax (below), not imitated with text.
+- **A title**: the first child of the root is a `<title>` describing the image in one sentence
+  (it becomes the alternative text). Add a `<desc>` for a complex image.
+
+## Size and layout rules (mobile first)
+
+The image is shown with `<img>`, full width of the card's content: **about 260–330 CSS px wide
+on a phone**, at most 540 px on a desktop, and never taller than 70% of the screen.
+
+- **Canvas**: `viewBox="0 0 320 H"`, the default of the helpers. One unit is then about one
+  pixel on a phone. Keep the root's `width`/`height` equal to the viewBox (in px).
+- **Proportions**: height/width between 0.2 and 1.5 (checked). Prefer landscape or square,
+  roughly 320 × 160 to 320 × 320. A tall image pushes the text off the screen. To show a
+  sequence, prefer 2–4 small steps side by side or stacked within the limit, or an animation.
+- **Text**: at least **13 units** (14–16 for labels, 12 never). Use the system font stack, the
+  default of the helpers: an `<img>` SVG cannot load web fonts. Keep 8+ units of margin at the
+  edges.
+- **Strokes**: 1.5–2.5 units for lines that matter, 1 for axes and guides.
+- **Colours**: the site palette (`palette` in `svg-tools/node/lib/svg.mjs`, `PALETTE` in
+  `svg-tools/python/lib/svgdoc.py`). Use a white background (the default), dark text, and blue
+  for the main element. For series, use `palette.series`. Never rely on colour alone: add
+  labels or dashes.
+- **Self-contained** (checked): no `<script>`, no `<foreignObject>`, no event handlers, no
+  external `href`/`src`/`url()`/`@import`. Use internal references (`url(#gradient)`,
+  `href="#id"`) and embedded `data:image/...` only.
+
+## Animation
+
+**When it helps, an image can be animated.** It is the natural choice for **algorithms** and
+processes: the steps of a sort, a pointer moving through a list, a traversal visiting nodes, a
+bounding volume hierarchy refining, a value converging, a state machine changing state, a
+transition between two forms.
+
+- Use **SMIL** (`<animate>`, `<animateTransform>`, `<animateMotion>`, `<set>`) or **CSS**
+  (`@keyframes` in a `<style>` element). Both play inside `<img>`. Scripts don't, and there is
+  no interaction (no click or hover): the animation plays by itself.
+- **Loop it** (`repeatCount="indefinite"`, `animation-iteration-count: infinite`), with a
+  pause of 1–2 s at the end of each cycle. The animation starts when the page loads, often before
+  the reader reveals the explanation, so a one-shot animation would be over before anyone sees it.
+- **Pace for reading**: about 1–2 s per step. Keep a cycle under about 15 s, and make the
+  current step obvious (highlight, step counter, or a caption that changes with `<set>`).
+- **The still frame must make sense on its own**: the document without animation (the
+  attributes' base values, the CSS outside `@keyframes`) is what `preview.mjs` renders, what
+  some readers see, and what is shown with reduced motion. Make it a meaningful state, usually
+  the final one or a summary of all the steps.
+- **Respect reduced motion**: with CSS, wrap the animations in
+  `@media (prefers-reduced-motion: no-preference) { ... }`. With SMIL, prefer CSS for anything
+  large or fast.
+- No flashing (nothing faster than 3 changes per second), no motion that doesn't carry meaning.
+- `preview.mjs` shows only the still frame, so check the timing in the generator code. When
+  the timing matters, say so in the report, so that the user can look at it in the viewer.
+
+## Choosing the tools
+
+Any tool is fine as long as the generator is kept and the output follows the rules. Start from
+the simplest that draws the idea well:
+
+| subject | first choice |
+|---|---|
+| diagrams, geometry, small structures, animations | plain SVG from a Node generator with `lib/svg.mjs` (`svgDocument`, `text`, `line`, `arrowMarker`) |
+| maths in any image | `lib/tex.mjs`: `await tex('...', { size })`, then `.place(x, baseline, { anchor })` |
+| function plots, charts, trees, graphs, scales and axes | D3 with `lib/d3.mjs` (`d3Svg`), in Node |
+| scientific plots, numerical data | Python matplotlib (`format='svg'`, then `with_title`) |
+| electrical circuits | Python schemdraw |
+| molecules, reactions | Python RDKit |
+| graph layouts | D3 force layout, or Python networkx |
+| several tools in one image | a shell generator that chains them, or that runs one in Docker |
+
+A library-made SVG (matplotlib, schemdraw, ...) must still follow the rules: set its size to the
+320-unit canvas, use the system font, insert the `<title>` (`with_title` in `svgdoc.py`) and
+remove anything external. Keep the maths consistent with the cards: typeset with `tex.mjs`, or
+with the library's own TeX engine when the library draws it.
+
+## The tooling projects
+
+- **Node** (`svg-tools/node/`): one `package.json` and one `node_modules` for every Node
+  generator. MathJax (pinned to the version the site uses), D3, jsdom and resvg (for previews)
+  are installed. To add a dependency: `cd svg-tools/node && npm install --save-exact <pkg>`.
+  Commit `package.json` and `package-lock.json`.
+- **Python** (`svg-tools/python/`): one virtual environment, `.venv/`, for every Python
+  generator. Add the package with an exact version to `requirements.txt`, then run
+  `svg-tools/python/setup.sh`. Generators import the helpers with
+  `sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))`.
+- **Shell** (`svg-tools/shell/`): bash generators that combine tools and print the final SVG.
+- **Docker** (`--docker`): runs a Node or Python generator in `svg-tools/docker/<ecosystem>.Dockerfile`
+  (pinned Node / Python versions). The repository is mounted read-only. The image is built on
+  first use. After changing the dependencies, remove it (`docker rmi flashcards-svg-node` or
+  `flashcards-svg-python`) so that it is rebuilt. Use Docker when a tool needs a runtime the host
+  doesn't have, or to rebuild images reproducibly.
+
+Generators run with their ecosystem folder as the working directory and get `CARD_ID` and
+`SVG_TOOLS` in their environment. A generator reads nothing from the database: what it draws is
+written in its code, so the image doesn't change when the card is reworded. When a card is
+edited, check that its image still matches it.
+
+## Life of an image
+
+- **Card moved** to another deck: nothing to do (stable id).
+- **Card edited**: check its image still fits; change the generator and build again if needed.
+- **Card deleted**: delete `svg/<id>.svg` and its generator (`fc_delete_cards` and
+  `fc_edit_close` list them in `orphaned_images`; `fc_check` warns until they are gone).
+- **A "no image" verdict to revisit**: `fc_unmark_no_image` puts the cards back in the draws.
+  `fc_mark_no_image` is refused for a card that has an image.
+- **Rebuild everything** (after changing a helper or a dependency):
+  `node svg-tools/build.mjs --all`, then look at the images that changed (`git status svg/`).
+- `fc_get_node` shows `image: "svg/<id>.svg"` or `no_image: <reason>` on the cards concerned.
+
+`fc_check` checks every image against the rules above (problems), and warns about images
+without a card or without a generator, and generators without an image.
+
+## Publishing
+
+Images are files committed on main next to the database. The site export copies
+`svg/<id>.svg` into the site and shows each one with `<img>` under its card's explanation, with
+a `?v=<hash>` that changes when the image changes. `fc_publish` refuses while `svg/` has
+uncommitted changes. The usual "commit" (CLAUDE.md) includes the images and generators, like
+every pending change.

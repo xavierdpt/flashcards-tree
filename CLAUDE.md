@@ -67,7 +67,7 @@ tree to hold the requested content is part of the work, not an extra.
 
 Work from your own knowledge and from what the user provides. Do not search the web, and do not
 write or run programs to check or extend the content, unless the user explicitly asks for it, or
-confirms it when you propose it. When you are not sure a card is correct, say so to the user
+confirms it when you propose it. (Generating card images is the exception: see `svg_images.md`.) When you are not sure a card is correct, say so to the user
 instead of writing it.
 
 ## Shaping the tree
@@ -96,6 +96,20 @@ content, no level with a single child unless more is coming in the same piece of
 
 How cards, descriptions, titles and tags are written is defined in `writing_style.md`. Follow it
 for every card and node you create or edit.
+
+## Card illustrations
+
+A card can have one SVG image, shown under its explanation: `svg/<card id>.svg`, built from a
+generator kept in `svg-tools/` (card ids never change and are never reused). Cards are illustrated
+one at a time: draw candidates with `fc_image_candidates`, mark those that need no image with
+`fc_mark_no_image`, then make the image of the card that needs it most. Which cards, the
+workflow, the tools, the size and animation rules: **`svg_images.md`**. Read it before making or
+changing an image.
+
+Illustrating cards is a **separate task** from writing content, done only when the user asks for
+it. Cards and decks are always created **without images**: adding, deepening, rebalancing or
+editing content never makes an image, and new cards simply join the pool that
+`fc_image_candidates` draws from.
 
 ## Reporting what you changed
 
@@ -290,7 +304,8 @@ To dissolve a category (hoist its children into its parent), retire it into its 
 
 The database `data/flashcards.db` is **committed on the main branch**. It runs in rollback-journal
 mode, so the file is complete after every write: no checkpoint step is needed before a commit.
-Commit only when the user asks. **When the user says "commit", it means all three steps**: commit
+The card images (`svg/`) and their generators (`svg-tools/`)
+are committed with it. Commit only when the user asks. **When the user says "commit", it means all three steps**: commit
 on main, push main to `origin`, then republish the site with `fc_publish` (below). The commit
 includes **every pending change** in the working tree, not only the database: modified files and
 new untracked files (anything not git-ignored). Don't leave changes out and don't ask which files
@@ -324,7 +339,7 @@ permission prompt; the others ask.
 | `fc_list_tags` | `prefix?` | `[{tag, count}]`, most used first: the tag vocabulary of the decks |
 | `fc_find_nodes_by_tags` | `tags[]`, `min_match`=1, `partial`=false, `limit`=20 | deck summaries `{id, title, kind, lang, path, tags, card_count, score, matched_tags}`, best first |
 | `fc_search_text` | `query`, `limit`=20 | full-text hits on titles, descriptions and card fields, with `snippet`; card hits add `card_id`, `card_position` |
-| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, position, question, short_answer, explanation}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
+| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, position, question, short_answer, explanation, image?, no_image?}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
 | `fc_get_tree` | `root_id?`, `depth?` | nested outline `{id, title, kind, lang, child_count \| tags + card_count, children}` |
 | `fc_create_node` | `parent_id` (omit only for the root), `kind` (`category` \| `deck`), `title`, `description`, `tags[]` (decks), `lang?`, `cards[{question, short_answer, explanation}]` (decks), `links[{to, note?}]` | the new node |
 | `fc_update_node` | `id`, `title?`, `description?`, `tags?` (decks; replaces the set), `lang?` | the updated node |
@@ -334,9 +349,12 @@ permission prompt; the others ask.
 | `fc_delete_node` | `id` (no children, no cards) | `{deleted: id}` (its links are deleted too) |
 | `fc_add_cards` | `deck_id`, `cards[{question, short_answer, explanation}]` | `{deck_id, added[ids], card_count}`, appended at the end |
 | `fc_update_card` | `id`, `question?`, `short_answer?`, `explanation?` | `{deck_id, card}` |
-| `fc_delete_cards` | `ids[]` | `{deleted[]}` |
+| `fc_delete_cards` | `ids[]` | `{deleted[], orphaned_images?[]}` (image files to delete, see `svg_images.md`) |
 | `fc_move_cards` | `ids[]`, `to`, `dry_run`=false | `{moved[], to, card_counts{deck: count}}`: appended to `to` in the order given |
 | `fc_order_cards` | `deck_id`, `ids[]` (every card of the deck once) | `{deck_id, order[]}` |
+| `fc_image_candidates` | `count`=15 | `{stats{cards, with_image, no_image, unreviewed}, cards[{id, deck_id, deck, lang, question, short_answer, explanation}]}`: random cards with no image and no "no image" verdict |
+| `fc_mark_no_image` | `ids[]`, `reason`="" | `{marked[], reason, stats}`; refused (`IMAGE_EXISTS`) for a card with an image |
+| `fc_unmark_no_image` | `ids[]` | `{unmarked[], not_marked[], stats}` |
 | `fc_retire_node` | `id`, `into`, `dry_run`=false | `{retired, into, children_moved[], links_moved_out[], links_moved_in[], links_dropped[{was, reason}]}` |
 | `fc_copy_links` | `from`, `to`, `direction`="out" \| "in", `ids?[]`, `move`=false, `dry_run`=false | `{copied[], skipped[{from_id, to_id, reason}], moved}` |
 | `fc_snapshot` | `label` | `{file, nodes, cards, links, created_at}`: copy in `data/snapshots/<label>.db`; never overwrites |
@@ -344,7 +362,7 @@ permission prompt; the others ask.
 | `fc_edit_start` | `discard`=false | `{dir, started}` |
 | `fc_edit_dump` | `ids[]` | `[{id, title, kind, file, card_count?}]` |
 | `fc_edit_status` | — | `{dir, started_at, nodes[{id, title, kind, file, modified, card_count, problems[]}], unknown_files}` |
-| `fc_edit_close` | `discard`=false, `allow_delete`=false | `{closed, updated[], cards_created[], cards_moved[{id, from, to}], cards_deleted[], unchanged[]}` |
+| `fc_edit_close` | `discard`=false, `allow_delete`=false | `{closed, updated[], cards_created[], cards_moved[{id, from, to}], cards_deleted[], unchanged[], orphaned_images?[]}` |
 | `fc_check` | — | `{problems: [], warnings: []}` |
 | `fc_export_site` | `dir` (new or empty) | `{dir, pages, decks, cards}` |
 | `fc_publish` | `remote`="origin", `branch`="gh-pages", `dry_run`=false | `{published, branch, source_commit, site_commit, pages, decks, cards}` |

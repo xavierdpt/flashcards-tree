@@ -22,6 +22,7 @@ import {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
 } from './limits.js';
+import { contentVersion, generatorFiles, imageIds, imageTitle, svgProblems } from '../shared/svg-image.js';
 
 export {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
@@ -79,8 +80,10 @@ CREATE TABLE IF NOT EXISTS links (
 );
 CREATE INDEX IF NOT EXISTS links_to ON links(to_id);
 
+-- AUTOINCREMENT: the id of a deleted card is never given to a new card, so a card's id names its
+-- illustration (svg/<id>.svg) for good.
 CREATE TABLE IF NOT EXISTS cards (
-  id           INTEGER PRIMARY KEY,
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
   deck_id      INTEGER NOT NULL REFERENCES nodes(id) ON DELETE RESTRICT,
   position     INTEGER NOT NULL DEFAULT 0,
   question     TEXT NOT NULL CHECK (length(trim(question)) > 0),
@@ -90,6 +93,13 @@ CREATE TABLE IF NOT EXISTS cards (
   updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS cards_deck ON cards(deck_id, position);
+
+-- Cards judged not to need an illustration (svg_images.md): left out of image_candidates.
+CREATE TABLE IF NOT EXISTS card_no_image (
+  card_id    INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+  reason     TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 
 -- Set only inside a bulk transaction (split, retire, editing session), never committed: lets
 -- nodes and cards pass through a full parent or deck; the counts are checked again at the end.
@@ -254,7 +264,7 @@ function wrapSqlite(e) {
 }
 
 export class FlashcardsTree {
-  constructor(dbPath = DEFAULT_DB_PATH, { editDir, snapshotDir } = {}) {
+  constructor(dbPath = DEFAULT_DB_PATH, { editDir, snapshotDir, imageDir, toolsDir } = {}) {
     if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     this.dbPath = dbPath;
     this.snapshotDir = snapshotDir ?? process.env.FC_SNAPSHOT_DIR
@@ -265,6 +275,13 @@ export class FlashcardsTree {
     this.db.pragma('busy_timeout = 5000'); // the MCP server, the viewer and the CLI share the file
     if (dbPath !== ':memory:') this.db.pragma('journal_mode = DELETE');
     this.db.pragma('foreign_keys = ON');
+    // card images (svg_images.md): by default only the project database has them
+    const projectDb = path.resolve(dbPath) === path.join(ROOT_DIR, 'data', 'flashcards.db');
+    this.imageDir = imageDir !== undefined ? imageDir
+      : (process.env.FC_SVG_DIR ?? (projectDb ? path.join(ROOT_DIR, 'svg') : null));
+    this.toolsDir = toolsDir !== undefined ? toolsDir
+      : (process.env.FC_SVG_TOOLS_DIR ?? (projectDb ? path.join(ROOT_DIR, 'svg-tools') : null));
+    this._migrateCardsAutoincrement();
     this.db.exec(SCHEMA);
     // Re-create only the triggers whose SQL changed (a new limit): opening the database must not
     // write to it, or every open would leave the versioned file modified.
@@ -278,7 +295,124 @@ export class FlashcardsTree {
     }
   }
 
+  /**
+   * One-time migration of databases created before card ids used AUTOINCREMENT: rebuilds the cards
+   * table with the same rows and ids. Runs before SCHEMA, which then re-creates the triggers that
+   * were dropped with the old table (the full-text index keeps the same rowids).
+   */
+  _migrateCardsAutoincrement() {
+    const sql = this.db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'cards'").pluck().get();
+    if (!sql || /AUTOINCREMENT/i.test(sql)) return;
+    const create = /CREATE TABLE IF NOT EXISTS cards \([\s\S]*?\n\);/.exec(SCHEMA)[0]
+      .replace('IF NOT EXISTS cards', 'cards_autoincrement');
+    const cols = 'id, deck_id, position, question, short_answer, explanation, created_at, updated_at';
+    this.tx(() => {
+      this.db.exec(`${create}
+        INSERT INTO cards_autoincrement(${cols}) SELECT ${cols} FROM cards;
+        DROP TABLE cards;
+        ALTER TABLE cards_autoincrement RENAME TO cards;
+        CREATE INDEX IF NOT EXISTS cards_deck ON cards(deck_id, position);`);
+    });
+  }
+
   close() { this.db.close(); }
+
+  // ---------- illustrations (svg_images.md) ----------
+
+  /** Card ids that have an image file. */
+  imageIds() { return imageIds(this.imageDir); }
+
+  imageFile(cardId) { return this.imageDir ? path.join(this.imageDir, `${cardId}.svg`) : null; }
+
+  /** The image of a card, {file, svg, title, version}, or null. */
+  readImage(cardId) {
+    const file = this.imageFile(cardId);
+    if (!file || !fs.existsSync(file)) return null;
+    const svg = fs.readFileSync(file, 'utf8');
+    return { file, svg, title: imageTitle(svg), version: contentVersion(svg) };
+  }
+
+  _noImage() {
+    return new Map(this.db.prepare('SELECT card_id, reason FROM card_no_image').all().map((r) => [r.card_id, r.reason]));
+  }
+
+  /** Image counts over the whole tree. */
+  imageStats(images = this.imageIds()) {
+    const ids = this.db.prepare('SELECT id FROM cards').pluck().all();
+    const noImage = this._noImage();
+    const withImage = ids.filter((i) => images.has(i)).length;
+    return { cards: ids.length, with_image: withImage, no_image: noImage.size, unreviewed: ids.length - withImage - noImage.size };
+  }
+
+  /** `count` random cards with no image and no "no image" verdict, with their text and deck path. */
+  imageCandidates(count = 15) {
+    const images = this.imageIds();
+    const rows = this.db.prepare(`
+      SELECT c.id, c.deck_id, n.lang, c.question, c.short_answer, c.explanation
+      FROM cards c JOIN nodes n ON n.id = c.deck_id
+      WHERE c.id NOT IN (SELECT card_id FROM card_no_image) AND c.id NOT IN (SELECT value FROM json_each(?))
+      ORDER BY random() LIMIT ?`).all(JSON.stringify([...images]), count);
+    return {
+      stats: this.imageStats(images),
+      cards: rows.map((r) => ({ ...r, deck: this.path(r.deck_id).map((p) => p.title).join(' > ') })),
+    };
+  }
+
+  /** Record that cards need no illustration (they leave the candidates). */
+  markNoImage(ids, reason = '') {
+    return this.tx(() => {
+      if (new Set(ids).size !== ids.length) throw new FcError('INVALID_INPUT', 'a card is listed twice');
+      ids.forEach((i) => this._card(i));
+      const images = this.imageIds();
+      const withImage = ids.filter((i) => images.has(i));
+      if (withImage.length) {
+        throw new FcError('IMAGE_EXISTS', `card(s) ${withImage.join(', ')} have an image (svg/<id>.svg): ` +
+          'remove the image and its generator first');
+      }
+      const up = this.db.prepare(`INSERT INTO card_no_image(card_id, reason) VALUES (?, ?)
+        ON CONFLICT(card_id) DO UPDATE SET reason = excluded.reason, created_at = datetime('now')`);
+      for (const i of ids) up.run(i, String(reason).trim());
+      return { marked: ids, reason: String(reason).trim(), stats: this.imageStats(images) };
+    });
+  }
+
+  /** Remove "no image" verdicts: the cards become candidates again. */
+  unmarkNoImage(ids) {
+    return this.tx(() => {
+      const del = this.db.prepare('DELETE FROM card_no_image WHERE card_id = ?');
+      const unmarked = ids.filter((i) => del.run(i).changes > 0);
+      return { unmarked, not_marked: ids.filter((i) => !unmarked.includes(i)), stats: this.imageStats() };
+    });
+  }
+
+  /** Card ids, among `ids`, that have an image file but no longer exist as cards. */
+  orphanedImages(ids) {
+    const images = this.imageIds();
+    const exists = this.db.prepare('SELECT 1 FROM cards WHERE id = ?').pluck();
+    return ids.filter((i) => images.has(i) && !exists.get(i));
+  }
+
+  /** Image problems (rules broken) and warnings (files to tidy), for check(). */
+  imageCheck() {
+    const problems = [];
+    const warnings = [];
+    const images = this.imageIds();
+    const exists = this.db.prepare('SELECT 1 FROM cards WHERE id = ?').pluck();
+    const noImage = this._noImage();
+    const generators = generatorFiles(this.toolsDir);
+    for (const id of [...images].sort((a, b) => a - b)) {
+      const svg = fs.readFileSync(this.imageFile(id), 'utf8');
+      for (const p of svgProblems(svg)) problems.push(`image svg/${id}.svg: ${p}`);
+      if (!exists.get(id)) warnings.push(`image svg/${id}.svg belongs to no card (card deleted): delete it and its generator`);
+      if (noImage.has(id)) problems.push(`card ${id} has an image but is marked "no image": unmark it (unmark_no_image) or delete the image`);
+      if (this.toolsDir && !generators.has(id)) warnings.push(`image svg/${id}.svg has no generator in svg-tools/*/generators/`);
+    }
+    for (const [id, files] of generators) {
+      if (files.length > 1) problems.push(`card ${id} has several generators: ${files.map((f) => path.relative(this.toolsDir, f)).join(', ')}`);
+      if (this.imageDir && !images.has(id)) warnings.push(`generator for card ${id} has no image: run node svg-tools/build.mjs ${id}`);
+    }
+    return { problems, warnings };
+  }
 
   tx(fn) {
     try {
@@ -425,13 +559,20 @@ export class FlashcardsTree {
       max_description: MAX_DESCRIPTION,
     };
     if (deck) {
-      const cards = this.cardsOf(id);
+      const images = this.imageIds();
+      const noImage = this._noImage();
+      const cards = this.cardsOf(id).map((c) => ({
+        ...c,
+        ...(images.has(c.id) ? { image: `svg/${c.id}.svg` } : {}),
+        ...(noImage.has(c.id) ? { no_image: noImage.get(c.id) || true } : {}),
+      }));
       Object.assign(node, {
         card_count: cards.length,
         target_cards: TARGET_CARDS,
         max_cards: MAX_CARDS,
         free_card_slots: MAX_CARDS - cards.length,
-        cards: includeContent ? cards : cards.map((c) => ({ id: c.id, position: c.position, question: c.question })),
+        cards: includeContent ? cards
+          : cards.map((c) => ({ id: c.id, position: c.position, question: c.question, ...(c.image ? { image: c.image } : {}) })),
       });
     } else {
       Object.assign(node, { children, free_child_slots: MAX_CHILDREN - children.length });
@@ -971,7 +1112,8 @@ export class FlashcardsTree {
       const del = this.db.prepare('DELETE FROM cards WHERE id = ?');
       for (const c of cards) del.run(c.id);
       for (const d of decks) this._renumber(d);
-      return { deleted: ids };
+      const orphaned = this.orphanedImages(ids);
+      return { deleted: ids, ...(orphaned.length ? { orphaned_images: orphaned.map((i) => `svg/${i}.svg`) } : {}) };
     });
   }
 
@@ -1108,6 +1250,9 @@ export class FlashcardsTree {
       if (reachable !== total) problems.push(`${total - reachable} node(s) not reachable from the root (cycle?)`);
     }
     for (const l of this.invalidLinks()) problems.push(`link ${l.from_id} -> ${l.to_id} targets an ancestor`);
+    const img = this.imageCheck();
+    problems.push(...img.problems);
+    warnings.push(...img.warnings);
     return { problems, warnings };
   }
 

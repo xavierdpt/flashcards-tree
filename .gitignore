@@ -10,3 +10,7 @@ data/snapshots/
 *.local.json
 # Temporary work content (checked-out sources, downloads, extracted text, ...): never committed.
 work/
+
+# Card illustrations: the Python environment of the generators (svg-tools/python/setup.sh).
+svg-tools/python/.venv/
+__pycache__/

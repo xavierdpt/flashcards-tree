@@ -1,0 +1,4 @@
+# Python generators of card illustrations (svg_images.md): one environment for all of them.
+# Pin exact versions; add a package when a generator first needs it, then run ./setup.sh again
+# (and rebuild the Docker image: docker rmi flashcards-svg-python).
+# Typical: matplotlib (plots), schemdraw (circuits), rdkit (molecules), networkx (graphs).

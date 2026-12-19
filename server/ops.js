@@ -202,6 +202,34 @@ export const ops = {
     run: (fc, a) => { refuseIfDumped(fc, [a.deck_id], 'reordering its cards'); return fc.orderCards(a.deck_id, a.ids); },
   },
 
+  // ---- illustrations (svg_images.md): images are files, svg/<card id>.svg, built by svg-tools/build.mjs
+
+  image_candidates: {
+    description: 'Draw random cards that have no image (svg/<id>.svg) and are not marked "no image", ' +
+      'with their question, short answer, explanation and deck path, plus image counts over the tree. ' +
+      'Mark those that need no image with mark_no_image, then illustrate the one that needs it most.',
+    input: { count: z.number().int().min(1).max(50).default(15) },
+    run: (fc, a) => fc.imageCandidates(a.count ?? 15),
+  },
+
+  mark_no_image: {
+    write: true,
+    description: 'Record that cards need no illustration, so that image_candidates no longer draws them. ' +
+      'Refused for a card that has an image. Marking a card again replaces its reason.',
+    input: {
+      ids: z.array(id).min(1).describe('card ids'),
+      reason: z.string().max(300).default('').describe('optional, short: why no image helps (shared by all ids)'),
+    },
+    run: (fc, a) => fc.markNoImage(a.ids, a.reason ?? ''),
+  },
+
+  unmark_no_image: {
+    write: true,
+    description: 'Remove "no image" verdicts: the cards become image candidates again.',
+    input: { ids: z.array(id).min(1).describe('card ids') },
+    run: (fc, a) => fc.unmarkNoImage(a.ids),
+  },
+
   // ---- restructuring helpers: structure and links only
 
   retire_node: {
@@ -301,7 +329,8 @@ export const ops = {
 
   check: {
     description: 'Verify every rule; returns {problems, warnings}. problems must be empty; warnings list ' +
-      'decks to rebalance and empty categories.',
+      'decks to rebalance, empty categories, and image files to tidy (svg/ and svg-tools/). Card images ' +
+      'are checked too (svg_images.md).',
     input: {},
     run: (fc) => fc.check(),
   },

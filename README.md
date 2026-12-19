@@ -71,11 +71,16 @@ node bin/fc.js help         # the command-line tool: the same operations as the 
 | MCP server | `@modelcontextprotocol/sdk`, stdio | `mcp/server.js`, registered in `.mcp.json` as `flashcards-tree` |
 | CLI | same operations as the MCP tools | `bin/fc.js`; `bin/fc-dump.js` for diffs |
 | tests | `node --test` | `test/` |
+| card illustrations | SVG files, one per card, built by generators (Node: MathJax, D3; Python; shell; optional Docker) | `svg/<card id>.svg`, `svg-tools/`, `shared/svg-image.js`; see `svg_images.md` |
 
 The code runs on Node 18: keep `better-sqlite3@11` (v12+ needs Node 20/22) and `vite@5`.
 
 Environment variables: `FC_DB` (database file), `FC_EDIT_DIR` (editing-session folder),
-`FC_SNAPSHOT_DIR` (snapshot folder), `HOST` and `PORT` (web server).
+`FC_SNAPSHOT_DIR` (snapshot folder), `FC_SVG_DIR` and `FC_SVG_TOOLS_DIR` (card images and their
+generators), `HOST` and `PORT` (web server).
+
+The image generators have their own dependencies, outside the app's: `cd svg-tools/node && npm
+install` for the Node ones, `svg-tools/python/setup.sh` for the Python ones (see `svg_images.md`).
 
 ## The database is versioned
 

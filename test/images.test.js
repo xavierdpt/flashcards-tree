@@ -1,0 +1,160 @@
+// Card illustrations (svg_images.md): stable card ids, "no image" verdicts, candidates, checks,
+// and the images in the exported site.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import Database from 'better-sqlite3';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { FlashcardsTree } from '../server/db.js';
+import { exportSite } from '../server/export.js';
+import { runOp } from '../server/ops.js';
+import { imageTitle, svgProblems } from '../shared/svg-image.js';
+
+const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
+const code = (fn) => { try { fn(); } catch (e) { return e.code || e.message; } return 'no error'; };
+const GOOD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200"><title>A circle</title><circle cx="160" cy="100" r="50"/></svg>\n';
+
+function setup() {
+  const dir = tmp('fc-img-');
+  const imageDir = path.join(dir, 'svg');
+  const toolsDir = path.join(dir, 'svg-tools');
+  fs.mkdirSync(imageDir);
+  fs.mkdirSync(path.join(toolsDir, 'node', 'generators'), { recursive: true });
+  const fc = new FlashcardsTree(':memory:', { imageDir, toolsDir });
+  const root = fc.createNode({ kind: 'category', title: 'Root' }).id;
+  const deck = fc.createNode({
+    parentId: root, kind: 'deck', title: 'Deck', tags: ['t'],
+    cards: [1, 2, 3, 4].map((i) => ({ question: `Q${i}?`, short_answer: `A${i}`, explanation: i === 4 ? '' : `E${i}` })),
+  }).id;
+  const ids = fc.cardsOf(deck).map((c) => c.id);
+  const image = (id, svg = GOOD) => fs.writeFileSync(path.join(imageDir, `${id}.svg`), svg);
+  const generator = (id) => fs.writeFileSync(path.join(toolsDir, 'node', 'generators', `${id}.mjs`), '');
+  return { dir, fc, root, deck, ids, image, generator };
+}
+
+test('card ids are never reused, so an image file keeps naming the same card', () => {
+  const { fc, deck, ids } = setup();
+  const last = ids.at(-1);
+  fc.deleteCards([last]);
+  const { added } = fc.addCards(deck, [{ question: 'New?', short_answer: 'yes' }]);
+  assert.ok(added[0] > last);
+});
+
+test('migration: an old cards table gets AUTOINCREMENT with the same ids, texts and full-text index', () => {
+  const file = path.join(tmp('fc-mig-'), 'old.db');
+  let fc = new FlashcardsTree(file);
+  const root = fc.createNode({ kind: 'category', title: 'Root' }).id;
+  const deck = fc.createNode({ parentId: root, kind: 'deck', title: 'D', tags: ['t'],
+    cards: [{ question: 'Alpha question?', short_answer: 'a' }, { question: 'Beta question?', short_answer: 'b' }] }).id;
+  const ids = fc.cardsOf(deck).map((c) => c.id);
+  fc.close();
+  // rebuild the table as it was before (plain INTEGER PRIMARY KEY)
+  const db = new Database(file);
+  db.exec(`PRAGMA foreign_keys = OFF; DROP TABLE card_no_image;
+    CREATE TABLE old AS SELECT * FROM cards; DROP TABLE cards;
+    CREATE TABLE cards (id INTEGER PRIMARY KEY, deck_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE RESTRICT,
+      position INTEGER NOT NULL DEFAULT 0, question TEXT NOT NULL, short_answer TEXT NOT NULL,
+      explanation TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+    INSERT INTO cards SELECT * FROM old; DROP TABLE old;`);
+  db.close();
+  fc = new FlashcardsTree(file);
+  assert.match(fc.db.prepare("SELECT sql FROM sqlite_schema WHERE name = 'cards'").pluck().get(), /AUTOINCREMENT/);
+  assert.deepEqual(fc.cardsOf(deck).map((c) => [c.id, c.question]), [[ids[0], 'Alpha question?'], [ids[1], 'Beta question?']]);
+  assert.equal(fc.searchText('beta').filter((h) => h.card_id === ids[1]).length, 1);
+  assert.equal(code(() => fc.addCards(deck, [{ question: 'x'.repeat(400), short_answer: 'a' }])), 'QUESTION_TOO_LARGE');
+  fc.deleteCards([ids[1]]);
+  assert.ok(fc.addCards(deck, [{ question: 'Gamma?', short_answer: 'c' }]).added[0] > ids[1]);
+  assert.deepEqual(fc.check().problems, []);
+  fc.close();
+  // opening again does not touch the file
+  const before = fs.statSync(file).mtimeMs;
+  new FlashcardsTree(file).close();
+  assert.equal(fs.statSync(file).mtimeMs, before);
+});
+
+test('candidates leave out cards with an image and cards marked "no image"', async () => {
+  const { fc, ids, image } = setup();
+  image(ids[0]);
+  let r = await runOp(fc, 'image_candidates', {});
+  assert.deepEqual(r.cards.map((c) => c.id).sort(), ids.slice(1).sort());
+  assert.deepEqual(r.stats, { cards: 4, with_image: 1, no_image: 0, unreviewed: 3 });
+  assert.equal(r.cards[0].deck, 'Root > Deck');
+  assert.ok('question' in r.cards[0] && 'short_answer' in r.cards[0] && 'explanation' in r.cards[0]);
+
+  const m = await runOp(fc, 'mark_no_image', { ids: [ids[1], ids[2]], reason: 'a plain fact' });
+  assert.deepEqual(m.stats, { cards: 4, with_image: 1, no_image: 2, unreviewed: 1 });
+  r = await runOp(fc, 'image_candidates', { count: 15 });
+  assert.deepEqual(r.cards.map((c) => c.id), [ids[3]]);
+  assert.equal(code(() => fc.markNoImage([ids[0]])), 'IMAGE_EXISTS');
+  assert.equal(code(() => fc.markNoImage([9999])), 'NOT_FOUND');
+
+  const cards = fc.getNode(fc._card(ids[0]).deck_id).cards;
+  assert.equal(cards[0].image, `svg/${ids[0]}.svg`);
+  assert.equal(cards[1].no_image, 'a plain fact');
+
+  assert.deepEqual((await runOp(fc, 'unmark_no_image', { ids: [ids[1], ids[3]] })).unmarked, [ids[1]]);
+  fc.deleteCards([ids[2]]); // the verdict goes with the card
+  assert.equal(fc.imageStats().no_image, 0);
+});
+
+test('deleting a card with an image reports the orphaned file; check warns about it', () => {
+  const { fc, ids, image, generator } = setup();
+  image(ids[0]);
+  generator(ids[0]);
+  const imageWarnings = () => fc.check().warnings.filter((w) => /svg|generator/.test(w));
+  assert.deepEqual(fc.check().problems, []);
+  assert.deepEqual(imageWarnings(), []);
+  assert.deepEqual(fc.deleteCards([ids[0]]).orphaned_images, [`svg/${ids[0]}.svg`]);
+  assert.match(imageWarnings().join('\n'), /belongs to no card/);
+});
+
+test('check: invalid images, verdict conflicts, generators without images and images without generators', () => {
+  const { fc, ids, image, generator, dir } = setup();
+  image(ids[0], '<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>');
+  image(ids[1]);
+  generator(ids[1]);
+  fc.db.prepare('INSERT INTO card_no_image(card_id) VALUES (?)').run(ids[1]);
+  generator(ids[2]);
+  fs.writeFileSync(path.join(dir, 'svg-tools', 'node', 'generators', 'README.md'), 'not a generator');
+  const { problems, warnings } = fc.check();
+  assert.match(problems.join('\n'), new RegExp(`svg/${ids[0]}.svg: .*xmlns`));
+  assert.match(problems.join('\n'), /no <script>/);
+  assert.match(problems.join('\n'), new RegExp(`card ${ids[1]} has an image but is marked "no image"`));
+  assert.match(warnings.join('\n'), new RegExp(`svg/${ids[0]}.svg has no generator`));
+  assert.match(warnings.join('\n'), new RegExp(`generator for card ${ids[2]} has no image`));
+});
+
+test('svg rules: self-contained, scalable, with alternative text; animations are allowed', () => {
+  assert.deepEqual(svgProblems(GOOD), []);
+  assert.equal(imageTitle(GOOD), 'A circle');
+  const animated = GOOD.replace('<circle', '<style>@keyframes s{to{opacity:0}} circle{animation:s 2s infinite}@media (prefers-reduced-motion: reduce){circle{animation:none}}</style><circle')
+    .replace('r="50"/>', 'r="50"><animate attributeName="r" values="40;50;40" dur="2s" repeatCount="indefinite"/></circle>');
+  assert.deepEqual(svgProblems(animated), []);
+  const bad = (from, to) => svgProblems(GOOD.replace(from, to));
+  assert.match(bad('<title>A circle</title>', '').join(), /title/);
+  assert.match(bad(' viewBox="0 0 320 200"', '').join(), /viewBox/);
+  assert.match(bad('viewBox="0 0 320 200"', 'viewBox="0 0 320 600"').join(), /too tall/);
+  assert.match(bad('width="320"', 'width="100%"').join(), /number of px/);
+  assert.match(bad('<circle', '<image href="https://example.com/a.png"/><circle').join(), /external/);
+  assert.match(bad('<circle', '<foreignObject/><circle').join(), /foreignObject/);
+  assert.match(bad('<circle', '<circle onclick="x()"').join(), /event handler/);
+  assert.match(bad('<circle', '<style>@import "x.css";</style><circle').join(), /@import/);
+  assert.deepEqual(bad('<circle', '<defs><linearGradient id="g"/></defs><circle fill="url(#g)"'), []);
+  assert.match(svgProblems('<html></html>').join(), /does not start with an <svg>/);
+});
+
+test('export: images go under the explanation, copied with a cache-busting version', () => {
+  const { fc, ids, image } = setup();
+  image(ids[0]);
+  image(ids[3]); // a card without explanation still shows its image
+  const site = path.join(tmp('fc-img-site-'), 'site');
+  const r = exportSite(fc, site);
+  assert.equal(r.images, 2);
+  assert.equal(fs.readFileSync(path.join(site, 'svg', `${ids[0]}.svg`), 'utf8'), GOOD);
+  const html = fs.readFileSync(path.join(site, fs.readdirSync(site).find((f) => f.endsWith('-deck.html'))), 'utf8');
+  assert.match(html, new RegExp(`<div class="explanation"><h3>Explanation</h3><p>E1</p>\\n<img class="card-image" src="svg/${ids[0]}.svg\\?v=[a-z0-9]+" alt="A circle"></div>`));
+  assert.match(html, new RegExp(`data-reveal="explanation">[^<]*</button>\\n<div class="explanation"><h3>Explanation</h3><img class="card-image" src="svg/${ids[3]}.svg`));
+  assert.equal((html.match(/card-image/g) ?? []).length, 2);
+});

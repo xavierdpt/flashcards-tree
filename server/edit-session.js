@@ -216,6 +216,8 @@ export function editClose(fc, { discard = false, allowDelete = false } = {}) {
     }
   });
   report.unchanged = nodes.filter((n) => !n.modified).map((n) => n.id);
+  const orphaned = fc.orphanedImages(missing);
+  if (orphaned.length) report.orphaned_images = orphaned.map((i) => `svg/${i}.svg`);
   clear(dir);
   return report;
 }

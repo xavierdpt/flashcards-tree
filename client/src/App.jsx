@@ -146,7 +146,7 @@ function Card({ card, index, showAnswers }) {
     <li className="flashcard card" id={`card-${card.id}`}>
       <div className="card-head">
         <span className="card-num">{index + 1}</span>
-        <span className="muted small">card {card.id}</span>
+        <span className="muted small">card {card.id}{card.image ? ' · image' : card.no_image ? ' · no image' : ''}</span>
         <span className="card-meters">
           <Meter length={card.question.length} max={MAX_QUESTION} label="Q" />
           <Meter length={card.short_answer.length} max={MAX_ANSWER} label="A" />
@@ -159,6 +159,7 @@ function Card({ card, index, showAnswers }) {
         <>
           <Md className="answer" text={card.short_answer} />
           {card.explanation && <Md className="explanation" text={card.explanation} />}
+          {card.image && <img className="card-image" src={`/${card.image}`} alt="" loading="lazy" />}
         </>
       )}
     </li>

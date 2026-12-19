@@ -5,6 +5,8 @@
 //   assets/mathjax-config.js  shared/mathjax-config.js, for MathJax from its CDN
 //   .nojekyll                 GitHub Pages serves the files as they are
 //   assets/deck.js            one card at a time on deck pages (server/site/deck.js)
+//   svg/<card id>.svg         card illustrations (svg/ of the project, see svg_images.md), shown
+//                             with <img> under the explanation; ?v=<content hash> busts caches
 // Plain browsing: categories list their children. A deck page shows one card at a time with
 // Previous / Next (also the arrow keys; Next on the last card goes back to the first): first
 // the question, one click reveals the short answer, another the explanation. Without
@@ -63,6 +65,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   const href = (id) => pageName(nodes.get(id), root.id);
   const date = now.toISOString().slice(0, 10);
   let cardTotal = 0;
+  let imageTotal = 0;
 
   for (const node of nodes.values()) {
     const L = labels(node.lang);
@@ -101,12 +104,19 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       }
       parts.push(`<ol class="cards">${node.cards.map((c) => {
         texts.push(c.question, c.short_answer, c.explanation);
+        const image = fc.readImage(c.id);
+        if (image) {
+          fs.mkdirSync(path.join(target, 'svg'), { recursive: true });
+          fs.writeFileSync(path.join(target, 'svg', `${c.id}.svg`), image.svg);
+          imageTotal += 1;
+        }
+        const img = image ? `<img class="card-image" src="svg/${c.id}.svg?v=${image.version}" alt="${esc(image.title)}">` : '';
         return `<li class="card" id="card-${c.id}">
 <div class="question">${renderMarkdown(c.question)}</div>
 <button type="button" class="reveal" data-reveal="answer">${esc(L.showAnswer)}</button>
 <div class="answer">${renderMarkdown(c.short_answer)}</div>
-${c.explanation ? `<button type="button" class="reveal" data-reveal="explanation">${esc(L.showExplanation)}</button>
-<div class="explanation"><h3>${esc(L.explanation)}</h3>${renderMarkdown(c.explanation)}</div>\n` : ''}</li>`;
+${c.explanation || img ? `<button type="button" class="reveal" data-reveal="explanation">${esc(L.showExplanation)}</button>
+<div class="explanation"><h3>${esc(L.explanation)}</h3>${renderMarkdown(c.explanation)}${img}</div>\n` : ''}</li>`;
       }).join('\n')}</ol>`);
     }
 
@@ -125,5 +135,5 @@ ${c.explanation ? `<button type="button" class="reveal" data-reveal="explanation
   for (const f of ['style.css', 'deck.js']) fs.copyFileSync(path.join(HERE, 'site', f), path.join(target, 'assets', f));
   fs.writeFileSync(path.join(target, 'assets', 'mathjax-config.js'), `window.MathJax = ${JSON.stringify(mathjaxConfig, null, 2)};\n`);
   fs.writeFileSync(path.join(target, '.nojekyll'), '');
-  return { dir: target, pages: nodes.size, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal };
+  return { dir: target, pages: nodes.size, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal };
 }

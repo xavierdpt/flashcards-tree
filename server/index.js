@@ -38,10 +38,13 @@ app.post('/api/ops/:name', async (req, res) => {
   }
 });
 
+// Card illustrations (svg_images.md), shown with <img>; never cached, so a rebuilt image shows at once.
+if (fc.imageDir) app.use('/svg', express.static(fc.imageDir, { cacheControl: false, etag: true, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+
 const dist = path.join(ROOT, 'dist');
 if (fs.existsSync(dist)) {
   app.use(express.static(dist));
-  app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+  app.get(/^\/(?!api\/|svg\/).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
 app.listen(PORT, HOST, () => console.log(`flashcards-tree viewer on http://${HOST}:${PORT}`));
