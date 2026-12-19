@@ -287,9 +287,10 @@ To dissolve a category (hoist its children into its parent), retire it into its 
 
 The database `data/flashcards.db` is **committed on the main branch**. It runs in rollback-journal
 mode, so the file is complete after every write: no checkpoint step is needed before a commit.
-Commit only when the user asks.
+Commit only when the user asks. **When the user says "commit", it means all three steps**: commit
+on main, push main to `origin`, then republish the site with `fc_publish` (below).
 
-**Publishing** (`fc_publish`, only when the user asks) generates the site and pushes it to the
+**Publishing** (`fc_publish`, only when the user asks, which includes every "commit") generates the site and pushes it to the
 `gh-pages` branch:
 
 1. it refuses (`DB_UNCOMMITTED`, `DB_NOT_COMMITTED`) unless `data/flashcards.db` is committed with
