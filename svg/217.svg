@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 280" width="320" height="280" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Tree reduction of 8 values in shared memory: with strides 4, 2 and 1, thread t adds element t + s to element t, with a barrier between steps; after 3 steps element 0 holds the sum, 25.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1565c0"/></marker></defs>
+<text x="62.5" y="26" font-size="13" text-anchor="middle" fill="#585a5e">0</text>
+<text x="95.5" y="26" font-size="13" text-anchor="middle" fill="#585a5e">1</text>
+<text x="128.5" y="26" font-size="13" text-anchor="middle" fill="#585a5e">2</text>
+<text x="161.5" y="26" font-size="13" text-anchor="middle" fill="#585a5e">3</text>
+<text x="194.5" y="26" font-size="13" text-anchor="middle" fill="#585a5e">4</text>
+<text x="227.5" y="26" font-size="13" text-anchor="middle" fill="#585a5e">5</text>
+<text x="260.5" y="26" font-size="13" text-anchor="middle" fill="#585a5e">6</text>
+<text x="293.5" y="26" font-size="13" text-anchor="middle" fill="#585a5e">7</text>
+<text x="8" y="26" font-size="13" fill="#585a5e">index</text>
+<rect x="46" y="34" width="33" height="26" fill="#ffffff" stroke="#585a5e" stroke-width="1"/>
+<text x="62.5" y="52" font-size="14" text-anchor="middle" font-weight="400" fill="#162142">3</text>
+<rect x="79" y="34" width="33" height="26" fill="#ffffff" stroke="#585a5e" stroke-width="1"/>
+<text x="95.5" y="52" font-size="14" text-anchor="middle" font-weight="400" fill="#162142">1</text>
+<rect x="112" y="34" width="33" height="26" fill="#ffffff" stroke="#585a5e" stroke-width="1"/>
+<text x="128.5" y="52" font-size="14" text-anchor="middle" font-weight="400" fill="#162142">7</text>
+<rect x="145" y="34" width="33" height="26" fill="#ffffff" stroke="#585a5e" stroke-width="1"/>
+<text x="161.5" y="52" font-size="14" text-anchor="middle" font-weight="400" fill="#162142">0</text>
+<rect x="178" y="34" width="33" height="26" fill="#ffffff" stroke="#585a5e" stroke-width="1"/>
+<text x="194.5" y="52" font-size="14" text-anchor="middle" font-weight="400" fill="#162142">4</text>
+<rect x="211" y="34" width="33" height="26" fill="#ffffff" stroke="#585a5e" stroke-width="1"/>
+<text x="227.5" y="52" font-size="14" text-anchor="middle" font-weight="400" fill="#162142">1</text>
+<rect x="244" y="34" width="33" height="26" fill="#ffffff" stroke="#585a5e" stroke-width="1"/>
+<text x="260.5" y="52" font-size="14" text-anchor="middle" font-weight="400" fill="#162142">6</text>
+<rect x="277" y="34" width="33" height="26" fill="#ffffff" stroke="#585a5e" stroke-width="1"/>
+<text x="293.5" y="52" font-size="14" text-anchor="middle" font-weight="400" fill="#162142">3</text>
+<rect x="46" y="92" width="33" height="26" fill="#d2e7fa" stroke="#585a5e" stroke-width="1"/>
+<text x="62.5" y="110" font-size="14" text-anchor="middle" font-weight="700" fill="#162142">7</text>
+<rect x="79" y="92" width="33" height="26" fill="#d2e7fa" stroke="#585a5e" stroke-width="1"/>
+<text x="95.5" y="110" font-size="14" text-anchor="middle" font-weight="700" fill="#162142">2</text>
+<rect x="112" y="92" width="33" height="26" fill="#d2e7fa" stroke="#585a5e" stroke-width="1"/>
+<text x="128.5" y="110" font-size="14" text-anchor="middle" font-weight="700" fill="#162142">13</text>
+<rect x="145" y="92" width="33" height="26" fill="#d2e7fa" stroke="#585a5e" stroke-width="1"/>
+<text x="161.5" y="110" font-size="14" text-anchor="middle" font-weight="700" fill="#162142">3</text>
+<rect x="178" y="92" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="194.5" y="110" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">4</text>
+<rect x="211" y="92" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="227.5" y="110" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">1</text>
+<rect x="244" y="92" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="260.5" y="110" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">6</text>
+<rect x="277" y="92" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="293.5" y="110" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">3</text>
+<line x1="62.5" y1="62" x2="62.5" y2="89" stroke="#a8acb2" stroke-width="1.5"/>
+<line x1="194.5" y1="62" x2="66.5" y2="88" stroke="#1565c0" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="95.5" y1="62" x2="95.5" y2="89" stroke="#a8acb2" stroke-width="1.5"/>
+<line x1="227.5" y1="62" x2="99.5" y2="88" stroke="#1565c0" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="128.5" y1="62" x2="128.5" y2="89" stroke="#a8acb2" stroke-width="1.5"/>
+<line x1="260.5" y1="62" x2="132.5" y2="88" stroke="#1565c0" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="161.5" y1="62" x2="161.5" y2="89" stroke="#a8acb2" stroke-width="1.5"/>
+<line x1="293.5" y1="62" x2="165.5" y2="88" stroke="#1565c0" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="8" y="81" font-size="14" font-weight="700" fill="#1565c0">s = 4</text>
+<rect x="46" y="150" width="33" height="26" fill="#d2e7fa" stroke="#585a5e" stroke-width="1"/>
+<text x="62.5" y="168" font-size="14" text-anchor="middle" font-weight="700" fill="#162142">20</text>
+<rect x="79" y="150" width="33" height="26" fill="#d2e7fa" stroke="#585a5e" stroke-width="1"/>
+<text x="95.5" y="168" font-size="14" text-anchor="middle" font-weight="700" fill="#162142">5</text>
+<rect x="112" y="150" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="128.5" y="168" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">13</text>
+<rect x="145" y="150" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="161.5" y="168" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">3</text>
+<rect x="178" y="150" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="194.5" y="168" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">4</text>
+<rect x="211" y="150" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="227.5" y="168" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">1</text>
+<rect x="244" y="150" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="260.5" y="168" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">6</text>
+<rect x="277" y="150" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="293.5" y="168" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">3</text>
+<line x1="62.5" y1="120" x2="62.5" y2="147" stroke="#a8acb2" stroke-width="1.5"/>
+<line x1="128.5" y1="120" x2="66.5" y2="146" stroke="#1565c0" stroke-width="1.6" marker-end="url(#arrow)"/>
+<line x1="95.5" y1="120" x2="95.5" y2="147" stroke="#a8acb2" stroke-width="1.5"/>
+<line x1="161.5" y1="120" x2="99.5" y2="146" stroke="#1565c0" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="8" y="139" font-size="14" font-weight="700" fill="#1565c0">s = 2</text>
+<rect x="46" y="208" width="33" height="26" fill="#1e88e5" stroke="#585a5e" stroke-width="1"/>
+<text x="62.5" y="226" font-size="14" text-anchor="middle" font-weight="700" fill="#ffffff">25</text>
+<rect x="79" y="208" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="95.5" y="226" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">5</text>
+<rect x="112" y="208" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="128.5" y="226" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">13</text>
+<rect x="145" y="208" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="161.5" y="226" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">3</text>
+<rect x="178" y="208" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="194.5" y="226" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">4</text>
+<rect x="211" y="208" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="227.5" y="226" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">1</text>
+<rect x="244" y="208" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="260.5" y="226" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">6</text>
+<rect x="277" y="208" width="33" height="26" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<text x="293.5" y="226" font-size="14" text-anchor="middle" font-weight="400" fill="#a8acb2">3</text>
+<line x1="62.5" y1="178" x2="62.5" y2="205" stroke="#a8acb2" stroke-width="1.5"/>
+<line x1="95.5" y1="178" x2="66.5" y2="204" stroke="#1565c0" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="8" y="197" font-size="14" font-weight="700" fill="#1565c0">s = 1</text>
+<text x="62.5" y="251" font-size="13" text-anchor="middle" font-weight="700" fill="#1565c0">sum</text>
+<text x="180" y="251" font-size="13" text-anchor="middle" fill="#585a5e">3 steps instead of 7 additions</text>
+<text x="180" y="268" font-size="13" text-anchor="middle" fill="#585a5e">barrier between steps</text>
+</svg>
