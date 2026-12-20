@@ -2,7 +2,7 @@
 
 This document is updated at each commit to say which batch is next.
 
-Next batch: **24 of 25**: loading and features, time, debugging and inquiry (three decks).
+Next batch: **25 of 25**: reading the standard, destructive operations, final rebalancing.
 
 The plan (topics, subtopics and the 25 batches) is in `work/ansicl/topics.md`, which is not
 committed (`work/` is git-ignored).
