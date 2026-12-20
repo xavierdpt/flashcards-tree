@@ -324,8 +324,10 @@ to include: just commit them all.
 5. it deletes the temporary folder, whether the push worked or not.
 
 `dry_run: true` does steps 1–3 and 5 without pushing. To look at the site locally without
-publishing, `fc_export_site` with a new folder (e.g. in the scratchpad), then open its
-`index.html`.
+publishing, `fc_export_site` with a new folder (e.g. in the scratchpad), serve it over HTTP
+(`python3 -m http.server` in the folder: the deck pages and the game load their cards from JSON
+files, which browsers refuse from `file://`), then open `index.html`. The site also has a game
+mode (`game.html`, the **Game** button in the header); how it works is in `README.md`.
 
 ## MCP tools (server `flashcards-tree`)
 

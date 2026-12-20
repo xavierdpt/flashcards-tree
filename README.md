@@ -66,7 +66,7 @@ node bin/fc.js help         # the command-line tool: the same operations as the 
 | backend | Node.js (v18) + Express 5 | `server/index.js` (HTTP), `server/ops.js` (operations) |
 | database | SQLite via `better-sqlite3` 11 (FTS5 for full-text) | `server/db.js` (schema + rules), file `data/flashcards.db` |
 | editing sessions | files on disk | `server/edit-session.js`, `server/deck-file.js`, folder `data/edit/` |
-| static site | generated HTML + CSS + a small script for deck pages | `server/export.js`, `server/site/style.css`, `server/site/deck.js` |
+| static site | generated HTML + JSON data + CSS + small scripts (deck pages, game) | `server/export.js`, `server/site/` (`style.css`, `card-view.js`, `deck.js`, `game-logic.js`, `game.js`) |
 | publishing | git (temporary repository, force-push) | `server/publish.js` |
 | MCP server | `@modelcontextprotocol/sdk`, stdio | `mcp/server.js`, registered in `.mcp.json` as `flashcards-tree` |
 | CLI | same operations as the MCP tools | `bin/fc.js`; `bin/fc-dump.js` for diffs |
@@ -102,11 +102,27 @@ git config diff.fcdump.textconv "node bin/fc-dump.js"
 ## Publishing to GitHub Pages
 
 The site is plain HTML (one page per node, relative links, MathJax from its CDN on the pages that
-have maths), in the colours of the viewer. A deck page shows one card at a time: the question
+have maths), in the colours of the viewer. The cards are stored once on the site, in
+`data/decks/<id>.json` (their HTML already rendered), and the outline of the tree in
+`data/tree.json`. A deck page loads its deck's JSON and shows one card at a time: the question
 first, then a click for the short answer and another for the explanation. Previous / Next (or
 the left / right arrow keys) move between the cards at any point, and Next on the last card goes
-back to the first. The address keeps the current card (`#card-<id>`). Without JavaScript, the
-page shows every card in full (`server/site/deck.js`, `server/site/style.css`). Publishing, from Claude (`fc_publish`) or
+back to the first. The address keeps the current card (`#card-<id>`). The cards need JavaScript,
+and the site must be served over HTTP: opened from `file://`, the browser refuses to load the
+JSON. To look at an export locally, run `python3 -m http.server` in its folder.
+
+The **Game** button in the header opens `game.html`, a game for several players run by a game
+master (`server/site/game.js`, rules in `server/site/game-logic.js`, tested in
+`test/game.test.js`). At setup, the game master enters the players, the number of rounds and the
+parts of the tree to draw decks from (a tree of tri-state checkboxes). On each turn, a deck is
+drawn at random. The player plays it for 10 points, or picks another deck for 5 points, in a
+picker limited to the game's decks and never a deck they already picked. The player then gets a
+card that has not been asked in this game, and the game master marks the answer correct (10 or
+5) or wrong (0). The game master can remove a deck from the game, and the player then gets
+another draw at no cost. The game ends after the last round, or at the last complete round once
+the questions run out. It is saved in the browser (`localStorage`), so reloading resumes it.
+
+Publishing, from Claude (`fc_publish`) or
 `npm run publish-site`:
 
 1. refuses unless `data/flashcards.db` is committed with no pending change;
@@ -146,5 +162,6 @@ branch → `gh-pages`, `/ (root)`**. The site is then at `https://<user>.github.
 - New rule: enforce it in `server/db.js` (in code, and in a trigger when possible), add a test in
   `test/tree.test.js`, extend `check()`, and document it in the rules table of `CLAUDE.md`.
 - Card file format of editing sessions: `server/deck-file.js`, tested in `test/edit-session.test.js`.
-- Site: `server/export.js` and `server/site/style.css`; interface words per language in
-  `shared/labels.js`.
+- Site: `server/export.js` and `server/site/` (pages, data files, card view, deck pages, game);
+  interface words per language in `shared/labels.js`. The game's rules are in
+  `server/site/game-logic.js` (no DOM), tested in `test/game.test.js`.

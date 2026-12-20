@@ -36,36 +36,65 @@ test('render: maths is protected from Markdown and marked for MathJax', () => {
   assert.match(renderMarkdown('```\n$y$\n```'), /<pre><code>\$y\$/);
 });
 
-test('export: one page per node, relative links, languages, MathJax only where needed', () => {
+test('export: one page per node, deck cards in JSON only, relative links, languages, MathJax only where needed', () => {
   const fc = new FlashcardsTree(':memory:');
   const ids = sample(fc);
   const dir = path.join(tmp('fc-export-'), 'site');
   const r = exportSite(fc, dir, { now: new Date('2026-01-02T00:00:00Z') });
-  assert.deepEqual({ pages: r.pages, decks: r.decks, cards: r.cards }, { pages: 5, decks: 2, cards: 2 });
+  assert.deepEqual({ pages: r.pages, decks: r.decks, cards: r.cards }, { pages: 6, decks: 2, cards: 2 });
   const files = fs.readdirSync(dir).sort();
   assert.deepEqual(files, ['.nojekyll', `${ids.maths}-maths.html`, `${ids.deck}-integrals.html`, `${ids.fr}-francais.html`,
-    `${ids.frDeck}-conjugaison.html`, 'assets', 'index.html'].sort());
+    `${ids.frDeck}-conjugaison.html`, 'assets', 'data', 'game.html', 'index.html'].sort());
   const deckPage = fs.readFileSync(path.join(dir, `${ids.deck}-integrals.html`), 'utf8');
   assert.match(deckPage, /<html lang="en">/);
   assert.match(deckPage, /<a href="index.html">My flashcards<\/a> › <a href="\d+-maths.html">Maths<\/a>/);
-  assert.match(deckPage, /<span class="math">\\\(\\int_0\^1 x\\,dx\\\)<\/span>/);
-  assert.match(deckPage, /<button type="button" class="reveal" data-reveal="answer">Show answer<\/button>/);
-  assert.match(deckPage, /data-reveal="explanation">Show explanation<\/button>/);
+  assert.match(deckPage, /<a class="game-link" href="game.html">Game<\/a>/);
+  assert.doesNotMatch(deckPage, /int_0/); // the cards are only in the JSON
+  assert.match(deckPage, new RegExp(`<ol class="cards" data-src="data/decks/${ids.deck}.json"></ol>`));
+  assert.match(deckPage, /<noscript>/);
   assert.match(deckPage, /data-next>Next →<\/button>/);
-  assert.match(deckPage, /<script defer src="assets\/deck.js"><\/script>/);
-  assert.match(deckPage, /mathjax-config.js/);
+  for (const f of ['labels.js', 'card-view.js', 'deck.js']) assert.match(deckPage, new RegExp(`<script defer src="assets/${f}"></script>`));
+  assert.match(deckPage, /mathjax-config.js/); // its cards have maths
   assert.match(deckPage, new RegExp(`href="${ids.frDeck}-conjugaison.html">Conjugaison</a>`)); // see also
+
+  const deck = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'decks', `${ids.deck}.json`), 'utf8'));
+  assert.deepEqual({ id: deck.id, title: deck.title, lang: deck.lang, math: deck.math, n: deck.cards.length },
+    { id: ids.deck, title: 'Integrals', lang: 'en', math: true, n: 1 });
+  assert.match(deck.cards[0].question, /<span class="math">\\\(\\int_0\^1 x\\,dx\\\)<\/span>/);
+  assert.equal(deck.cards[0].answer, renderMarkdown('$\\frac12$'));
+  assert.match(deck.cards[0].explanation, /math display/);
+  assert.equal(deck.cards[0].image, null);
+
   const frPage = fs.readFileSync(path.join(dir, `${ids.frDeck}-conjugaison.html`), 'utf8');
   assert.match(frPage, /<html lang="fr">/);
-  assert.match(frPage, /data-reveal="answer">Voir la réponse<\/button>/);
-  assert.doesNotMatch(frPage, /data-reveal="explanation"/); // this card has no explanation
   assert.match(frPage, /data-prev>← Précédente<\/button>/);
+  assert.match(frPage, /href="game.html">Jeu<\/a>/);
   assert.doesNotMatch(frPage, /mathjax/);
-  assert.match(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), /Generated on 2026-01-02/);
-  assert.ok(fs.existsSync(path.join(dir, 'assets', 'style.css')));
-  assert.ok(fs.existsSync(path.join(dir, 'assets', 'deck.js')));
-  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), /deck.js/);
+  const frDeck = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'decks', `${ids.frDeck}.json`), 'utf8'));
+  assert.deepEqual([frDeck.lang, frDeck.math, frDeck.cards[0].explanation], ['fr', false, '']);
+
+  const tree = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'tree.json'), 'utf8'));
+  assert.equal(tree.root, ids.root);
+  const byId = new Map(tree.nodes.map((n) => [n.id, n]));
+  assert.equal(byId.size, 5);
+  assert.deepEqual(byId.get(ids.root).children, [ids.maths, ids.fr]);
+  assert.deepEqual(byId.get(ids.deck), { id: ids.deck, title: 'Integrals', kind: 'deck', lang: 'en', parent: ids.maths, cards: 1, page: `${ids.deck}-integrals.html` });
+  assert.equal(byId.get(ids.fr).lang, 'fr');
+  assert.doesNotMatch(JSON.stringify(tree), /int_0/);
+
+  const game = fs.readFileSync(path.join(dir, 'game.html'), 'utf8');
+  assert.match(game, /<div id="game"/);
+  for (const f of ['labels.js', 'card-view.js', 'game-logic.js', 'game.js']) assert.match(game, new RegExp(`assets/${f}`));
+  assert.match(game, /mathjax-config.js/);
+
+  const index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  assert.match(index, /Generated on 2026-01-02/);
+  assert.doesNotMatch(index, /deck.js/);
+  for (const f of ['style.css', 'card-view.js', 'deck.js', 'game-logic.js', 'game.js', 'labels.js', 'mathjax-config.js']) {
+    assert.ok(fs.existsSync(path.join(dir, 'assets', f)), f);
+  }
   assert.match(fs.readFileSync(path.join(dir, 'assets', 'mathjax-config.js'), 'utf8'), /processHtmlClass/);
+  assert.match(fs.readFileSync(path.join(dir, 'assets', 'labels.js'), 'utf8'), /"showAnswer": "Voir la réponse"/);
   assert.equal(code(() => exportSite(fc, dir)), 'EXPORT_DIR_NOT_EMPTY');
   assert.equal(code(() => exportSite(new FlashcardsTree(':memory:'), path.join(dir, 'x'))), 'EMPTY_TREE');
 });

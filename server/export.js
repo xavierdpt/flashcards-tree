@@ -1,22 +1,31 @@
 // Static site generator: one HTML page per node, from the database, into a folder.
 //   index.html                the root category
 //   <id>-<slug>.html          every other node (flat, so that every link is relative)
+//   game.html                 the game mode (several players, random decks; server/site/game.js)
+//   data/tree.json            the outline of the tree: every node, with its card count, no cards
+//   data/decks/<id>.json      the cards of a deck, rendered to HTML: the only copy of the cards
+//                             on the site, loaded on demand by deck pages and the game
 //   assets/style.css          the knowledge-tree-base palette (server/site/style.css)
 //   assets/mathjax-config.js  shared/mathjax-config.js, for MathJax from its CDN
+//   assets/labels.js          shared/labels.js, the interface words by language
+//   assets/card-view.js       builds a card (question, reveals, answer, explanation) from its JSON
+//   assets/deck.js            deck pages: loads the deck's JSON, one card at a time
+//   assets/game-logic.js      the rules of the game, without the DOM (tested in test/game.test.js)
+//   assets/game.js            the game's screens
 //   .nojekyll                 GitHub Pages serves the files as they are
-//   assets/deck.js            one card at a time on deck pages (server/site/deck.js)
 //   svg/<card id>.svg         card illustrations (svg/ of the project, see svg_images.md), shown
 //                             with <img> under the explanation; ?v=<content hash> busts caches
 // Plain browsing: categories list their children. A deck page shows one card at a time with
 // Previous / Next (also the arrow keys; Next on the last card goes back to the first): first
-// the question, one click reveals the short answer, another the explanation. Without
-// JavaScript, every card is shown in full.
+// the question, one click reveals the short answer, another the explanation. The cards are
+// fetched from data/decks/<id>.json, so the site needs JavaScript and an HTTP server (not file://)
+// to show them.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FcError } from './db.js';
 import { hasMath, renderMarkdown } from '../shared/render.js';
-import { labels } from '../shared/labels.js';
+import { LABELS, labels } from '../shared/labels.js';
 import { MATHJAX_URL, mathjaxConfig } from '../shared/mathjax-config.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -31,7 +40,7 @@ export function pageName(node, rootId) {
   return node.id === rootId ? 'index.html' : `${node.id}-${slugify(node.title)}.html`;
 }
 
-function page({ lang, title, siteTitle, body, math, deck }) {
+function page({ lang, title, siteTitle, body, math, scripts = [] }) {
   return `<!doctype html>
 <html lang="${esc(lang)}">
 <head>
@@ -39,9 +48,9 @@ function page({ lang, title, siteTitle, body, math, deck }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title === siteTitle ? title : `${title} · ${siteTitle}`)}</title>
 <link rel="stylesheet" href="assets/style.css">
-${deck ? '<script>document.documentElement.classList.add(\'js\')</script>\n<script defer src="assets/deck.js"></script>\n' : ''}${math ? `<script src="assets/mathjax-config.js"></script>\n<script defer src="${MATHJAX_URL}"></script>\n` : ''}</head>
+${scripts.length ? `<script>document.documentElement.classList.add('js')</script>\n${scripts.map((f) => `<script defer src="assets/${f}"></script>\n`).join('')}` : ''}${math ? `<script src="assets/mathjax-config.js"></script>\n<script defer src="${MATHJAX_URL}"></script>\n` : ''}</head>
 <body>
-<header><a class="site" href="index.html">${esc(siteTitle)}</a></header>
+<header><a class="site" href="index.html">${esc(siteTitle)}</a><a class="game-link" href="game.html">${esc(labels(lang).game)}</a></header>
 <main>
 ${body}
 </main>
@@ -70,6 +79,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   for (const node of nodes.values()) {
     const L = labels(node.lang);
     const texts = [node.description];
+    let cardMath = false; // MathJax on a deck page whose cards have maths, loaded later from JSON
     const parts = [];
     if (node.path.length > 1) {
       parts.push(`<nav class="breadcrumb">${node.path.slice(0, -1)
@@ -95,29 +105,35 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
     } else {
       cardTotal += node.cards.length;
       if (!node.cards.length) parts.push(`<p class="muted">${esc(L.emptyDeck)}</p>`);
-      if (node.cards.length) {
+      else {
         parts.push(`<div class="deck-nav" hidden>
 <button type="button" class="nav prev" data-prev>← ${esc(L.previous)}</button>
 <span class="position" data-position aria-live="polite"></span>
 <button type="button" class="nav next" data-next>${esc(L.next)} →</button>
-</div>`);
+</div>
+<p class="muted deck-status" data-status hidden></p>
+<noscript><p class="muted">${esc(L.needsJs)}</p></noscript>
+<ol class="cards" data-src="data/decks/${node.id}.json"></ol>`);
       }
-      parts.push(`<ol class="cards">${node.cards.map((c) => {
-        texts.push(c.question, c.short_answer, c.explanation);
+      const cards = node.cards.map((c) => {
         const image = fc.readImage(c.id);
         if (image) {
           fs.mkdirSync(path.join(target, 'svg'), { recursive: true });
           fs.writeFileSync(path.join(target, 'svg', `${c.id}.svg`), image.svg);
           imageTotal += 1;
         }
-        const img = image ? `<img class="card-image" src="svg/${c.id}.svg?v=${image.version}" alt="${esc(image.title)}">` : '';
-        return `<li class="card" id="card-${c.id}">
-<div class="question">${renderMarkdown(c.question)}</div>
-<button type="button" class="reveal" data-reveal="answer">${esc(L.showAnswer)}</button>
-<div class="answer">${renderMarkdown(c.short_answer)}</div>
-${c.explanation || img ? `<button type="button" class="reveal" data-reveal="explanation">${esc(L.showExplanation)}</button>
-<div class="explanation"><h3>${esc(L.explanation)}</h3>${renderMarkdown(c.explanation)}${img}</div>\n` : ''}</li>`;
-      }).join('\n')}</ol>`);
+        return {
+          id: c.id,
+          question: renderMarkdown(c.question),
+          answer: renderMarkdown(c.short_answer),
+          explanation: c.explanation ? renderMarkdown(c.explanation) : '',
+          image: image ? { src: `svg/${c.id}.svg?v=${image.version}`, alt: image.title } : null,
+        };
+      });
+      cardMath = node.cards.some((c) => [c.question, c.short_answer, c.explanation].some(hasMath));
+      fs.mkdirSync(path.join(target, 'data', 'decks'), { recursive: true });
+      fs.writeFileSync(path.join(target, 'data', 'decks', `${node.id}.json`),
+        JSON.stringify({ id: node.id, title: node.title, lang: node.lang, math: cardMath, cards }));
     }
 
     const links = node.links_out.filter((l) => nodes.has(l.id));
@@ -128,12 +144,36 @@ ${c.explanation || img ? `<button type="button" class="reveal" data-reveal="expl
     parts.push(`<footer class="muted">${esc(L.generated)} ${date}</footer>`);
 
     fs.writeFileSync(path.join(target, href(node.id)), page({
-      lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: texts.some(hasMath), deck: node.kind === 'deck' && node.cards.length > 0,
+      lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: cardMath || texts.some(hasMath),
+      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'card-view.js', 'deck.js'] : [],
     }));
   }
 
-  for (const f of ['style.css', 'deck.js']) fs.copyFileSync(path.join(HERE, 'site', f), path.join(target, 'assets', f));
+  // the outline of the tree, for the game: every node, no cards
+  const tree = {
+    root: root.id,
+    title: root.title,
+    nodes: [...nodes.values()].map((n) => ({
+      id: n.id, title: n.title, kind: n.kind, lang: n.lang, parent: n.parent_id ?? null,
+      ...(n.kind === 'category' ? { children: n.children.map((c) => c.id) } : { cards: n.cards.length }),
+      page: href(n.id),
+    })),
+  };
+  fs.mkdirSync(path.join(target, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(target, 'data', 'tree.json'), JSON.stringify(tree));
+  fs.writeFileSync(path.join(target, 'game.html'), page({
+    lang: 'en', title: 'Game', siteTitle: root.title, math: true,
+    scripts: ['labels.js', 'card-view.js', 'game-logic.js', 'game.js'],
+    body: `<h1>Game</h1>
+<div id="game" class="game"><p class="muted">Loading the tree…</p></div>
+<noscript><p class="muted">The game needs JavaScript.</p></noscript>`,
+  }));
+
+  for (const f of ['style.css', 'card-view.js', 'deck.js', 'game-logic.js', 'game.js']) {
+    fs.copyFileSync(path.join(HERE, 'site', f), path.join(target, 'assets', f));
+  }
   fs.writeFileSync(path.join(target, 'assets', 'mathjax-config.js'), `window.MathJax = ${JSON.stringify(mathjaxConfig, null, 2)};\n`);
+  fs.writeFileSync(path.join(target, 'assets', 'labels.js'), `window.FC_LABELS = ${JSON.stringify(LABELS, null, 2)};\n`);
   fs.writeFileSync(path.join(target, '.nojekyll'), '');
-  return { dir: target, pages: nodes.size, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal };
+  return { dir: target, pages: nodes.size + 1, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal };
 }

@@ -6,13 +6,32 @@
 //     explanation. Moving to another card hides them again.
 //   - The address keeps the current card (#card-<id>), so a card can be linked to and reloading
 //     stays on it.
-// Without JavaScript the page shows every card in full (the "js" class is never set).
+// The cards are not in the page: they are fetched from the deck's JSON (data/decks/<id>.json, the
+// data-src of the card list) and built by card-view.js. Without JavaScript the page says so.
 (function () {
   'use strict';
   function start() {
-    var cards = Array.prototype.slice.call(document.querySelectorAll('.cards > .card'));
+    var list = document.querySelector('.cards[data-src]');
     var nav = document.querySelector('.deck-nav');
-    if (!cards.length || !nav) return;
+    var status = document.querySelector('[data-status]');
+    if (!list || !nav) return;
+    var L = FcCards.labels(document.documentElement.lang);
+    status.textContent = L.loading;
+    status.hidden = false;
+    FcCards.load(list.getAttribute('data-src')).then(function (deck) {
+      deck.cards.forEach(function (card) { list.appendChild(FcCards.render(card, deck.lang)); });
+      status.hidden = true;
+      FcCards.typeset(list);
+      navigate(list, nav);
+    }, function (err) {
+      status.textContent = L.loadError;
+      if (window.console) console.error(err);
+    });
+  }
+
+  function navigate(list, nav) {
+    var cards = Array.prototype.slice.call(list.children);
+    if (!cards.length) return;
     var prev = nav.querySelector('[data-prev]');
     var next = nav.querySelector('[data-next]');
     var position = nav.querySelector('[data-position]');
@@ -41,13 +60,6 @@
       return 0;
     }
 
-    cards.forEach(function (card) {
-      card.addEventListener('click', function (e) {
-        var button = e.target.closest('[data-reveal]');
-        if (!button) return;
-        card.classList.add(button.getAttribute('data-reveal') === 'answer' ? 'show-answer' : 'show-explanation');
-      });
-    });
     function goNext() { show((current + 1) % cards.length, true); }
     prev.addEventListener('click', function () { show(current - 1, true); });
     next.addEventListener('click', goNext);

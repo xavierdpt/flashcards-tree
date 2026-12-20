@@ -145,7 +145,7 @@ test('svg rules: self-contained, scalable, with alternative text; animations are
   assert.match(svgProblems('<html></html>').join(), /does not start with an <svg>/);
 });
 
-test('export: images go under the explanation, copied with a cache-busting version', () => {
+test('export: images go in the deck JSON (shown under the explanation), copied with a cache-busting version', () => {
   const { fc, ids, image } = setup();
   image(ids[0]);
   image(ids[3]); // a card without explanation still shows its image
@@ -153,8 +153,13 @@ test('export: images go under the explanation, copied with a cache-busting versi
   const r = exportSite(fc, site);
   assert.equal(r.images, 2);
   assert.equal(fs.readFileSync(path.join(site, 'svg', `${ids[0]}.svg`), 'utf8'), GOOD);
-  const html = fs.readFileSync(path.join(site, fs.readdirSync(site).find((f) => f.endsWith('-deck.html'))), 'utf8');
-  assert.match(html, new RegExp(`<div class="explanation"><h3>Explanation</h3><p>E1</p>\\n<img class="card-image" src="svg/${ids[0]}.svg\\?v=[a-z0-9]+" alt="A circle"></div>`));
-  assert.match(html, new RegExp(`data-reveal="explanation">[^<]*</button>\\n<div class="explanation"><h3>Explanation</h3><img class="card-image" src="svg/${ids[3]}.svg`));
-  assert.equal((html.match(/card-image/g) ?? []).length, 2);
+  const page = fs.readdirSync(site).find((f) => f.endsWith('-deck.html'));
+  const deck = JSON.parse(fs.readFileSync(path.join(site, 'data', 'decks', `${parseInt(page, 10)}.json`), 'utf8'));
+  const byId = new Map(deck.cards.map((c) => [c.id, c]));
+  assert.match(byId.get(ids[0]).image.src, new RegExp(`^svg/${ids[0]}.svg\\?v=[a-z0-9]+$`));
+  assert.equal(byId.get(ids[0]).image.alt, 'A circle');
+  assert.equal(byId.get(ids[0]).explanation, '<p>E1</p>\n');
+  assert.equal(byId.get(ids[3]).explanation, ''); // no explanation, but its image is still shown
+  assert.match(byId.get(ids[3]).image.src, new RegExp(`^svg/${ids[3]}.svg`));
+  assert.equal(deck.cards.filter((c) => c.image).length, 2);
 });

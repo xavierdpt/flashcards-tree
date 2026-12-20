@@ -13,7 +13,9 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); line-height: 1.55; }
-header { padding: 12px 20px; background: var(--text); border-bottom: 3px solid var(--primary); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--text); border-bottom: 3px solid var(--primary); }
+header .game-link { background: var(--primary); color: var(--white); text-decoration: none; font-weight: 600; border-radius: 6px; padding: 5px 14px; }
+header .game-link:hover { background: var(--primary-dark); }
 header .site { color: var(--white); font-weight: 700; text-decoration: none; font-size: 1.1rem; }
 main { max-width: 860px; margin: 0 auto; padding: 20px; }
 a { color: var(--primary); }
@@ -47,8 +49,8 @@ td, th { border: 1px solid var(--grey-light); padding: 4px 8px; }
 .see-also h2 { font-size: 1rem; }
 footer { margin-top: 30px; font-size: 0.8rem; }
 
-/* deck pages. Without JavaScript every card is shown in full; with it (html.js), one card at a
-   time, and its answer and explanation only once revealed (server/site/deck.js). */
+/* deck pages and the game: the cards come from data/decks/<id>.json (server/site/card-view.js),
+   one card at a time, and its answer and explanation only once revealed. */
 .reveal { display: none; }
 .js .cards { list-style: none; padding: 0; }
 .js .card { display: none; padding: 20px 24px; min-height: 160px; }
@@ -66,3 +68,63 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .nav { background: var(--primary); color: var(--white); min-width: 120px; }
 .nav:disabled { opacity: 0.4; cursor: default; }
 .position { color: var(--grey); font-weight: 600; font-variant-numeric: tabular-nums; }
+.deck-status[hidden] { display: none; }
+
+/* the game (server/site/game.js) */
+.btn { background: var(--primary-light); color: var(--primary-dark); }
+.btn:hover:not(:disabled) { background: #bcdaf6; }
+.btn:disabled, .twisty:disabled { opacity: 0.4; cursor: default; }
+.btn.primary { background: var(--primary); color: var(--white); }
+.btn.primary:hover:not(:disabled) { background: var(--primary-dark); }
+.btn.small { padding: 3px 10px; font-size: 0.85rem; }
+.btn.quiet { background: transparent; color: var(--grey); border: 1px solid var(--grey-light); }
+.btn.correct { background: #2e7d32; color: var(--white); }
+.btn.wrong { background: #c62828; color: var(--white); }
+.game h2 { font-size: 1.1rem; margin: 18px 0 8px; }
+.error { color: #c62828; font-weight: 600; }
+.error[hidden] { display: none; }
+.players { padding-left: 1.6em; }
+.players li { margin-bottom: 6px; }
+.players li > * { margin-right: 4px; }
+.players input, .rounds { font: inherit; padding: 4px 8px; border: 1px solid var(--grey-light); border-radius: 6px; }
+.rounds { width: 5em; }
+.toolbar, .choices, .verdict, .master { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.verdict[hidden] { display: none; }
+.tree-picker, .tree-picker ul { list-style: none; padding-left: 0; margin: 0; }
+.tree-picker ul { padding-left: 22px; }
+.tree-picker { background: var(--white); border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(22, 33, 66, 0.08); max-height: 60vh; overflow: auto; }
+.tree-picker .row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.tree-picker label { cursor: pointer; }
+.tree-picker .category > .row { font-weight: 600; }
+.tree-picker .muted { font-size: 0.8rem; font-weight: 400; }
+.twisty { background: none; padding: 0; width: 18px; color: var(--grey); }
+.twisty-space { display: inline-block; width: 18px; }
+.lang-badge { background: #fff3cd; color: #7a5b00; border-radius: 10px; padding: 0 8px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+.pool-count { font-weight: 600; }
+.start { margin-top: 8px; font-size: 1.05rem; padding: 8px 20px; }
+.game-play { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 20px; align-items: start; }
+@media (max-width: 700px) { .game-play { grid-template-columns: 1fr; } .scoreboard { order: -1; } }
+.scoreboard { background: var(--white); border-radius: 10px; padding: 4px 16px 12px; box-shadow: 0 1px 3px rgba(22, 33, 66, 0.08); }
+.scoreboard ol, .ranking { list-style: none; padding: 0; margin: 0 0 10px; }
+.scoreboard li, .ranking li { display: flex; gap: 10px; padding: 4px 8px; border-radius: 6px; }
+.scoreboard li.current { background: var(--primary-light); font-weight: 700; }
+.scoreboard .name, .ranking .name { flex: 1; }
+.scoreboard .score, .ranking .score { font-variant-numeric: tabular-nums; font-weight: 700; }
+.scoreboard .muted, .removed { font-size: 0.85rem; }
+.removed ul { padding-left: 1.2em; }
+.removed li { margin: 4px 0; }
+.turn h2 .player { color: var(--primary-dark); }
+.drawn { background: var(--white); border-radius: 10px; padding: 8px 18px; box-shadow: 0 1px 3px rgba(22, 33, 66, 0.08); }
+.drawn p { margin: 4px 0; }
+.drawn .deck { font-size: 1.15rem; }
+.deck-path strong { color: var(--text); }
+.chooser .pick { background: none; padding: 2px 4px; color: var(--primary); font-weight: 600; text-align: left; }
+.chooser .pick:hover { text-decoration: underline; }
+.chooser .blocked { color: var(--grey-light); padding: 2px 4px; display: inline-block; }
+.chooser .deck { padding-left: 26px; }
+.master { margin-top: 24px; font-size: 0.9rem; }
+.game-card { margin-top: 8px; }
+.ranking li { font-size: 1.1rem; background: var(--white); margin-bottom: 6px; padding: 8px 14px; }
+.ranking li.winner { background: var(--primary-light); }
+.ranking .place { font-weight: 700; color: var(--grey); width: 1.5em; }
+.history li { margin: 3px 0; font-size: 0.9rem; }
