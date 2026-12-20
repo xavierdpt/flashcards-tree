@@ -70,6 +70,16 @@ write or run programs to check or extend the content, unless the user explicitly
 confirms it when you propose it. (Generating card images is the exception: see `svg_images.md`.) When you are not sure a card is correct, say so to the user
 instead of writing it.
 
+**Keep content general, not tool-specific.** Much of the content comes from studying one
+project (e.g. XRTailor, sources in `work/`, its map `xrtailor-crafts.md` now on the `archive`
+branch), but the tree
+teaches the general craft. Write what is common practice across tools, pipelines and papers;
+a choice that one tool or pipeline makes (its workflow order, its naming conventions, its
+parameter ranges, its region-selection modes) is presented as one example among others ("for
+instance", "in XRTailor"), never as how things are done. When tools differ, the general deck
+states the common ground and the differences go deeper in the tree, in decks on the particular
+tools or approaches.
+
 ## Shaping the tree
 
 The user asks for content; you decide where it goes and how the tree changes to hold it, with the
@@ -328,6 +338,15 @@ publishing, `fc_export_site` with a new folder (e.g. in the scratchpad), serve i
 (`python3 -m http.server` in the folder: the deck pages and the game load their cards from JSON
 files, which browsers refuse from `file://`), then open `index.html`. The site also has a game
 mode (`game.html`, the **Game** button in the header); how it works is in `README.md`.
+
+**Retiring a document** (a plan, a progress tracker, a source map, or any other file of the
+project that is no longer used) means archiving it, not deleting it: it moves to the
+**`archive` branch**, an orphan branch that holds only retired documents and shares no history
+with main, and is removed from main. Don't look into
+the archive unless the user is looking for old material (`git show archive:<file>`,
+`git ls-tree archive`). To add a file: check out `archive` in a temporary worktree
+(`git worktree add <scratch dir> archive`), copy the file in, commit, remove the worktree, then
+`git rm` the file on main; push `archive` together with main at the next commit.
 
 ## MCP tools (server `flashcards-tree`)
 
