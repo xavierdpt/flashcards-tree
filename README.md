@@ -8,3 +8,7 @@ into when searching for old material. See "Retiring a document" in CLAUDE.md on 
   decks drawn from it.
 - `uv_images_progress.md`: tracker of the SVG images for the UV mapping and UV layout cards
   (all done).
+- `ansicl_progress.md`: progress tracker of the 25 Common Lisp batches (all done).
+- `game-mode-plan.md`: plan of the multiplayer game mode of the published site (all done).
+- `implementation-plan.md`: the original plan for building the project from knowledge-tree-base,
+  with its findings, deviations and answered design questions (all done).
