@@ -144,6 +144,17 @@ fetched from inside the page shown in Chrome's viewer, then converted to text.
 - **Manual**: `fc_open_page` with `url` returns at once; the user passes the check or navigates
   to the right page and says it is ready; `fc_read_page` without `url` reads the page shown.
 
+**Ask for manual help instead of working around a page.** When a page read gives incomplete or
+unusable text, switch to manual mode at once and ask the user, rather than trying other routes
+(print views, PDF URLs, archive copies, the `web-fetch` agent, other tools). Signs: a robot check
+or cookie gate that does not clear; a page whose sections are collapsed (e.g. an "Expand All"
+button, as on the NIH ODS fact sheets, whose collapsed text holds only section summaries); a page
+much shorter than expected, or missing a passage you know should be there; a login or paywall.
+Open the page with `fc_open_page`, tell the user what to do in the window (pass the check, click
+"Expand All", go to the right section), wait for them to say it is ready, then `fc_read_page`
+without `url`. Never conclude that a passage is absent from a source on the strength of text
+that may be incomplete.
+
 The text of every page read is saved in `work/pages/` (git-ignored): `grep` it for the passages
 you need rather than reading it whole. Long pages come in parts (`offset`, `next_offset`). PDFs
 are fetched with the browser's cookies and converted to text. `fc_close_browser` stops the
