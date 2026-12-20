@@ -123,12 +123,19 @@ Systematic Reviews, *Vitamin C for preventing and treating the common cold*, 201
 
 ## Reading a source in the browser
 
-`fc_read_page`, `fc_open_page` and `fc_close_browser` drive one Chromium window that runs in
-Docker (`browser/`, Node 24 and Playwright, image `flashcards-browser`, container `fc-browser`)
-and shows on the user's X session (the X11 socket and the Xauthority file are mounted; on Wayland
-through XWayland). The first call builds the image (a few minutes) and starts the container; the
-window then stays open between calls. Its profile is kept in `work/browser-profile/`, so cookies
-and robot checks passed once are remembered.
+`fc_read_page`, `fc_open_page` and `fc_close_browser` drive one Google Chrome window that runs in
+Docker (`browser/`, image `flashcards-browser`, container `fc-browser`) and shows on the user's X
+session (the X11 socket and the Xauthority file are mounted; on Wayland through XWayland). The
+first call builds the image (a few minutes) and starts the container; the window then stays open
+between calls. Its profile is kept in `work/browser-profile-chrome/`, so cookies and robot checks
+passed once are remembered.
+
+Robot checks such as Cloudflare's score the whole browser, and an automated one fails them (the
+check loops). So Chrome runs as a plain process, without automation flags, with the host's GPU
+when there is one and its own sandbox (the container drops Docker's seccomp filter for that).
+While a page loads, the tool only lists the tab titles; it connects to the page to read it only
+once the check is gone. PDFs are downloaded directly when their URL ends in `.pdf`, and otherwise
+fetched from inside the page shown in Chrome's viewer, then converted to text.
 
 - **Automatic**: `fc_read_page` with `url`. While the page looks like a robot check, it waits (up
   to `wait_seconds`, 180 by default) for the user to pass it in the window, then returns the text.

@@ -1,13 +1,17 @@
 // Visible browser for reading sources when a plain fetch is blocked (references.md). The browser
-// runs in Docker (browser/: Node 24, Playwright, Chromium, pdftotext), shows its window on the
-// host's X server, and is driven over HTTP on 127.0.0.1 by the ops open_page / read_page /
-// close_browser. One container (fc-browser), started on first use and kept between calls, so that
-// the user can pass a robot check in the window and the next read sees the real page.
+// runs in Docker (browser/: Node 24, Google Chrome as a plain process, pdftotext), shows its
+// window on the host's X server, and is driven over HTTP on 127.0.0.1 by the ops open_page /
+// read_page / close_browser. One container (fc-browser), started on first use and kept between
+// calls, so that the user can pass a robot check in the window and the next read sees the real
+// page.
 //   - the image flashcards-browser is built from browser/ when missing or when browser/ changed
 //     (its files' hash is the image label fc.hash);
-//   - mounts: /tmp/.X11-unix and the Xauthority file (the window), work/browser-profile (cookies,
-//     passed checks), work/pages (the text of every page read);
-//   - on a Wayland session, Chromium uses XWayland through DISPLAY.
+//   - its own network, with only the daemon's port published on 127.0.0.1 (Chrome's DevTools
+//     port stays inside the container), and the host's hostname, which the X cookie is bound to;
+//   - mounts: /tmp/.X11-unix and the Xauthority file (the window), /dev/dri when present (the
+//     GPU: a browser without one looks automated), work/browser-profile-chrome (cookies, passed
+//     checks), work/pages (the text of every page read);
+//   - on a Wayland session, Chrome uses XWayland through DISPLAY.
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -62,16 +66,26 @@ async function ensureRunning() {
   const display = process.env.DISPLAY;
   if (!display) throw new FcError('BROWSER_UNAVAILABLE', 'no DISPLAY: the browser window needs an X (or XWayland) session');
   const xauth = process.env.XAUTHORITY || path.join(os.homedir(), '.Xauthority');
-  const profile = path.join(ROOT, 'work', 'browser-profile');
+  const profile = path.join(ROOT, 'work', 'browser-profile-chrome');
   const pages = path.join(ROOT, 'work', 'pages');
   fs.mkdirSync(profile, { recursive: true });
   fs.mkdirSync(pages, { recursive: true });
-  const args = ['run', '-d', '--rm', '--name', CONTAINER, '--network', 'host', '--ipc', 'host', '--shm-size', '1g',
+  // seccomp=unconfined: Chrome's own sandbox needs user namespaces, which Docker's default seccomp
+  // profile blocks; running Chrome with --no-sandbox instead would weaken it and show a warning bar
+  const args = ['run', '-d', '--rm', '--name', CONTAINER, '--hostname', os.hostname(), '--ipc', 'host', '--shm-size', '1g',
+    '--security-opt', 'seccomp=unconfined',
+    '-p', `127.0.0.1:${PORT}:${PORT}`,
     '--user', `${process.getuid()}:${process.getgid()}`,
     '-e', `DISPLAY=${display}`, '-e', `FC_BROWSER_PORT=${PORT}`,
     '-v', '/tmp/.X11-unix:/tmp/.X11-unix:ro',
     '-v', `${profile}:/profile`, '-v', `${pages}:/pages`];
   if (fs.existsSync(xauth)) args.push('-v', `${xauth}:/tmp/.Xauthority:ro`, '-e', 'XAUTHORITY=/tmp/.Xauthority');
+  if (fs.existsSync('/dev/dri')) {
+    args.push('--device', '/dev/dri');
+    const gids = new Set(fs.readdirSync('/dev/dri').map((f) => fs.statSync(path.join('/dev/dri', f)).gid));
+    for (const g of gids) if (g !== 0) args.push('--group-add', String(g));
+  }
+  if (process.env.FC_CHROME_NO_SANDBOX) args.push('-e', 'FC_CHROME_NO_SANDBOX=1');
   try {
     docker([...args, IMAGE]);
   } catch (e) {

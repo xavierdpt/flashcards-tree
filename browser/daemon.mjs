@@ -1,5 +1,5 @@
 // Visible browser for reading sources (references.md). Runs in the flashcards-browser container
-// (browser/Dockerfile), started and driven by server/browser.js over HTTP on 127.0.0.1:
+// (browser/Dockerfile), started and driven by server/browser.js over HTTP:
 //   GET  /health                    {ok: true, url}
 //   POST /open  {url}               open the url in the window, return at once (manual mode:
 //                                   the user passes any robot check, then says the page is ready)
@@ -7,48 +7,111 @@
 //                                   open the url (if given), wait until the page is no longer a
 //                                   robot check (or wait_seconds pass), then return its text;
 //                                   without url, read the page shown now
-// One Chromium window, with a persistent profile (/profile): cookies and passed checks are kept.
-// The text of every page read is saved in /pages (work/pages/ on the host). PDFs are fetched with
-// the browser's cookies and converted with pdftotext.
+//
+// Robot checks (Cloudflare Turnstile and the like) score the whole browser, and an automated one
+// fails them. So Google Chrome runs here as a plain process: no automation flags, no driver
+// attached. Its DevTools port is only reachable inside the container. While a page loads, the
+// daemon only lists the tabs (title and url, over the DevTools HTTP endpoint, which attaches
+// nothing to the page); it connects to the page, to navigate it or to read its text, only before
+// a navigation and once the page is no longer a check.
+// One window, with a persistent profile (/profile): cookies and passed checks are kept. The text
+// of every page read is saved in /pages (work/pages/ on the host). PDFs are fetched with the
+// browser's cookies and converted with pdftotext.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { chromium } from 'playwright-core';
+import { execFileSync, spawn } from 'node:child_process';
 
 const PORT = Number(process.env.FC_BROWSER_PORT || 39217);
+const CDP_PORT = 9223; // inside the container only
+const CDP = `http://127.0.0.1:${CDP_PORT}`;
 const PROFILE = process.env.FC_BROWSER_PROFILE || '/profile';
 const PAGES = process.env.FC_BROWSER_PAGES || '/pages';
+const CHROME = process.env.FC_CHROME || '/opt/google/chrome/chrome';
 
+const CHALLENGE_TITLE = /just a moment|attention required|checking (your )?browser|security check|verif(y|ying|ication)|are you a robot|one moment|un instant|captcha|access denied|request blocked/i;
 const CHALLENGE = /checking your browser|verify(ing)? (that )?you are (a )?human|are you a robot|captcha|cookies must be enabled|enable (javascript and )?cookies|just a moment|access denied|unusual traffic|request blocked|press (and hold|& hold)/i;
 
-let context = null;
-let lastPdf = null; // {url, text} when the last page opened was a PDF
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let chrome = null;
+let lastPdf = null; // {url, text} when the last url opened was a PDF
 
-async function browser() {
-  if (context) return context;
-  context = await chromium.launchPersistentContext(PROFILE, {
-    headless: false,
-    viewport: null,
-    acceptDownloads: true,
-    args: ['--no-first-run', '--no-default-browser-check', '--start-maximized'],
+async function cdpUp() {
+  try { return (await fetch(`${CDP}/json/version`, { signal: AbortSignal.timeout(1000) })).ok; } catch { return false; }
+}
+
+async function startChrome() {
+  if (chrome && await cdpUp()) return;
+  // a profile left locked by a previous container
+  for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) fs.rmSync(path.join(PROFILE, f), { force: true });
+  chrome = spawn(CHROME, [
+    `--user-data-dir=${PROFILE}`,
+    `--remote-debugging-port=${CDP_PORT}`, '--remote-debugging-address=127.0.0.1',
+    '--no-first-run', '--no-default-browser-check', '--start-maximized', '--password-store=basic',
+    ...(process.env.FC_CHROME_NO_SANDBOX ? ['--no-sandbox'] : []),
+    'about:blank',
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let err = '';
+  chrome.stderr.on('data', (d) => { err = (err + d).slice(-4000); });
+  chrome.on('exit', () => { chrome = null; });
+  for (let i = 0; i < 60; i++) {
+    if (await cdpUp()) return;
+    if (!chrome) break;
+    await sleep(250);
+  }
+  throw new Error(`Chrome did not start: ${err.split('\n').filter(Boolean).slice(-5).join(' | ')}`);
+}
+
+async function tabs() {
+  await startChrome();
+  return (await (await fetch(`${CDP}/json/list`)).json()).filter((t) => t.type === 'page');
+}
+
+async function tab() {
+  const list = await tabs();
+  if (list.length) return list[0];
+  return (await fetch(`${CDP}/json/new?about:blank`, { method: 'PUT' })).json();
+}
+
+/** One DevTools command on a target, over a short-lived websocket. */
+function cdp(wsUrl, method, params = {}) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    const timer = setTimeout(() => { ws.close(); reject(new Error(`${method}: timeout`)); }, 30000);
+    ws.onopen = () => ws.send(JSON.stringify({ id: 1, method, params }));
+    ws.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.id !== 1) return;
+      clearTimeout(timer);
+      ws.close();
+      if (msg.error) reject(new Error(`${method}: ${msg.error.message}`)); else resolve(msg.result);
+    };
+    ws.onerror = () => { clearTimeout(timer); reject(new Error(`${method}: websocket error`)); };
   });
-  context.on('close', () => { context = null; });
-  return context;
 }
 
-async function page() {
-  const ctx = await browser();
-  const pages = ctx.pages();
-  return pages[pages.length - 1] ?? ctx.newPage();
+async function browserWs() {
+  return (await (await fetch(`${CDP}/json/version`)).json()).webSocketDebuggerUrl;
 }
 
-async function pdfText(ctx, url) {
-  const res = await ctx.request.get(url, { timeout: 60000 });
-  const type = res.headers()['content-type'] || '';
-  const body = await res.body();
-  if (!type.includes('pdf') && body.subarray(0, 5).toString() !== '%PDF-') return null;
+/** Fetch `url` with the browser's cookies and user agent; the text if it is a PDF, else null. */
+async function pdfText(url) {
+  let headers = {};
+  try {
+    const ws = await browserWs();
+    const [{ cookies }, version] = await Promise.all([
+      cdp(ws, 'Storage.getCookies'),
+      (await fetch(`${CDP}/json/version`)).json(),
+    ]);
+    const host = new URL(url).hostname;
+    const jar = cookies.filter((c) => host === c.domain.replace(/^\./, '') || host.endsWith(c.domain.startsWith('.') ? c.domain : `.${c.domain}`));
+    headers = { 'user-agent': version['User-Agent'], ...(jar.length ? { cookie: jar.map((c) => `${c.name}=${c.value}`).join('; ') } : {}) };
+  } catch { /* no cookies: plain fetch */ }
+  let res;
+  try { res = await fetch(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(60000) }); } catch { return null; }
+  const body = Buffer.from(await res.arrayBuffer());
+  if (!(res.headers.get('content-type') || '').includes('pdf') && body.subarray(0, 5).toString() !== '%PDF-') return null;
   const file = path.join('/tmp', `fc-${crypto.randomUUID()}.pdf`);
   fs.writeFileSync(file, body);
   try {
@@ -58,37 +121,50 @@ async function pdfText(ctx, url) {
   }
 }
 
-/** Navigate to `url`; a PDF is read through the browser's request context instead. */
+const looksLikePdf = (url) => /\.pdf($|[?#])/i.test(url);
+
 async function open(url) {
-  const ctx = await browser();
-  const p = await page();
   lastPdf = null;
-  let status = null;
-  try {
-    const res = await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    status = res?.status() ?? null;
-    const type = res?.headers()['content-type'] || '';
-    if (type.includes('pdf')) lastPdf = { url, text: await pdfText(ctx, url) };
-  } catch (e) {
-    // Chromium turns a PDF link into a download: "Download is starting"
-    if (!/download/i.test(e.message)) throw e;
-    lastPdf = { url, text: await pdfText(ctx, url) };
+  if (looksLikePdf(url)) {
+    const text = await pdfText(url);
+    if (text != null) { lastPdf = { url, text }; return { pdf: true }; }
   }
-  await p.bringToFront().catch(() => {});
-  return { status };
+  const t = await tab();
+  await cdp(t.webSocketDebuggerUrl, 'Page.navigate', { url });
+  await fetch(`${CDP}/json/activate/${t.id}`).catch(() => {});
+  return { pdf: false };
 }
 
-async function snapshot(p) {
-  return p.evaluate(() => {
+/** The tab's text, read once the page is no longer a robot check. */
+async function snapshot(t) {
+  const expression = `(() => {
     const pick = [...document.querySelectorAll('article, main, [role="main"]')]
       .map((e) => e.innerText || '').sort((a, b) => b.length - a.length)[0] || '';
     const body = document.body ? document.body.innerText : '';
-    return { title: document.title, text: pick.length > 800 ? pick : body };
-  });
+    return JSON.stringify({ title: document.title, ready: document.readyState, type: document.contentType,
+      text: pick.length > 800 ? pick : body });
+  })()`;
+  const r = await cdp(t.webSocketDebuggerUrl, 'Runtime.evaluate', { expression, returnByValue: true });
+  return JSON.parse(r.result.value);
 }
 
-const isChallenge = (s, status) => CHALLENGE.test(`${s.title}\n${s.text.slice(0, 3000)}`)
-  || (status >= 400 && s.text.length < 1500);
+/** A PDF shown in Chrome's viewer: fetch it from inside the page (the browser's own connection
+ *  and cookies, past any robot check) and convert it. */
+async function pdfFromTab(t) {
+  const expression = `fetch(location.href, { credentials: 'include' }).then((r) => r.arrayBuffer()).then((b) => {
+    let s = ''; const u = new Uint8Array(b);
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  })`;
+  const r = await cdp(t.webSocketDebuggerUrl, 'Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  const file = path.join('/tmp', `fc-${crypto.randomUUID()}.pdf`);
+  fs.writeFileSync(file, Buffer.from(r.result.value, 'base64'));
+  try {
+    return execFileSync('pdftotext', ['-layout', file, '-'], { maxBuffer: 64 * 1024 * 1024 }).toString();
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+}
 
 function save(url, text) {
   fs.mkdirSync(PAGES, { recursive: true });
@@ -100,32 +176,40 @@ function save(url, text) {
 }
 
 async function read({ url, wait_seconds: waitSeconds = 180, offset = 0, limit = 20000 }) {
-  let status = null;
-  if (url) ({ status } = await open(url));
-  const p = await page();
   let title;
   let text;
+  let finalUrl = url;
   let blocked = false;
-  if (lastPdf && (!url || url === lastPdf.url) && lastPdf.text != null) {
+  const opened = url ? await open(url) : { pdf: false };
+  if (opened.pdf || (!url && lastPdf)) {
     ({ text } = lastPdf);
+    finalUrl = lastPdf.url;
     title = '(PDF)';
   } else {
-    await p.waitForLoadState('load', { timeout: 30000 }).catch(() => {});
     const deadline = Date.now() + (url ? waitSeconds * 1000 : 0);
-    let s = await snapshot(p);
-    // a robot check: leave the window to the user until the real page shows, or time runs out
-    while (isChallenge(s, status) && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 2000));
-      s = await snapshot(p).catch(() => s);
-      status = null; // after the check, the page has moved on
+    if (url) await sleep(1500); // let the navigation start
+    let s = null;
+    for (;;) {
+      const t = await tab();
+      // while the title says "robot check" (or the page is still loading), only look at titles
+      const loading = url && (t.url === 'about:blank' || !t.title || t.title === t.url);
+      if ((loading || CHALLENGE_TITLE.test(t.title)) && Date.now() < deadline) { await sleep(2000); continue; }
+      s = await snapshot(t);
+      finalUrl = t.url;
+      const challenge = CHALLENGE.test(`${s.title}\n${s.text.slice(0, 3000)}`);
+      if ((challenge || s.ready !== 'complete') && Date.now() < deadline) { await sleep(3000); continue; }
+      blocked = challenge;
+      break;
     }
-    await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
-    s = await snapshot(p).catch(() => s);
-    blocked = isChallenge(s, status);
+    if (!blocked && url) { await sleep(2000); s = await snapshot(await tab()); } // late content
     ({ title, text } = s);
+    if (!blocked && s.type === 'application/pdf') {
+      text = await pdfFromTab(await tab());
+      lastPdf = { url: finalUrl, text };
+      title = '(PDF)';
+    }
   }
   text = text.replace(/\n{3,}/g, '\n\n').trim();
-  const finalUrl = p.url();
   const file = blocked ? null : save(url || finalUrl, text);
   return {
     url: finalUrl, title, blocked,
@@ -138,11 +222,11 @@ async function read({ url, wait_seconds: waitSeconds = 180, offset = 0, limit = 
 }
 
 const routes = {
-  'GET /health': async () => ({ ok: true, url: context ? (await page()).url() : null }),
+  'GET /health': async () => ({ ok: true, url: chrome ? (await tab()).url : null }),
   'POST /open': async (b) => {
     if (!b.url) throw Object.assign(new Error('url is required'), { status: 400 });
-    const { status } = await open(b.url);
-    return { opened: (await page()).url(), status };
+    const r = await open(b.url);
+    return { opened: b.url, ...r };
   },
   'POST /read': (b) => read(b),
 };
@@ -158,4 +242,4 @@ http.createServer(async (req, res) => {
   } catch (e) {
     send(e.status || 500, { error: e.message.split('\n')[0] });
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`flashcards-browser on 127.0.0.1:${PORT}`));
+}).listen(PORT, '0.0.0.0', () => console.log(`flashcards-browser on port ${PORT}`));
