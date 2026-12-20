@@ -7,6 +7,9 @@
 //   - a click (or Enter) on an image opens it over the page, as large as the screen allows; a click
 //     on the enlarged image zooms it further (scroll or drag to move around), a click beside it,
 //     the close button or Escape closes it (see zoom() below);
+//   - the references of the card (references.md), when it has some, close the explanation: a
+//     folded list of the sources with their stance and justification, each linking to the source
+//     and to its entry on references.html;
 //   - window.FcCards.labels(lang): the interface words (assets/labels.js, from shared/labels.js);
 //   - window.FcCards.typeset(element): MathJax on the maths of the element, once MathJax is ready
 //     (before that, MathJax typesets the whole page when it starts).
@@ -112,6 +115,38 @@
     parent.appendChild(e);
   }
 
+  function references(parent, refs, L) {
+    if (!refs || !refs.length) return;
+    var d = el('details', 'references');
+    var sum = el('summary');
+    sum.textContent = (L.references || 'References') + ' (' + refs.length + ')';
+    d.appendChild(sum);
+    var ul = el('ul');
+    refs.forEach(function (r) {
+      var li = el('li', 'reference');
+      var badge = el('span', 'stance stance-' + r.stance);
+      badge.textContent = L[r.stance] || r.stance;
+      li.appendChild(badge);
+      li.appendChild(document.createTextNode(' '));
+      li.appendChild(el('span', 'cite', r.cite));
+      var more = el('a', 'ref-more', '↗');
+      more.href = 'references.html#source-' + r.source;
+      more.title = L.allCitations || '';
+      li.appendChild(document.createTextNode(' '));
+      li.appendChild(more);
+      var j = el('div', 'justification', r.justification);
+      if (r.locator) {
+        var loc = el('span', 'muted locator');
+        loc.textContent = r.locator;
+        j.appendChild(loc);
+      }
+      li.appendChild(j);
+      ul.appendChild(li);
+    });
+    d.appendChild(ul);
+    parent.appendChild(d);
+  }
+
   /** A <li class="card"> for `card` ({id, question, answer, explanation, question_image, answer_image, image}). */
   function render(card, lang) {
     var L = labels(lang);
@@ -124,7 +159,7 @@
     var a = el('div', 'answer', card.answer);
     image(a, card.answer_image, 'card-image-inline', L);
     li.appendChild(a);
-    if (card.explanation || card.image) {
+    if (card.explanation || card.image || (card.references && card.references.length)) {
       li.appendChild(button('explanation', L.showExplanation));
       var ex = el('div', 'explanation');
       var h = el('h3');
@@ -132,6 +167,7 @@
       ex.appendChild(h);
       if (card.explanation) ex.insertAdjacentHTML('beforeend', card.explanation);
       image(ex, card.image, null, L);
+      references(ex, card.references, L);
       li.appendChild(ex);
     }
     li.addEventListener('click', function (e) {

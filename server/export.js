@@ -2,6 +2,8 @@
 //   index.html                the root category
 //   <id>-<slug>.html          every other node (flat, so that every link is relative)
 //   game.html                 the game mode (several players, random decks; server/site/game.js)
+//   references.html           every cited source (references.md), with the cards citing it, their
+//                             stance and justification; linked from the header and from the cards
 //   data/tree.json            the outline of the tree: every node, with its card count, no cards
 //   data/decks/<id>.json      the cards of a deck, rendered to HTML: the only copy of the cards
 //                             on the site, loaded on demand by deck pages and the game
@@ -41,7 +43,13 @@ export function pageName(node, rootId) {
   return node.id === rootId ? 'index.html' : `${node.id}-${slugify(node.title)}.html`;
 }
 
-function page({ lang, title, siteTitle, body, math, scripts = [] }) {
+/** A source as cited, casually: venue, linked title, year. */
+export function citeHtml(src) {
+  const title = `<a href="${esc(src.url)}" rel="noopener">${esc(src.title)}</a>`;
+  return [src.venue ? esc(src.venue) : '', title, src.year ?? ''].filter((x) => x !== '').join(', ');
+}
+
+function page({ lang, title, siteTitle, body, math, scripts = [], refs = false }) {
   return `<!doctype html>
 <html lang="${esc(lang)}">
 <head>
@@ -51,7 +59,7 @@ function page({ lang, title, siteTitle, body, math, scripts = [] }) {
 <link rel="stylesheet" href="assets/style.css">
 ${scripts.length ? `<script>document.documentElement.classList.add('js')</script>\n${scripts.map((f) => `<script defer src="assets/${f}"></script>\n`).join('')}` : ''}${math ? `<script src="assets/mathjax-config.js"></script>\n<script defer src="${MATHJAX_URL}"></script>\n` : ''}</head>
 <body>
-<header><a class="site" href="index.html">${esc(siteTitle)}</a><a class="game-link" href="game.html">${esc(labels(lang).game)}</a></header>
+<header><a class="site" href="index.html">${esc(siteTitle)}</a><nav class="header-links">${refs ? `<a class="refs-link" href="references.html">${esc(labels(lang).references)}</a>` : ''}<a class="game-link" href="game.html">${esc(labels(lang).game)}</a></nav></header>
 <main>
 ${body}
 </main>
@@ -76,6 +84,21 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   const date = now.toISOString().slice(0, 10);
   let cardTotal = 0;
   let imageTotal = 0;
+  // bibliographic references (references.md): only the sources some card cites
+  const sources = fc.findSources('', Number.MAX_SAFE_INTEGER, { includeCards: true }).filter((s) => s.cards.length);
+  const refs = sources.length > 0;
+  const refsOf = new Map();
+  for (const src of sources) {
+    for (const c of src.cards) {
+      if (!nodes.has(c.deck_id)) continue;
+      if (!refsOf.has(c.card_id)) refsOf.set(c.card_id, []);
+      refsOf.get(c.card_id).push({
+        source: src.id, stance: c.stance, cite: citeHtml(src),
+        justification: renderMarkdown(c.justification), locator: c.locator || '',
+      });
+    }
+  }
+  const stanceOrder = { supports: 0, nuances: 1, contradicts: 2 };
 
   for (const node of nodes.values()) {
     const L = labels(node.lang);
@@ -136,9 +159,13 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
           question_image: images.question ?? null,
           answer_image: images.answer ?? null,
           image: images.explanation ?? null,
+          ...(refsOf.has(c.id) ? {
+            references: refsOf.get(c.id).sort((a, b) => stanceOrder[a.stance] - stanceOrder[b.stance]),
+          } : {}),
         };
       });
-      cardMath = node.cards.some((c) => [c.question, c.short_answer, c.explanation].some(hasMath));
+      cardMath = node.cards.some((c) => [c.question, c.short_answer, c.explanation].some(hasMath))
+        || cards.some((c) => (c.references ?? []).some((r) => hasMath(r.justification)));
       fs.mkdirSync(path.join(target, 'data', 'decks'), { recursive: true });
       fs.writeFileSync(path.join(target, 'data', 'decks', `${node.id}.json`),
         JSON.stringify({ id: node.id, title: node.title, lang: node.lang, math: cardMath, cards }));
@@ -153,7 +180,28 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
 
     fs.writeFileSync(path.join(target, href(node.id)), page({
       lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: cardMath || texts.some(hasMath),
-      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'card-view.js', 'deck.js'] : [],
+      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'card-view.js', 'deck.js'] : [], refs,
+    }));
+  }
+
+  if (refs) {
+    const L = labels(root.lang);
+    const cardsHtml = (src) => src.cards.filter((c) => nodes.has(c.deck_id)).map((c) => {
+      const deck = nodes.get(c.deck_id);
+      return `<li lang="${esc(deck.lang)}"><span class="stance stance-${c.stance}">${esc(labels(deck.lang)[c.stance])}</span> ` +
+        `<div class="cited-question">${renderMarkdown(c.question)}</div>` +
+        `<a class="deck-path" href="${href(c.deck_id)}#card-${c.card_id}">${esc(c.deck)}</a>` +
+        `<div class="justification">${renderMarkdown(c.justification)}${c.locator ? `<span class="muted locator">${esc(c.locator)}</span>` : ''}</div></li>`;
+    }).join('\n');
+    const body = [`<h1>${esc(L.references)}</h1>`, `<p class="muted">${esc(L.referencesIntro)}</p>`,
+      `<ol class="sources">${sources.map((src) =>
+        `<li class="source" id="source-${src.id}"><div class="cite">${citeHtml(src)}</div>` +
+        `<div class="muted">${esc(L.citedBy)} ${src.cards.length} ${src.cards.length === 1 ? L.card : L.cards}</div>` +
+        `<ul class="citations">${cardsHtml(src)}</ul></li>`).join('\n')}</ol>`,
+      `<footer class="muted">${esc(L.generated)} ${date}</footer>`].join('\n');
+    fs.writeFileSync(path.join(target, 'references.html'), page({
+      lang: root.lang, title: L.references, siteTitle: root.title, body, refs,
+      math: sources.some((src) => src.cards.some((c) => hasMath(c.justification) || hasMath(c.question))),
     }));
   }
 
@@ -170,7 +218,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   fs.mkdirSync(path.join(target, 'data'), { recursive: true });
   fs.writeFileSync(path.join(target, 'data', 'tree.json'), JSON.stringify(tree));
   fs.writeFileSync(path.join(target, 'game.html'), page({
-    lang: 'en', title: 'Game', siteTitle: root.title, math: true,
+    lang: 'en', title: 'Game', siteTitle: root.title, math: true, refs,
     scripts: ['labels.js', 'card-view.js', 'game-logic.js', 'game.js'],
     body: `<h1>Game</h1>
 <div id="game" class="game"><p class="muted">Loading the tree…</p></div>
@@ -183,5 +231,5 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   fs.writeFileSync(path.join(target, 'assets', 'mathjax-config.js'), `window.MathJax = ${JSON.stringify(mathjaxConfig, null, 2)};\n`);
   fs.writeFileSync(path.join(target, 'assets', 'labels.js'), `window.FC_LABELS = ${JSON.stringify(LABELS, null, 2)};\n`);
   fs.writeFileSync(path.join(target, '.nojekyll'), '');
-  return { dir: target, pages: nodes.size + 1, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal };
+  return { dir: target, pages: nodes.size + 1 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal };
 }

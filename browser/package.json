@@ -1,0 +1,9 @@
+{
+  "name": "flashcards-browser",
+  "private": true,
+  "type": "module",
+  "description": "Visible browser for reading sources (references.md): runs in Docker, driven over HTTP by server/browser.js",
+  "dependencies": {
+    "playwright-core": "^1.49.1"
+  }
+}

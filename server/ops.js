@@ -5,9 +5,11 @@
 import { z } from 'zod';
 import {
   FcError, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_TAGS,
-  MIN_TAGS, TARGET_CARDS, DEFAULT_LANG,
+  MIN_TAGS, TARGET_CARDS, DEFAULT_LANG, MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR,
+  MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE, SOURCE_KINDS, STANCES, VERDICTS,
 } from './db.js';
 import { dumpedIds, editClose, editDump, editStart, editStatus } from './edit-session.js';
+import { closeBrowser, openPage, readPage } from './browser.js';
 import { exportSite } from './export.js';
 import { publishSite } from './publish.js';
 
@@ -60,7 +62,8 @@ export const ops = {
 
   get_node: {
     description: 'Read one node: kind, language, description, breadcrumb path, links; for a ' +
-      'category its children and free child slots, for a deck its tags and cards.',
+      'category its children and free child slots, for a deck its tags and cards (with their images, ' +
+      'citations, fact-check verdict and "no image" / "no source" marks).',
     input: { id, include_content: z.boolean().default(true).describe('false: no description, card questions only') },
     run: (fc, a) => fc.getNode(a.id, { includeContent: a.include_content ?? true }),
   },
@@ -230,6 +233,179 @@ export const ops = {
     run: (fc, a) => fc.unmarkNoImage(a.ids),
   },
 
+  // ---- bibliographic references and fact-checking (references.md)
+
+  source_candidates: {
+    description: 'Draw random cards that are neither fact-checked nor marked "no source", with their ' +
+      'question, short answer, explanation, deck path and any citations already recorded, plus counts over ' +
+      'the tree. Mark those that need no fact-checking with mark_no_source, then fact-check at most 5. ' +
+      'With root_ids, draws only from the subtrees under those nodes (stats.scope counts them).',
+    input: {
+      count: z.number().int().min(1).max(50).default(15),
+      root_ids: z.array(id).optional().describe('draw only from the subtrees rooted at these nodes (categories or decks)'),
+    },
+    run: (fc, a) => fc.sourceCandidates(a.count ?? 15, { rootIds: a.root_ids ?? null }),
+  },
+
+  mark_no_source: {
+    write: true,
+    description: 'Record that cards need no fact-checking (definitions, maths, vocabulary...), so that ' +
+      'source_candidates no longer draws them. Refused for a card with citations or a fact check. ' +
+      'Marking a card again replaces its reason.',
+    input: {
+      ids: z.array(id).min(1).describe('card ids'),
+      reason: z.string().max(300).default('').describe('optional, short: why the card needs no source (shared by all ids)'),
+    },
+    run: (fc, a) => fc.markNoSource(a.ids, a.reason ?? ''),
+  },
+
+  unmark_no_source: {
+    write: true,
+    description: 'Remove "no source" verdicts: the cards become fact-checking candidates again.',
+    input: { ids: z.array(id).min(1).describe('card ids') },
+    run: (fc, a) => fc.unmarkNoSource(a.ids),
+  },
+
+  add_source: {
+    write: true,
+    description: 'Store a bibliographic source (study, review, guideline, book, web page) once, to cite it ' +
+      'on any number of cards. Refused (SOURCE_EXISTS, with its id) when a source has the same url or doi: ' +
+      'look with find_sources first. Without url, the doi gives https://doi.org/<doi>.',
+    input: {
+      title: z.string().max(MAX_SOURCE_TITLE).describe('title of the article, document or book'),
+      venue: z.string().max(MAX_SOURCE_FIELD).default('').describe('journal name, or site / publisher name'),
+      year: z.number().int().nullable().optional(),
+      url: z.string().optional().describe('link to the source (http or https)'),
+      doi: z.string().optional().describe('e.g. 10.1000/xyz'),
+      authors: z.string().max(MAX_SOURCE_FIELD).default('').describe('e.g. "Smith J, Doe A, et al."'),
+      kind: z.enum(SOURCE_KINDS).default('other'),
+      note: z.string().max(MAX_SOURCE_NOTE).default(''),
+    },
+    run: (fc, a) => fc.addSource(a),
+  },
+
+  update_source: {
+    write: true,
+    description: 'Change fields of a source (only the fields given; doi: null removes the doi).',
+    input: {
+      id,
+      title: z.string().max(MAX_SOURCE_TITLE).optional(),
+      venue: z.string().max(MAX_SOURCE_FIELD).optional(),
+      year: z.number().int().nullable().optional(),
+      url: z.string().optional(),
+      doi: z.string().nullable().optional(),
+      authors: z.string().max(MAX_SOURCE_FIELD).optional(),
+      kind: z.enum(SOURCE_KINDS).optional(),
+      note: z.string().max(MAX_SOURCE_NOTE).optional(),
+    },
+    run: (fc, { id: sid, ...fields }) => fc.updateSource(sid, fields),
+  },
+
+  find_sources: {
+    description: 'Find stored sources whose title, venue, authors, url or doi contain the query (case ' +
+      'ignored); without query, list every source. Each comes with its number of citations, and with ' +
+      'include_cards the cards citing it (stance, justification, deck path).',
+    input: {
+      query: z.string().default(''),
+      limit: z.number().int().min(1).max(5000).default(50),
+      include_cards: z.boolean().default(false),
+    },
+    run: (fc, a) => fc.findSources(a.query ?? '', a.limit ?? 50, { includeCards: a.include_cards ?? false }),
+  },
+
+  get_source: {
+    description: 'Read one source and every card that cites it, with the stance, the justification and the deck path.',
+    input: { id },
+    run: (fc, a) => fc.getSource(a.id),
+  },
+
+  delete_source: {
+    write: true,
+    description: 'Delete a source that no card cites (uncite it first).',
+    input: { id },
+    run: (fc, a) => fc.deleteSource(a.id),
+  },
+
+  cite: {
+    write: true,
+    description: 'Cite a source on a card, or replace the stance and justification of an existing citation. ' +
+      'stance: supports (the source backs the card), nuances (backs it with limits or conditions), ' +
+      'contradicts (the source goes against the card). The justification says what the source shows and why ' +
+      'it supports, nuances or contradicts the card. Refused for a card marked "no source", and when it ' +
+      'would leave a fact-checked card without supporting or nuancing source.',
+    input: {
+      card_id: id,
+      source_id: id,
+      stance: z.enum(STANCES),
+      justification: z.string().min(1).max(MAX_JUSTIFICATION),
+      locator: z.string().max(MAX_LOCATOR).default('').describe('optional: page, table, figure, section'),
+    },
+    run: (fc, a) => fc.cite({ cardId: a.card_id, sourceId: a.source_id, stance: a.stance,
+      justification: a.justification, locator: a.locator ?? '' }),
+  },
+
+  uncite: {
+    write: true,
+    description: 'Remove a citation from a card. Refused when it would leave a fact-checked card without ' +
+      'supporting or nuancing source (reset_fact_check first).',
+    input: { card_id: id, source_id: id },
+    run: (fc, a) => fc.uncite(a.card_id, a.source_id),
+  },
+
+  record_fact_check: {
+    write: true,
+    description: 'Record the verdict of a card\'s fact check, once its sources are cited: confirmed (the card ' +
+      'stands as written) or corrected (the card was rewritten to match the evidence). Needs at least one ' +
+      'supporting or nuancing citation. The summary lists the searches run, for and against. Recording again ' +
+      'replaces the verdict and records the card\'s current text.',
+    input: {
+      card_id: id,
+      verdict: z.enum(VERDICTS),
+      summary: z.string().min(1).max(MAX_FACT_CHECK_SUMMARY),
+    },
+    run: (fc, a) => fc.recordFactCheck({ cardId: a.card_id, verdict: a.verdict, summary: a.summary }),
+  },
+
+  reset_fact_check: {
+    write: true,
+    description: 'Drop the fact-check verdicts of cards (their citations stay): they become candidates again.',
+    input: { ids: z.array(id).min(1).describe('card ids') },
+    run: (fc, a) => fc.resetFactCheck(a.ids),
+  },
+
+  // ---- reading sources in a visible browser (references.md, "Reading a source")
+
+  read_page: {
+    local: true,
+    description: 'Read a web page or PDF in a visible browser window (Docker, persistent cookies), for ' +
+      'sources a plain fetch cannot read (robot checks, cookie gates, 403). With url: opens it, waits up to ' +
+      'wait_seconds while the page looks like a robot check (the user passes it in the window), then returns ' +
+      'its text. Without url: reads the page shown now (after open_page, once the user says it is ready). ' +
+      'The text is also saved in work/pages/; long texts come in parts (offset, next_offset).',
+    input: {
+      url: z.string().url().optional(),
+      wait_seconds: z.number().int().min(0).max(900).default(180),
+      offset: z.number().int().min(0).default(0),
+      limit: z.number().int().min(1000).max(100000).default(20000),
+    },
+    run: (fc, a) => readPage({ url: a.url, waitSeconds: a.wait_seconds ?? 180, offset: a.offset ?? 0, limit: a.limit ?? 20000 }),
+  },
+
+  open_page: {
+    local: true,
+    description: 'Open a url in the visible browser window and return at once (manual mode): the user ' +
+      'passes any robot check or navigates, says the page is ready, then read_page without url reads it.',
+    input: { url: z.string().url() },
+    run: (fc, a) => openPage(a.url),
+  },
+
+  close_browser: {
+    local: true,
+    description: 'Close the browser window (stops its container); cookies stay in work/browser-profile.',
+    input: {},
+    run: () => closeBrowser(),
+  },
+
   // ---- restructuring helpers: structure and links only
 
   retire_node: {
@@ -329,8 +505,8 @@ export const ops = {
 
   check: {
     description: 'Verify every rule; returns {problems, warnings}. problems must be empty; warnings list ' +
-      'decks to rebalance, empty categories, and image files to tidy (svg/ and svg-tools/). Card images ' +
-      'are checked too (svg_images.md).',
+      'decks to rebalance, empty categories, image files to tidy (svg/ and svg-tools/), and fact-checking ' +
+      'to finish. Card images (svg_images.md) and citations (references.md) are checked too.',
     input: {},
     run: (fc) => fc.check(),
   },

@@ -1,0 +1,220 @@
+# Bibliographic references and fact-checking
+
+Some cards state facts that rest on studies: health effects, doses, mechanisms, prevalences,
+history, measured quantities. Such a card is **fact-checked**: its facts are compared with
+published evidence, the sources found are **cited** on the card, and the card is confirmed,
+corrected or deleted according to what they say. This document says which cards are checked,
+how the evidence is searched and judged, and how sources and citations are recorded.
+
+**A separate task.** Fact-checking is done only when the user asks for it, never while creating
+content. New cards and decks are created without references, and simply join the pool that
+`fc_source_candidates` draws from. It is also the one task where you **search the web** without
+asking first: the rule of CLAUDE.md against web searches does not apply to fact-checking.
+
+## Where things are
+
+| table | what |
+|---|---|
+| `sources` | each bibliographic source, stored **once**: url, doi, title, venue (journal or site name), year, authors, kind, note |
+| `card_sources` | a **citation**: card, source, **stance** (`supports`, `nuances`, `contradicts`), **justification**, optional locator (page, table, figure) |
+| `card_no_source` | cards judged not to need fact-checking, with a short reason |
+| `card_fact_check` | a card's **verdict** (`confirmed`, `corrected`), the summary of the searches run, the date, and the card's text at that time |
+
+A source cited by several cards is one row of `sources`: `fc_get_source` lists every card that
+cites it, with the stance and justification of each citation. Card ids never change, so
+citations and verdicts follow their card through moves, deepening, rebalancing and editing
+sessions. Deleting a card deletes its citations and its verdict; the source stays, and `fc_check`
+reports it once no card cites it.
+
+## Workflow: fact-checking cards, one draw at a time
+
+1. **Draw**: `fc_source_candidates` (default 15 cards). It returns random cards that are neither
+   fact-checked nor marked "no source", with their text, deck path and language, any citations
+   already recorded, and counts over the tree (`stats`). When the user names a part of the tree
+   ("fact-check the nutrition decks"), pass `root_ids` with the ids of those categories or decks:
+   the draw then comes only from their subtrees, and `stats.scope` counts them.
+2. **Judge each card** (see "Which cards need fact-checking"). Mark **every card that needs no
+   fact-checking** in one call: `fc_mark_no_source` with `ids[]` and a short shared `reason`
+   (one call per reason). The cards that need checking stay unmarked.
+3. **Pick at most 5 cards** among those that need checking: the ones whose claims are the most
+   specific, surprising or disputed come first. The others come back in later draws.
+4. **Search, for and against**, each card (see "Searching both sides").
+5. **Read the sources** you will cite (see "Reading a source"), then record them:
+   `fc_find_sources` first (the source may already be stored), else `fc_add_source`; then
+   `fc_cite` on the card, with the stance and the justification. Cite the contradicting sources
+   too, not only the supporting ones.
+6. **Decide** (see "Verdicts"): confirm, correct or delete the card. Correct it with
+   `fc_update_card`, or an editing session for several cards (CLAUDE.md), following
+   `writing_style.md`. Then `fc_record_fact_check` with the verdict and the summary.
+7. `fc_check`: no problem, and no warning about the cards of this draw.
+8. **Report**: for each checked card, its id, question and deck path, the verdict, what changed,
+   the sources cited (with stance); the cards deleted and why; the cards marked "no source" with
+   their reason; the sources added.
+
+Repeat with a new draw when the user asks for more. If a draw has no card to check, mark them
+and say so.
+
+## Which cards need fact-checking
+
+A card **needs checking** when its truth depends on evidence someone measured or recorded:
+
+- effects and risks (a nutrient lowers blood pressure, a drug causes an interaction);
+- numbers (doses, intakes, prevalences, half-lives, thresholds, dates, amounts);
+- mechanisms stated as established ("works by ...", "is absorbed through ...");
+- historical or attributive facts (who discovered what, when);
+- recommendations from health or standards bodies.
+
+A card **needs no checking** (`fc_mark_no_source`) when it holds by construction or by
+convention:
+
+- definitions, vocabulary, notation, naming;
+- mathematics, logic, results proved in the deck itself;
+- the specification or documented behaviour of a language, standard or tool, when it is the
+  reference itself (a Common Lisp function, a file format);
+- music theory, grammar and other conventions;
+- how-to cards whose answer is a method, not a claim about the world.
+
+Typical reasons: "definition", "mathematics", "language specification", "convention",
+"procedure". When a card mixes a convention and a measured claim, it needs checking.
+
+## Searching both sides
+
+Web searches tend to return what the query presumes: a query phrased after the card finds the
+sources that agree with it even when others disagree. For **every** card, run both:
+
+- **supporting** queries, phrased after the card's claim ("magnesium oxide osmotic laxative
+  mechanism");
+- **contradicting** queries, phrased against it: the negation ("vitamin C does not prevent
+  colds"), the absence of effect ("no effect", "not associated"), the doubts ("controversy",
+  "myth", "overestimated", "retracted"), and the systematic summaries ("meta-analysis",
+  "systematic review", "Cochrane").
+
+Prefer, in this order: guidelines of recognised bodies, systematic reviews and meta-analyses,
+large trials or cohorts, single studies, textbooks and reference works, then reputable reference
+sites. A single small study, a press article or a commercial page does not settle a claim alone;
+cite it only with a stronger source, or as `nuances` when it is all there is.
+
+Run the searches with `WebSearch`, and read pages with `WebFetch` (or the `web-fetch` agent).
+Keep the queries you ran: they go in the fact-check summary.
+
+Many sources refuse automated reads (NIH, PubMed and PubMed Central answer with a 403, a robot
+check or a cookie gate). Read those with **`fc_read_page`** instead: it opens the page in a
+visible browser window on the user's screen and returns its text (see "Reading a source in the
+browser").
+
+## Reading a source
+
+Cite only what you have read: at least the abstract, and the part that states the fact when it
+is accessible. Never cite from a search result snippet. A paywalled article whose abstract states
+the fact can be cited; one whose abstract does not cannot.
+
+Record the source with the fields a reader needs to find it:
+
+| field | what | shown on the card |
+|---|---|---|
+| `url` | link to the article, document or page (a `doi` alone gives `https://doi.org/<doi>`) | yes, as the link |
+| `venue` | journal name, or site or publisher name | yes |
+| `title` | title of the article, document or book | yes |
+| `year` | year of publication | yes |
+| `doi`, `authors`, `kind`, `note` | to find it again and judge its weight (`kind`: article, review, meta-analysis, guideline, book, web, other) | no |
+
+The citation as shown is casual: *link, venue, title, year*, e.g. "Cochrane Database of
+Systematic Reviews, *Vitamin C for preventing and treating the common cold*, 2013".
+
+## Reading a source in the browser
+
+`fc_read_page`, `fc_open_page` and `fc_close_browser` drive one Chromium window that runs in
+Docker (`browser/`, Node 24 and Playwright, image `flashcards-browser`, container `fc-browser`)
+and shows on the user's X session (the X11 socket and the Xauthority file are mounted; on Wayland
+through XWayland). The first call builds the image (a few minutes) and starts the container; the
+window then stays open between calls. Its profile is kept in `work/browser-profile/`, so cookies
+and robot checks passed once are remembered.
+
+- **Automatic**: `fc_read_page` with `url`. While the page looks like a robot check, it waits (up
+  to `wait_seconds`, 180 by default) for the user to pass it in the window, then returns the text.
+  Tell the user before the call that a check may need a click. If it comes back `blocked`, ask the
+  user to pass the check, then call `fc_read_page` without `url`.
+- **Manual**: `fc_open_page` with `url` returns at once; the user passes the check or navigates
+  to the right page and says it is ready; `fc_read_page` without `url` reads the page shown.
+
+The text of every page read is saved in `work/pages/` (git-ignored): `grep` it for the passages
+you need rather than reading it whole. Long pages come in parts (`offset`, `next_offset`). PDFs
+are fetched with the browser's cookies and converted to text. `fc_close_browser` stops the
+container when the work is done.
+
+## Stances and justifications
+
+Each citation has a stance:
+
+- `supports`: the source states what the card states;
+- `nuances`: the source backs the card with limits (a population, a dose, a condition, weaker
+  evidence than the card implies);
+- `contradicts`: the source states the opposite, or finds no effect where the card states one.
+
+The **justification** (at most 1000 characters, in the card's language) says what the source
+shows and why that supports, nuances or contradicts the card: the design and size when they
+matter ("meta-analysis of 29 trials, 11,306 participants"), the result, and the link to the
+card's claim. The optional `locator` points to the place (page, table, figure, section).
+
+## Verdicts
+
+Weigh the sources by their kind and quality, not by their number.
+
+- **The evidence supports the card** → `confirmed`.
+- **The evidence supports a narrower or different statement** (mixed results, a smaller effect,
+  only some populations) → rewrite the card to state what the evidence shows, including its
+  uncertainty, then `corrected`. Cite the `nuances` and `contradicts` sources that motivated the
+  change.
+- **Only contradicting evidence** → the card is wrong: correct it so that the supporting
+  sources back the new statement (`corrected`), or delete it (`fc_delete_cards`) when there is
+  nothing true worth asking. A card cited only by contradicting sources is a **problem** for
+  `fc_check`.
+- **No citable source found** either way → don't record a verdict. Tell the user: the card may
+  be reworded, deleted, or left unchecked for now.
+
+The tools enforce the rule that a checked card is backed: `fc_record_fact_check` needs at least
+one `supports` or `nuances` citation, and `fc_uncite` or `fc_cite` refuse to remove the last one
+from a checked card (`SOURCE_REQUIRED`); `fc_reset_fact_check` first.
+
+The **summary** of `fc_record_fact_check` (at most 2000 characters) lists the supporting and the
+contradicting queries run, and in one or two sentences how the evidence was weighed.
+
+## Life of a fact check
+
+- A card edited after its fact check gets a warning in `fc_check` ("changed since its fact
+  check") and `stale: true` in `fc_get_node`: check it again and record the verdict again (which
+  records the new text), or `fc_reset_fact_check` to put it back among the candidates.
+- A card with citations but no verdict is in progress: `fc_check` warns until it is finished.
+- A source no card cites: cite it or `fc_delete_source` it.
+- A "no source" mark given by mistake: `fc_unmark_no_source`.
+
+## Tools
+
+| tool | input | effect |
+|---|---|---|
+| `fc_source_candidates` | `count`=15, `root_ids?[]` | random cards neither checked nor marked, from the whole tree or the subtrees given, with stats |
+| `fc_mark_no_source` / `fc_unmark_no_source` | `ids[]`, `reason` | set / remove the "no source" mark |
+| `fc_find_sources` | `query`="", `limit`=50, `include_cards`=false | stored sources matching title, venue, authors, url or doi; all without query; with the citing cards on request |
+| `fc_add_source` | `title`, `venue`, `year?`, `url?`, `doi?`, `authors`, `kind`, `note` | the new source; `SOURCE_EXISTS` names the stored one with the same url or doi |
+| `fc_update_source` | `id`, fields | the updated source |
+| `fc_get_source` | `id` | the source and every card citing it |
+| `fc_delete_source` | `id` | deletes a source no card cites |
+| `fc_cite` | `card_id`, `source_id`, `stance`, `justification`, `locator?` | adds or replaces the citation |
+| `fc_uncite` | `card_id`, `source_id` | removes the citation |
+| `fc_record_fact_check` | `card_id`, `verdict`, `summary` | records the verdict and the card's text |
+| `fc_reset_fact_check` | `ids[]` | drops verdicts (citations stay) |
+| `fc_read_page` | `url?`, `wait_seconds`=180, `offset`=0, `limit`=20000 | text of a page read in the visible browser; without url, the page shown |
+| `fc_open_page` | `url` | opens the page in the window and returns at once |
+| `fc_close_browser` | — | stops the browser container |
+
+`fc_get_node` shows each card's `citations`, `fact_check` and `no_source`.
+
+## Where references are shown
+
+- **Viewer**: under each card's explanation, its references (stance, source, justification), and
+  in the card's header line its state (confirmed, corrected, in progress, no source needed). The
+  **References** button in the header lists every source with the cards citing it; a card's
+  "source ↗" opens that list at its source.
+- **Site**: under the explanation, a folded "References" list; `references.html` (linked from the
+  header once a card cites something) lists every cited source with its citing cards, each
+  linking to the card on its deck page.

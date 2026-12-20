@@ -16,6 +16,9 @@ body { margin: 0; background: var(--bg); line-height: 1.55; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--text); border-bottom: 3px solid var(--primary); }
 header .game-link { background: var(--primary); color: var(--white); text-decoration: none; font-weight: 600; border-radius: 6px; padding: 5px 14px; }
 header .game-link:hover { background: var(--primary-dark); }
+header .header-links { display: flex; gap: 8px; }
+header .refs-link { color: var(--white); text-decoration: none; font-weight: 600; border: 1px solid var(--grey-light); border-radius: 6px; padding: 4px 12px; }
+header .refs-link:hover { border-color: var(--white); }
 header .site { color: var(--white); font-weight: 700; text-decoration: none; font-size: 1.1rem; }
 main { max-width: 860px; margin: 0 auto; padding: 20px; }
 a { color: var(--primary); }
@@ -141,3 +144,24 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .ranking li.winner { background: var(--primary-light); }
 .ranking .place { font-weight: 700; color: var(--grey); width: 1.5em; }
 .history li { margin: 3px 0; font-size: 0.9rem; }
+
+/* bibliographic references (references.md): under a card's explanation, and references.html */
+.references { margin-top: 14px; font-size: 0.9rem; }
+.references summary { cursor: pointer; color: var(--grey); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.references ul, .citations { list-style: none; padding: 0; margin: 6px 0 0; }
+.reference, .citations li { margin: 8px 0; }
+.stance { display: inline-block; border-radius: 10px; padding: 0 8px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; vertical-align: 1px; }
+.stance-supports { background: #dcefdc; color: #1b5e20; }
+.stance-nuances { background: #fff3cd; color: #7a5b00; }
+.stance-contradicts { background: #f8dcdb; color: #8e2420; }
+.ref-more { text-decoration: none; }
+.justification { color: var(--grey); margin: 2px 0 0; }
+.justification p { margin: 0.2em 0; }
+.locator { display: block; font-size: 0.8rem; font-style: italic; }
+.sources { padding-left: 1.6em; }
+.source { background: var(--white); border-radius: 10px; padding: 12px 18px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(22, 33, 66, 0.08); }
+.source:target { outline: 2px solid var(--primary); }
+.source .cite { font-weight: 600; }
+.citations li { border-top: 1px solid var(--bg); padding-top: 8px; }
+.cited-question p { margin: 0.2em 0; font-weight: 600; }
+.citations .deck-path { font-size: 0.8rem; color: var(--grey); }

@@ -16,7 +16,7 @@ const kebab = (s) => s.replace(/-/g, '_');
 
 function baseType(schema) {
   let s = schema;
-  while (s instanceof z.ZodOptional || s instanceof z.ZodDefault) s = s._def.innerType;
+  while (s instanceof z.ZodOptional || s instanceof z.ZodDefault || s instanceof z.ZodNullable) s = s._def.innerType;
   return s;
 }
 

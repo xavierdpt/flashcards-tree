@@ -9,6 +9,9 @@ export const LABELS = {
     game: 'Game', loading: 'Loading the cards…', loadError: 'The cards could not be loaded.',
     needsJs: 'The cards of this deck are shown with JavaScript: turn it on to see them.',
     zoomImage: 'Enlarge the image', zoomMore: 'Zoom in or out', close: 'Close',
+    references: 'References', supports: 'supports', nuances: 'nuances', contradicts: 'contradicts',
+    citedBy: 'Cited by', allCitations: 'All the cards citing this source',
+    referencesIntro: 'The sources the cards are checked against. Each citation says whether the source supports, nuances or contradicts the card, and why.',
   },
   fr: {
     showAnswer: 'Voir la réponse', showExplanation: 'Voir l’explication', explanation: 'Explication',
@@ -18,6 +21,9 @@ export const LABELS = {
     game: 'Jeu', loading: 'Chargement des cartes…', loadError: 'Les cartes n’ont pas pu être chargées.',
     needsJs: 'Les cartes de ce paquet s’affichent avec JavaScript : activez-le pour les voir.',
     zoomImage: 'Agrandir l’image', zoomMore: 'Zoomer ou dézoomer', close: 'Fermer',
+    references: 'Références', supports: 'confirme', nuances: 'nuance', contradicts: 'contredit',
+    citedBy: 'Cité par', allCitations: 'Toutes les cartes qui citent cette source',
+    referencesIntro: 'Les sources avec lesquelles les cartes sont vérifiées. Chaque citation dit si la source confirme, nuance ou contredit la carte, et pourquoi.',
   },
 };
 

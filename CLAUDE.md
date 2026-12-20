@@ -67,7 +67,8 @@ tree to hold the requested content is part of the work, not an extra.
 
 Work from your own knowledge and from what the user provides. Do not search the web, and do not
 write or run programs to check or extend the content, unless the user explicitly asks for it, or
-confirms it when you propose it. (Generating card images is the exception: see `svg_images.md`.) When you are not sure a card is correct, say so to the user
+confirms it when you propose it. (Generating card images and fact-checking are the exceptions: see
+`svg_images.md` and `references.md`.) When you are not sure a card is correct, say so to the user
 instead of writing it.
 
 **Keep content general, not tool-specific.** Much of the content comes from studying one
@@ -126,6 +127,19 @@ question (`svg/<id>-q.svg`) and one under its short answer (`svg/<id>-a.svg`), w
 *is* a picture, e.g. "Play a polka rhythm on the piano" answered with sheet music. Those images
 are content: they are made together with the card, as part of writing it, and only for cards
 whose question or answer needs one. See "Question and answer images" in `svg_images.md`.
+
+## Bibliographic references and fact-checking
+
+Cards whose facts rest on studies are fact-checked against published evidence: their sources are
+stored once (table `sources`) and cited on each card with a stance (`supports`, `nuances`,
+`contradicts`) and a justification. Cards are checked a draw at a time, at most 5 per draw: draw
+candidates with `fc_source_candidates`, mark those that need no checking with
+`fc_mark_no_source`, search **both** supporting and contradicting evidence for the others, cite
+what you read, then confirm, correct or delete each card. The workflow, the search rules, the
+verdicts and the tools: **`references.md`**. Read it before fact-checking.
+
+Fact-checking is a **separate task**, done only when the user asks for it. Cards are always
+created without references.
 
 ## Reporting what you changed
 
@@ -358,7 +372,8 @@ the archive unless the user is looking for old material (`git show archive:<file
 
 Every tool returns JSON text; on error it returns `isError` with `CODE: message`. Ids are
 integers. The read tools (`fc_list_tags`, `fc_find_nodes_by_tags`, `fc_search_text`,
-`fc_get_node`, `fc_get_tree`, `fc_check`, `fc_list_snapshots`, `fc_edit_status`) run without a
+`fc_get_node`, `fc_get_tree`, `fc_check`, `fc_list_snapshots`, `fc_edit_status`, `fc_source_candidates`,
+`fc_find_sources`, `fc_get_source`) run without a
 permission prompt; the others ask.
 
 | tool | input | returns / effect |
@@ -382,6 +397,7 @@ permission prompt; the others ask.
 | `fc_image_candidates` | `count`=15 | `{stats{cards, with_image, no_image, unreviewed}, cards[{id, deck_id, deck, lang, question, short_answer, explanation}]}`: random cards with no image and no "no image" verdict |
 | `fc_mark_no_image` | `ids[]`, `reason`="" | `{marked[], reason, stats}`; refused (`IMAGE_EXISTS`) for a card with an image |
 | `fc_unmark_no_image` | `ids[]` | `{unmarked[], not_marked[], stats}` |
+| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_cite`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page`, `fc_close_browser` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser |
 | `fc_retire_node` | `id`, `into`, `dry_run`=false | `{retired, into, children_moved[], links_moved_out[], links_moved_in[], links_dropped[{was, reason}]}` |
 | `fc_copy_links` | `from`, `to`, `direction`="out" \| "in", `ids?[]`, `move`=false, `dry_run`=false | `{copied[], skipped[{from_id, to_id, reason}], moved}` |
 | `fc_snapshot` | `label` | `{file, nodes, cards, links, created_at}`: copy in `data/snapshots/<label>.db`; never overwrites |

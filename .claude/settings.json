@@ -8,7 +8,10 @@
       "mcp__flashcards-tree__fc_get_tree",
       "mcp__flashcards-tree__fc_check",
       "mcp__flashcards-tree__fc_list_snapshots",
-      "mcp__flashcards-tree__fc_edit_status"
+      "mcp__flashcards-tree__fc_edit_status",
+      "mcp__flashcards-tree__fc_source_candidates",
+      "mcp__flashcards-tree__fc_find_sources",
+      "mcp__flashcards-tree__fc_get_source"
     ]
   }
 }

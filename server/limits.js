@@ -11,3 +11,10 @@ export const MAX_QUESTION = 300;     // characters, TeX included
 export const MAX_ANSWER = 300;
 export const MAX_EXPLANATION = 2000;
 export const DEFAULT_LANG = 'en';
+// bibliographic references (references.md)
+export const MAX_SOURCE_TITLE = 500;      // title of the document, article or book
+export const MAX_SOURCE_FIELD = 300;      // venue (journal or site name), authors
+export const MAX_SOURCE_NOTE = 1000;      // free note on a source
+export const MAX_JUSTIFICATION = 1000;    // why a source supports, nuances or contradicts a card
+export const MAX_LOCATOR = 200;           // page, table, figure, section
+export const MAX_FACT_CHECK_SUMMARY = 2000; // how a card was checked (queries on both sides)

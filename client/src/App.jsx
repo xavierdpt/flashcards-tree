@@ -198,14 +198,102 @@ function CardImage({ src, inline }) {
   );
 }
 
-function Card({ card, index, showAnswers }) {
+const STANCE_LABEL = { supports: 'supports', nuances: 'nuances', contradicts: 'contradicts' };
+
+/** A source as cited, casually: venue, linked title, year (references.md). */
+function Cite({ src }) {
+  return (
+    <span className="cite">
+      {src.venue && <>{src.venue}, </>}
+      <a href={src.url} target="_blank" rel="noopener noreferrer">{src.title}</a>
+      {src.year ? <>, {src.year}</> : null}
+    </span>
+  );
+}
+
+const Stance = ({ stance }) => <span className={`stance stance-${stance}`}>{STANCE_LABEL[stance] ?? stance}</span>;
+
+/** The references of a card: stance, source, justification; each opens the references view. */
+function CardReferences({ citations, onSource }) {
+  if (!citations?.length) return null;
+  return (
+    <div className="references">
+      <h5>References ({citations.length})</h5>
+      <ul>
+        {citations.map((r) => (
+          <li key={r.source_id}>
+            <Stance stance={r.stance} /> <Cite src={r} />{' '}
+            <button className="link small" title="All the cards citing this source" onClick={() => onSource(r.source_id)}>source {r.source_id} ↗</button>
+            <Md className="justification" text={r.justification} />
+            {r.locator && <span className="muted small locator">{r.locator}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Fact-checking state of a card, for its header line. */
+function factCheckLabel(card) {
+  if (card.fact_check) return ` · ${card.fact_check.verdict}${card.fact_check.stale ? ' (changed since)' : ''}`;
+  if (card.citations?.length) return ' · fact check in progress';
+  if (card.no_source) return ' · no source needed';
+  return '';
+}
+
+/** Every source with the cards citing it (find_sources with include_cards). */
+function ReferencesView({ focus, onSelect }) {
+  const [sources, setSources] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    op('find_sources', { include_cards: true, limit: 5000 }).then(setSources).catch((e) => setError(e.message));
+  }, []);
+  useEffect(() => {
+    if (sources && focus) document.getElementById(`source-${focus}`)?.scrollIntoView({ block: 'start' });
+  }, [sources, focus]);
+  if (error) return <p className="error">{error}</p>;
+  if (!sources) return <p className="muted">Loading…</p>;
+  const cited = sources.reduce((n, s) => n + s.cards.length, 0);
+  return (
+    <article>
+      <h2>References</h2>
+      <p className="muted">{sources.length} source(s), {cited} citation(s). Each citation says whether the source
+        supports, nuances or contradicts the card, and why.</p>
+      {sources.length === 0 && <p className="muted">No source yet: fact-checking is described in references.md.</p>}
+      <ol className="sources">
+        {sources.map((s) => (
+          <li key={s.id} id={`source-${s.id}`} className={`card source${String(focus) === String(s.id) ? ' focus' : ''}`}>
+            <div><Cite src={s} /> <span className="muted small">source {s.id}{s.kind !== 'other' ? ` · ${s.kind}` : ''}{s.doi ? ` · doi ${s.doi}` : ''}</span></div>
+            {s.authors && <div className="muted small">{s.authors}</div>}
+            {s.note && <div className="muted small">{s.note}</div>}
+            {s.cards.length === 0 ? <p className="muted small">cited by no card</p> : (
+              <ul className="citations">
+                {s.cards.map((c) => (
+                  <li key={c.card_id}>
+                    <Stance stance={c.stance} /> <button className="link" onClick={() => onSelect(c.deck_id, c.card_id)}>card {c.card_id}</button>
+                    <span className="muted small"> {c.deck}</span>
+                    <Md className="cited-question" text={c.question} />
+                    <Md className="justification" text={c.justification} />
+                    {c.locator && <span className="muted small locator">{c.locator}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ol>
+    </article>
+  );
+}
+
+function Card({ card, index, showAnswers, onSource }) {
   const [open, setOpen] = useState(showAnswers);
   useEffect(() => setOpen(showAnswers), [showAnswers]);
   return (
     <li className="flashcard card" id={`card-${card.id}`}>
       <div className="card-head">
         <span className="card-num">{index + 1}</span>
-        <span className="muted small">card {card.id}{card.question_image ? ' · question image' : ''}{card.answer_image ? ' · answer image' : ''}{card.image ? ' · image' : card.no_image ? ' · no image' : ''}</span>
+        <span className="muted small">card {card.id}{card.question_image ? ' · question image' : ''}{card.answer_image ? ' · answer image' : ''}{card.image ? ' · image' : card.no_image ? ' · no image' : ''}{factCheckLabel(card)}</span>
         <span className="card-meters">
           <Meter length={card.question.length} max={MAX_QUESTION} label="Q" />
           <Meter length={card.short_answer.length} max={MAX_ANSWER} label="A" />
@@ -221,6 +309,7 @@ function Card({ card, index, showAnswers }) {
           {card.answer_image && <CardImage src={`/${card.answer_image}`} inline />}
           {card.explanation && <Md className="explanation" text={card.explanation} />}
           {card.image && <CardImage src={`/${card.image}`} />}
+          <CardReferences citations={card.citations} onSource={onSource} />
         </>
       )}
     </li>
@@ -252,6 +341,7 @@ export default function App() {
   const [showAnswers, setShowAnswers] = useState(true);
   const [scrollTo, setScrollTo] = useState(null);
   const [error, setError] = useState('');
+  const [refsView, setRefsView] = useState(null); // null: the tree; {focus: source id or null}: the references
 
   const loadTree = useCallback(async () => {
     const [t, c] = await Promise.all([op('get_tree'), op('check')]);
@@ -278,6 +368,7 @@ export default function App() {
   }, [node, scrollTo]);
 
   const select = (id, cardId) => {
+    setRefsView(null);
     setSelectedId(id);
     if (cardId) setScrollTo({ deck: id, card: cardId });
     op('get_node', { id, include_content: false }).then((n) => {
@@ -309,6 +400,9 @@ export default function App() {
         <h1>Flashcards Tree</h1>
         <span className="muted">read-only · content is edited from Claude sessions</span>
         <button className="secondary refresh" onClick={refresh}>Refresh</button>
+        <button className="secondary" onClick={() => setRefsView(refsView ? null : { focus: null, at: Date.now() })}>
+          {refsView ? 'Back to the tree' : 'References'}
+        </button>
       </header>
       <aside>
         <SearchPanel onSelect={select} initialTag={tagQuery} />
@@ -320,7 +414,8 @@ export default function App() {
       </aside>
       <main>
         {error && <p className="error" onClick={() => setError('')}>{error}</p>}
-        {node && (
+        {refsView && <ReferencesView key={refsView.at} focus={refsView.focus} onSelect={select} />}
+        {!refsView && node && (
           <article lang={node.lang}>
             <div className="breadcrumb">
               {node.path.map((p, i) => (
@@ -343,7 +438,8 @@ export default function App() {
                 </label>
                 {node.cards.length === 0 ? <p className="muted">No cards yet.</p> : (
                   <ol className="flashcards">
-                    {node.cards.map((c, i) => <Card key={c.id} card={c} index={i} showAnswers={showAnswers} />)}
+                    {node.cards.map((c, i) => <Card key={c.id} card={c} index={i} showAnswers={showAnswers}
+                      onSource={(sid) => setRefsView({ focus: sid, at: Date.now() })} />)}
                   </ol>
                 )}
               </>

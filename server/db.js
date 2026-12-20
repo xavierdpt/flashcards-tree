@@ -15,19 +15,28 @@
 // The database is versioned in git, so it uses the rollback journal (journal_mode = DELETE):
 // after each transaction data/flashcards.db is complete on its own, ready to be committed.
 import Database from 'better-sqlite3';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
+  MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
 } from './limits.js';
 import { contentVersion, generatorFiles, imageIds, imageKey, imageKeys, imageTitle, parseImageKey, SLOTS, svgProblems } from '../shared/svg-image.js';
 
 export {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
+  MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
 };
+
+// Bibliographic references (references.md)
+export const SOURCE_KINDS = ['article', 'review', 'meta-analysis', 'guideline', 'book', 'web', 'other'];
+export const STANCES = ['supports', 'nuances', 'contradicts'];
+export const VERDICTS = ['confirmed', 'corrected'];
+const SUPPORTING = "('supports', 'nuances')";
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_DB_PATH = process.env.FC_DB || path.join(ROOT_DIR, 'data', 'flashcards.db');
@@ -99,6 +108,53 @@ CREATE TABLE IF NOT EXISTS card_no_image (
   card_id    INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
   reason     TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Bibliographic references (references.md). A source is stored once and cited by any number of
+-- cards; each citation says whether the source supports, nuances or contradicts the card, and why.
+CREATE TABLE IF NOT EXISTS sources (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  url        TEXT NOT NULL CHECK (url LIKE 'http://%' OR url LIKE 'https://%'),
+  doi        TEXT,
+  title      TEXT NOT NULL CHECK (length(trim(title)) > 0),
+  venue      TEXT NOT NULL DEFAULT '',
+  year       INTEGER CHECK (year IS NULL OR year BETWEEN 1000 AND 2200),
+  authors    TEXT NOT NULL DEFAULT '',
+  kind       TEXT NOT NULL DEFAULT 'other'
+             CHECK (kind IN ('article', 'review', 'meta-analysis', 'guideline', 'book', 'web', 'other')),
+  note       TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS sources_url ON sources(url);
+CREATE UNIQUE INDEX IF NOT EXISTS sources_doi ON sources(doi) WHERE doi IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS card_sources (
+  card_id       INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  source_id     INTEGER NOT NULL REFERENCES sources(id) ON DELETE RESTRICT,
+  stance        TEXT NOT NULL CHECK (stance IN ('supports', 'nuances', 'contradicts')),
+  justification TEXT NOT NULL CHECK (length(trim(justification)) > 0),
+  locator       TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (card_id, source_id)
+);
+CREATE INDEX IF NOT EXISTS card_sources_source ON card_sources(source_id);
+
+-- Cards judged not to need fact-checking: left out of source_candidates.
+CREATE TABLE IF NOT EXISTS card_no_source (
+  card_id    INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+  reason     TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- The verdict of a card's fact check; card_hash is the card's text when it was checked, so that
+-- check() can tell a card edited since.
+CREATE TABLE IF NOT EXISTS card_fact_check (
+  card_id    INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+  verdict    TEXT NOT NULL CHECK (verdict IN ('confirmed', 'corrected')),
+  summary    TEXT NOT NULL CHECK (length(trim(summary)) > 0),
+  card_hash  TEXT NOT NULL,
+  checked_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 -- Set only inside a bulk transaction (split, retire, editing session), never committed: lets
@@ -183,6 +239,33 @@ const RULE_TRIGGERS = {
   cards_length_ins: `BEFORE INSERT ON cards WHEN length(NEW.question) > ${MAX_QUESTION}
     OR length(NEW.short_answer) > ${MAX_ANSWER} OR length(NEW.explanation) > ${MAX_EXPLANATION}
     BEGIN SELECT RAISE(ABORT, 'CARD_TOO_LARGE: a card field is over its limit'); END`,
+  sources_length_ins: `BEFORE INSERT ON sources WHEN length(NEW.title) > ${MAX_SOURCE_TITLE}
+    OR length(NEW.venue) > ${MAX_SOURCE_FIELD} OR length(NEW.authors) > ${MAX_SOURCE_FIELD} OR length(NEW.note) > ${MAX_SOURCE_NOTE}
+    BEGIN SELECT RAISE(ABORT, 'SOURCE_TOO_LARGE: a source field is over its limit'); END`,
+  sources_length_upd: `BEFORE UPDATE ON sources WHEN length(NEW.title) > ${MAX_SOURCE_TITLE}
+    OR length(NEW.venue) > ${MAX_SOURCE_FIELD} OR length(NEW.authors) > ${MAX_SOURCE_FIELD} OR length(NEW.note) > ${MAX_SOURCE_NOTE}
+    BEGIN SELECT RAISE(ABORT, 'SOURCE_TOO_LARGE: a source field is over its limit'); END`,
+  card_sources_length_ins: `BEFORE INSERT ON card_sources WHEN length(NEW.justification) > ${MAX_JUSTIFICATION}
+    OR length(NEW.locator) > ${MAX_LOCATOR}
+    BEGIN SELECT RAISE(ABORT, 'JUSTIFICATION_TOO_LARGE: the justification or the locator is over its limit'); END`,
+  card_sources_length_upd: `BEFORE UPDATE ON card_sources WHEN length(NEW.justification) > ${MAX_JUSTIFICATION}
+    OR length(NEW.locator) > ${MAX_LOCATOR}
+    BEGIN SELECT RAISE(ABORT, 'JUSTIFICATION_TOO_LARGE: the justification or the locator is over its limit'); END`,
+  card_sources_not_no_source: `BEFORE INSERT ON card_sources WHEN EXISTS (SELECT 1 FROM card_no_source WHERE card_id = NEW.card_id)
+    BEGIN SELECT RAISE(ABORT, 'NO_SOURCE_MARKED: the card is marked as needing no source: unmark it first'); END`,
+  card_no_source_not_cited: `BEFORE INSERT ON card_no_source WHEN EXISTS (SELECT 1 FROM card_sources WHERE card_id = NEW.card_id)
+    OR EXISTS (SELECT 1 FROM card_fact_check WHERE card_id = NEW.card_id)
+    BEGIN SELECT RAISE(ABORT, 'HAS_SOURCES: the card has citations or a fact check'); END`,
+  card_fact_check_needs_source_ins: `BEFORE INSERT ON card_fact_check
+    WHEN NOT EXISTS (SELECT 1 FROM card_sources WHERE card_id = NEW.card_id AND stance IN ${SUPPORTING})
+    BEGIN SELECT RAISE(ABORT, 'SOURCE_REQUIRED: a fact-checked card needs at least one supporting or nuancing source'); END`,
+  card_fact_check_needs_source_upd: `BEFORE UPDATE ON card_fact_check
+    WHEN NOT EXISTS (SELECT 1 FROM card_sources WHERE card_id = NEW.card_id AND stance IN ${SUPPORTING})
+    BEGIN SELECT RAISE(ABORT, 'SOURCE_REQUIRED: a fact-checked card needs at least one supporting or nuancing source'); END`,
+  card_fact_check_limit: `BEFORE INSERT ON card_fact_check WHEN length(NEW.summary) > ${MAX_FACT_CHECK_SUMMARY}
+    BEGIN SELECT RAISE(ABORT, 'SUMMARY_TOO_LARGE: fact-check summary over ${MAX_FACT_CHECK_SUMMARY} characters'); END`,
+  card_fact_check_limit_upd: `BEFORE UPDATE ON card_fact_check WHEN length(NEW.summary) > ${MAX_FACT_CHECK_SUMMARY}
+    BEGIN SELECT RAISE(ABORT, 'SUMMARY_TOO_LARGE: fact-check summary over ${MAX_FACT_CHECK_SUMMARY} characters'); END`,
   cards_length_upd: `BEFORE UPDATE OF question, short_answer, explanation ON cards WHEN length(NEW.question) > ${MAX_QUESTION}
     OR length(NEW.short_answer) > ${MAX_ANSWER} OR length(NEW.explanation) > ${MAX_EXPLANATION}
     BEGIN SELECT RAISE(ABORT, 'CARD_TOO_LARGE: a card field is over its limit'); END`,
@@ -261,6 +344,63 @@ function wrapSqlite(e) {
   const m = /^([A-Z_]+): (.*)$/s.exec(e?.message ?? '');
   if (e?.code?.startsWith?.('SQLITE_CONSTRAINT') && m) return new FcError(m[1], m[2]);
   return e;
+}
+
+// ---------- bibliographic references: field checks ----------
+
+/** "https://doi.org/10.1000/XYZ", "doi:10.1000/xyz" -> "10.1000/xyz" (DOIs are case-insensitive). */
+export function normalizeDoi(doi) {
+  const d = String(doi).trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '').toLowerCase();
+  if (!/^10\.\d{4,9}\/\S+$/.test(d)) throw new FcError('INVALID_SOURCE', `"${doi}" is not a DOI (expected 10.xxxx/...)`);
+  return d;
+}
+
+const SOURCE_TEXT = {
+  title: { max: MAX_SOURCE_TITLE, required: true },
+  venue: { max: MAX_SOURCE_FIELD },
+  authors: { max: MAX_SOURCE_FIELD },
+  note: { max: MAX_SOURCE_NOTE },
+};
+
+/** Normalized source fields; `partial`: only the fields present (an update). */
+function sourceFields(input, { partial = false } = {}) {
+  const out = {};
+  for (const [f, spec] of Object.entries(SOURCE_TEXT)) {
+    if (input[f] === undefined) {
+      if (spec.required && !partial) throw new FcError('INVALID_SOURCE', `the ${f} is missing`);
+      continue;
+    }
+    const v = String(input[f]).trim();
+    if (spec.required && !v) throw new FcError('INVALID_SOURCE', `the ${f} is empty`);
+    if (v.length > spec.max) throw new FcError('SOURCE_TOO_LARGE', `the ${f} is ${v.length} characters, the maximum is ${spec.max}`);
+    out[f] = v;
+  }
+  if (input.doi !== undefined) out.doi = input.doi === null || input.doi === '' ? null : normalizeDoi(input.doi);
+  if (input.url !== undefined) {
+    const u = String(input.url).trim();
+    if (!/^https?:\/\/\S+$/.test(u)) throw new FcError('INVALID_SOURCE', `"${input.url}" is not an http(s) URL`);
+    out.url = u;
+  }
+  if (!partial && out.url === undefined) {
+    if (!out.doi) throw new FcError('INVALID_SOURCE', 'a source needs a url (or a doi, which gives https://doi.org/<doi>)');
+    out.url = `https://doi.org/${out.doi}`;
+  }
+  if (input.year !== undefined) {
+    if (input.year !== null && !(Number.isInteger(input.year) && input.year >= 1000 && input.year <= 2200)) {
+      throw new FcError('INVALID_SOURCE', `year ${input.year} is not a year`);
+    }
+    out.year = input.year;
+  }
+  if (input.kind !== undefined) {
+    if (!SOURCE_KINDS.includes(input.kind)) throw new FcError('INVALID_SOURCE', `kind must be one of ${SOURCE_KINDS.join(', ')}`);
+    out.kind = input.kind;
+  }
+  return out;
+}
+
+/** The card's text, as recorded with its fact check: an edit since then changes it. */
+export function cardHash(c) {
+  return crypto.createHash('sha256').update(JSON.stringify([c.question, c.short_answer, c.explanation])).digest('hex').slice(0, 16);
 }
 
 export class FlashcardsTree {
@@ -422,6 +562,322 @@ export class FlashcardsTree {
     return { problems, warnings };
   }
 
+  // ---------- bibliographic references and fact-checking (references.md) ----------
+
+  _source(id) {
+    const row = this.db.prepare('SELECT * FROM sources WHERE id = ?').get(id);
+    if (!row) throw new FcError('NOT_FOUND', `source ${id} does not exist`);
+    return row;
+  }
+
+  /** Citations by card id: [{source_id, stance, justification, locator, url, venue, title, year}]. */
+  _citations(cardIds = null) {
+    const rows = this.db.prepare(`
+      SELECT cs.card_id, cs.source_id, cs.stance, cs.justification, cs.locator, s.url, s.venue, s.title, s.year
+      FROM card_sources cs JOIN sources s ON s.id = cs.source_id
+      ${cardIds ? 'WHERE cs.card_id IN (SELECT value FROM json_each(?))' : ''}
+      ORDER BY cs.card_id, CASE cs.stance WHEN 'supports' THEN 0 WHEN 'nuances' THEN 1 ELSE 2 END, s.year DESC, s.id`)
+      .all(...(cardIds ? [JSON.stringify(cardIds)] : []));
+    const map = new Map();
+    for (const { card_id: cid, ...r } of rows) {
+      if (!map.has(cid)) map.set(cid, []);
+      map.get(cid).push(r);
+    }
+    return map;
+  }
+
+  _factChecks() {
+    return new Map(this.db.prepare('SELECT * FROM card_fact_check').all().map((r) => [r.card_id, r]));
+  }
+
+  _noSource() {
+    return new Map(this.db.prepare('SELECT card_id, reason FROM card_no_source').all().map((r) => [r.card_id, r.reason]));
+  }
+
+  /** Deck ids of the subtrees rooted at `rootIds` (a deck counts as its own subtree). */
+  _decksUnder(rootIds) {
+    const decks = new Set();
+    for (const r of rootIds) {
+      const row = this._row(r);
+      for (const id of row.kind === 'deck' ? [r] : this.descendantIds(r)) {
+        if (this._row(id).kind === 'deck') decks.add(id);
+      }
+    }
+    return [...decks];
+  }
+
+  /** Fact-checking counts over the whole tree, or over the cards of the decks `deckIds`. */
+  sourceStats(deckIds = null) {
+    const scope = deckIds ? 'card_id IN (SELECT id FROM cards WHERE deck_id IN (SELECT value FROM json_each(?)))' : '1';
+    const args = deckIds ? [JSON.stringify(deckIds)] : [];
+    const one = (sql) => this.db.prepare(sql).pluck().get(...args);
+    const cards = one(`SELECT count(*) FROM cards WHERE ${scope.replace('card_id', 'id')}`);
+    const checked = one(`SELECT count(*) FROM card_fact_check WHERE ${scope}`);
+    const noSource = one(`SELECT count(*) FROM card_no_source WHERE ${scope}`);
+    const inProgress = one(`SELECT count(DISTINCT card_id) FROM card_sources
+      WHERE card_id NOT IN (SELECT card_id FROM card_fact_check) AND ${scope}`);
+    return {
+      cards, checked, no_source: noSource, in_progress: inProgress,
+      unreviewed: cards - checked - noSource - inProgress,
+      ...(deckIds ? {} : {
+        sources: one('SELECT count(*) FROM sources'),
+        citations: one('SELECT count(*) FROM card_sources'),
+      }),
+    };
+  }
+
+  /**
+   * `count` random cards neither fact-checked nor marked "no source", with their text and deck path.
+   * `rootIds`: draw only from the subtrees rooted at these nodes; `stats` then adds `scope`, the
+   * counts over those subtrees.
+   */
+  sourceCandidates(count = 15, { rootIds = null } = {}) {
+    const decks = rootIds?.length ? this._decksUnder(rootIds) : null;
+    const rows = this.db.prepare(`
+      SELECT c.id, c.deck_id, n.lang, c.question, c.short_answer, c.explanation
+      FROM cards c JOIN nodes n ON n.id = c.deck_id
+      WHERE c.id NOT IN (SELECT card_id FROM card_no_source) AND c.id NOT IN (SELECT card_id FROM card_fact_check)
+        ${decks ? 'AND c.deck_id IN (SELECT value FROM json_each(?))' : ''}
+      ORDER BY random() LIMIT ?`).all(...(decks ? [JSON.stringify(decks)] : []), count);
+    const cites = this._citations(rows.map((r) => r.id));
+    return {
+      stats: { ...this.sourceStats(), ...(decks ? { scope: { root_ids: rootIds, ...this.sourceStats(decks) } } : {}) },
+      cards: rows.map((r) => ({
+        ...r,
+        deck: this.path(r.deck_id).map((p) => p.title).join(' > '),
+        ...(cites.has(r.id) ? { citations: cites.get(r.id) } : {}),
+      })),
+    };
+  }
+
+  /** Record that cards need no fact-checking (they leave the candidates). */
+  markNoSource(ids, reason = '') {
+    return this.tx(() => {
+      if (new Set(ids).size !== ids.length) throw new FcError('INVALID_INPUT', 'a card is listed twice');
+      ids.forEach((i) => this._card(i));
+      const cited = ids.filter((i) => this.db.prepare(`SELECT 1 FROM card_sources WHERE card_id = ?
+        UNION SELECT 1 FROM card_fact_check WHERE card_id = ?`).get(i, i));
+      if (cited.length) {
+        throw new FcError('HAS_SOURCES', `card(s) ${cited.join(', ')} have citations or a fact check: ` +
+          'uncite them and reset their fact check first');
+      }
+      const up = this.db.prepare(`INSERT INTO card_no_source(card_id, reason) VALUES (?, ?)
+        ON CONFLICT(card_id) DO UPDATE SET reason = excluded.reason, created_at = datetime('now')`);
+      for (const i of ids) up.run(i, String(reason).trim());
+      return { marked: ids, reason: String(reason).trim(), stats: this.sourceStats() };
+    });
+  }
+
+  /** Remove "no source" verdicts: the cards become candidates again. */
+  unmarkNoSource(ids) {
+    return this.tx(() => {
+      const del = this.db.prepare('DELETE FROM card_no_source WHERE card_id = ?');
+      const unmarked = ids.filter((i) => del.run(i).changes > 0);
+      return { unmarked, not_marked: ids.filter((i) => !unmarked.includes(i)), stats: this.sourceStats() };
+    });
+  }
+
+  /** The source already stored with this url or doi, or null. */
+  _sameSource({ url, doi }, exceptId = null) {
+    return this.db.prepare('SELECT * FROM sources WHERE (url = ? OR (doi IS NOT NULL AND doi = ?)) AND id IS NOT ?')
+      .get(url ?? null, doi ?? null, exceptId) ?? null;
+  }
+
+  addSource(input) {
+    return this.tx(() => {
+      const f = sourceFields(input);
+      const same = this._sameSource(f);
+      if (same) {
+        throw new FcError('SOURCE_EXISTS', `source ${same.id} ("${same.title}") has the same url or doi: cite it instead`);
+      }
+      const cols = Object.keys(f);
+      const id = Number(this.db.prepare(`INSERT INTO sources(${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
+        .run(...cols.map((c) => f[c])).lastInsertRowid);
+      return this._sourceOut(this._source(id));
+    });
+  }
+
+  updateSource(id, input) {
+    return this.tx(() => {
+      this._source(id);
+      const f = sourceFields(input, { partial: true });
+      const cols = Object.keys(f);
+      if (!cols.length) return this._sourceOut(this._source(id));
+      const same = this._sameSource({ url: f.url, doi: f.doi }, id);
+      if (same) throw new FcError('SOURCE_EXISTS', `source ${same.id} ("${same.title}") has the same url or doi`);
+      this.db.prepare(`UPDATE sources SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
+        .run(...cols.map((c) => f[c]), id);
+      return this._sourceOut(this._source(id));
+    });
+  }
+
+  _sourceOut(row) {
+    const counts = this.db.prepare(`SELECT stance, count(*) n FROM card_sources WHERE source_id = ? GROUP BY stance`).all(row.id);
+    return { ...row, cited_by: Object.fromEntries(counts.map((c) => [c.stance, c.n])) };
+  }
+
+  /**
+   * Sources whose title, venue, authors, url or doi contain `query` (all sources without one).
+   * `includeCards`: each source lists the cards citing it (the references view of the viewer and
+   * the site).
+   */
+  findSources(query = '', limit = 50, { includeCards = false } = {}) {
+    const q = `%${String(query).trim().toLowerCase()}%`;
+    const rows = this.db.prepare(`
+      SELECT s.*, (SELECT count(*) FROM card_sources WHERE source_id = s.id) AS citations FROM sources s
+      WHERE lower(s.title) LIKE ? OR lower(s.venue) LIKE ? OR lower(s.authors) LIKE ? OR lower(s.url) LIKE ?
+        OR lower(coalesce(s.doi, '')) LIKE ?
+      ORDER BY lower(s.venue), lower(s.title) LIMIT ?`).all(q, q, q, q, q, limit);
+    if (!includeCards) return rows;
+    const cites = this.db.prepare(`
+      SELECT c.id AS card_id, c.deck_id, c.question, cs.stance, cs.justification, cs.locator
+      FROM card_sources cs JOIN cards c ON c.id = cs.card_id WHERE cs.source_id = ?
+      ORDER BY CASE cs.stance WHEN 'supports' THEN 0 WHEN 'nuances' THEN 1 ELSE 2 END, c.deck_id, c.position`);
+    const paths = new Map();
+    const deckPath = (d) => {
+      if (!paths.has(d)) paths.set(d, this.path(d).map((p) => p.title).join(' > '));
+      return paths.get(d);
+    };
+    return rows.map((r) => ({ ...r, cards: cites.all(r.id).map((c) => ({ ...c, deck: deckPath(c.deck_id) })) }));
+  }
+
+  /** One source and every card that cites it, with the stance and the justification. */
+  getSource(id) {
+    const src = this._source(id);
+    const cards = this.db.prepare(`
+      SELECT c.id AS card_id, c.deck_id, c.question, c.short_answer, cs.stance, cs.justification, cs.locator
+      FROM card_sources cs JOIN cards c ON c.id = cs.card_id WHERE cs.source_id = ? ORDER BY c.deck_id, c.position`).all(id);
+    return {
+      ...this._sourceOut(src),
+      cards: cards.map((c) => ({ ...c, deck: this.path(c.deck_id).map((p) => p.title).join(' > ') })),
+    };
+  }
+
+  /** Delete a source that no card cites. */
+  deleteSource(id) {
+    return this.tx(() => {
+      this._source(id);
+      const n = this.db.prepare('SELECT count(*) FROM card_sources WHERE source_id = ?').pluck().get(id);
+      if (n) throw new FcError('SOURCE_CITED', `source ${id} is cited by ${n} card(s): uncite it first`);
+      this.db.prepare('DELETE FROM sources WHERE id = ?').run(id);
+      return { deleted: id };
+    });
+  }
+
+  /** Would the card keep a supporting or nuancing source without the citation of `sourceId`? */
+  _keepsSupport(cardId, sourceId) {
+    return !!this.db.prepare(`SELECT 1 FROM card_sources WHERE card_id = ? AND source_id <> ? AND stance IN ${SUPPORTING}`)
+      .get(cardId, sourceId);
+  }
+
+  _assertSupportKept(cardId, sourceId) {
+    const checked = this.db.prepare('SELECT 1 FROM card_fact_check WHERE card_id = ?').get(cardId);
+    if (checked && !this._keepsSupport(cardId, sourceId)) {
+      throw new FcError('SOURCE_REQUIRED', `card ${cardId} is fact-checked and this is its last supporting or nuancing ` +
+        'source: cite another one first, or reset its fact check (reset_fact_check)');
+    }
+  }
+
+  /** Cite a source on a card, or replace the stance and justification of an existing citation. */
+  cite({ cardId, sourceId, stance, justification, locator = '' }) {
+    return this.tx(() => {
+      this._card(cardId);
+      this._source(sourceId);
+      if (!STANCES.includes(stance)) throw new FcError('INVALID_STANCE', `stance must be one of ${STANCES.join(', ')}`);
+      const j = String(justification ?? '').trim();
+      const l = String(locator ?? '').trim();
+      if (!j) throw new FcError('INVALID_CITATION', 'a citation needs a justification: what the source shows about the card');
+      if (j.length > MAX_JUSTIFICATION) {
+        throw new FcError('JUSTIFICATION_TOO_LARGE', `the justification is ${j.length} characters, the maximum is ${MAX_JUSTIFICATION}`);
+      }
+      if (l.length > MAX_LOCATOR) throw new FcError('JUSTIFICATION_TOO_LARGE', `the locator is ${l.length} characters, the maximum is ${MAX_LOCATOR}`);
+      if (this.db.prepare('SELECT 1 FROM card_no_source WHERE card_id = ?').get(cardId)) {
+        throw new FcError('NO_SOURCE_MARKED', `card ${cardId} is marked as needing no source: unmark it first (unmark_no_source)`);
+      }
+      if (stance === 'contradicts') this._assertSupportKept(cardId, sourceId);
+      this.db.prepare(`INSERT INTO card_sources(card_id, source_id, stance, justification, locator) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(card_id, source_id) DO UPDATE SET stance = excluded.stance, justification = excluded.justification,
+        locator = excluded.locator`).run(cardId, sourceId, stance, j, l);
+      return { card_id: cardId, citations: this._citations([cardId]).get(cardId) ?? [] };
+    });
+  }
+
+  uncite(cardId, sourceId) {
+    return this.tx(() => {
+      this._card(cardId);
+      if (!this.db.prepare('SELECT 1 FROM card_sources WHERE card_id = ? AND source_id = ?').get(cardId, sourceId)) {
+        throw new FcError('NOT_FOUND', `card ${cardId} does not cite source ${sourceId}`);
+      }
+      this._assertSupportKept(cardId, sourceId);
+      this.db.prepare('DELETE FROM card_sources WHERE card_id = ? AND source_id = ?').run(cardId, sourceId);
+      return { card_id: cardId, citations: this._citations([cardId]).get(cardId) ?? [] };
+    });
+  }
+
+  /** Record (or replace) the verdict of a card's fact check, with the card's current text. */
+  recordFactCheck({ cardId, verdict, summary }) {
+    return this.tx(() => {
+      const card = this._card(cardId);
+      if (!VERDICTS.includes(verdict)) throw new FcError('INVALID_VERDICT', `verdict must be one of ${VERDICTS.join(', ')}`);
+      const s = String(summary ?? '').trim();
+      if (!s) throw new FcError('INVALID_FACT_CHECK', 'the summary is empty: say which supporting and contradicting searches were run');
+      if (s.length > MAX_FACT_CHECK_SUMMARY) {
+        throw new FcError('SUMMARY_TOO_LARGE', `the summary is ${s.length} characters, the maximum is ${MAX_FACT_CHECK_SUMMARY}`);
+      }
+      const cites = this._citations([cardId]).get(cardId) ?? [];
+      if (!cites.some((c) => c.stance !== 'contradicts')) {
+        throw new FcError('SOURCE_REQUIRED', `card ${cardId} has no supporting or nuancing source: ` +
+          'cite one (cite), or correct the card, or delete it');
+      }
+      this.db.prepare(`INSERT INTO card_fact_check(card_id, verdict, summary, card_hash) VALUES (?, ?, ?, ?)
+        ON CONFLICT(card_id) DO UPDATE SET verdict = excluded.verdict, summary = excluded.summary,
+        card_hash = excluded.card_hash, checked_at = datetime('now')`).run(cardId, verdict, s, cardHash(card));
+      const { card_hash: _, ...fc } = this.db.prepare('SELECT * FROM card_fact_check WHERE card_id = ?').get(cardId);
+      return { ...fc, citations: cites, stats: this.sourceStats() };
+    });
+  }
+
+  /** Drop fact-check verdicts (citations stay): the cards become candidates again. */
+  resetFactCheck(ids) {
+    return this.tx(() => {
+      const del = this.db.prepare('DELETE FROM card_fact_check WHERE card_id = ?');
+      const reset = ids.filter((i) => del.run(i).changes > 0);
+      return { reset, not_checked: ids.filter((i) => !reset.includes(i)), stats: this.sourceStats() };
+    });
+  }
+
+  /** Fact-checking problems (rules broken) and warnings (work to finish), for check(). */
+  sourceCheck() {
+    const problems = [];
+    const warnings = [];
+    const all = (sql) => this.db.prepare(sql).all();
+    for (const r of all(`SELECT card_id FROM card_sources GROUP BY card_id
+      HAVING sum(stance IN ${SUPPORTING}) = 0`)) {
+      problems.push(`card ${r.card_id} is cited only by contradicting sources: correct the card or delete it`);
+    }
+    for (const r of all(`SELECT f.card_id FROM card_fact_check f WHERE NOT EXISTS
+      (SELECT 1 FROM card_sources cs WHERE cs.card_id = f.card_id AND cs.stance IN ${SUPPORTING})`)) {
+      problems.push(`card ${r.card_id} is fact-checked but has no supporting or nuancing source`);
+    }
+    for (const r of all(`SELECT card_id FROM card_no_source WHERE card_id IN (SELECT card_id FROM card_sources)
+      OR card_id IN (SELECT card_id FROM card_fact_check)`)) {
+      problems.push(`card ${r.card_id} is marked "no source" but has citations or a fact check`);
+    }
+    for (const r of all(`SELECT f.card_id, f.card_hash, c.question, c.short_answer, c.explanation
+      FROM card_fact_check f JOIN cards c ON c.id = f.card_id`)) {
+      if (cardHash(r) !== r.card_hash) {
+        warnings.push(`card ${r.card_id} changed since its fact check: check it again (record_fact_check) or reset it (reset_fact_check)`);
+      }
+    }
+    for (const r of all(`SELECT DISTINCT card_id FROM card_sources WHERE card_id NOT IN (SELECT card_id FROM card_fact_check)`)) {
+      warnings.push(`card ${r.card_id} has citations but no fact-check verdict: finish it (record_fact_check)`);
+    }
+    for (const r of all('SELECT id, title FROM sources WHERE id NOT IN (SELECT source_id FROM card_sources)')) {
+      warnings.push(`source ${r.id} ("${r.title}") is cited by no card: cite it or delete it (delete_source)`);
+    }
+    return { problems, warnings };
+  }
+
   tx(fn) {
     try {
       return this.db.transaction(fn)();
@@ -569,12 +1025,22 @@ export class FlashcardsTree {
     if (deck) {
       const keys = imageKeys(this.imageDir);
       const noImage = this._noImage();
+      const cardIds = this.cardsOf(id).map((c) => c.id);
+      const cites = this._citations(cardIds);
+      const checks = this._factChecks();
+      const noSource = this._noSource();
       const cards = this.cardsOf(id).map((c) => ({
         ...c,
         ...(keys.has(imageKey(c.id, 'question')) ? { question_image: `svg/${imageKey(c.id, 'question')}.svg` } : {}),
         ...(keys.has(imageKey(c.id, 'answer')) ? { answer_image: `svg/${imageKey(c.id, 'answer')}.svg` } : {}),
         ...(keys.has(imageKey(c.id)) ? { image: `svg/${c.id}.svg` } : {}),
         ...(noImage.has(c.id) ? { no_image: noImage.get(c.id) || true } : {}),
+        ...(cites.has(c.id) ? { citations: cites.get(c.id) } : {}),
+        ...(checks.has(c.id) ? { fact_check: {
+          verdict: checks.get(c.id).verdict, checked_at: checks.get(c.id).checked_at,
+          ...(checks.get(c.id).card_hash !== cardHash(c) ? { stale: true } : {}),
+        } } : {}),
+        ...(noSource.has(c.id) ? { no_source: noSource.get(c.id) || true } : {}),
       }));
       Object.assign(node, {
         card_count: cards.length,
@@ -1268,6 +1734,9 @@ export class FlashcardsTree {
     const img = this.imageCheck();
     problems.push(...img.problems);
     warnings.push(...img.warnings);
+    const src = this.sourceCheck();
+    problems.push(...src.problems);
+    warnings.push(...src.warnings);
     return { problems, warnings };
   }
 
