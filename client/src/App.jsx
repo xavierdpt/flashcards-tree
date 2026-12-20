@@ -139,6 +139,65 @@ function SearchPanel({ onSelect, initialTag }) {
   );
 }
 
+/**
+ * A card image that opens enlarged over the page on click (same behaviour as the site, see
+ * server/site/card-view.js): fitted to the screen, a click on it zooms further, a click beside it,
+ * the close button or Escape closes it.
+ */
+function CardImage({ src, inline }) {
+  const [open, setOpen] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const [widths, setWidths] = useState(null);
+  const thumb = useRef(null);
+  const overlay = useRef(null);
+  const close = useCallback(() => { setOpen(false); setZoomed(false); }, []);
+  useEffect(() => {
+    if (!open) return undefined;
+    const img = thumb.current;
+    const vw = document.documentElement.clientWidth;
+    const vh = window.innerHeight;
+    const ratio = img?.naturalWidth && img?.naturalHeight ? img.naturalHeight / img.naturalWidth : 0.5;
+    const fit = Math.max(200, Math.min(vw - 24, (vh - 72) / ratio));
+    setWidths({ fit, zoomed: Math.min(fit * 2.5, Math.max(fit, 1800)) });
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', close);
+    document.documentElement.classList.add('zoom-open');
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', close);
+      document.documentElement.classList.remove('zoom-open');
+    };
+  }, [open, close]);
+  const onOverlayClick = (e) => {
+    if (e.target.tagName !== 'IMG') { close(); return; }
+    // keep the point clicked under the pointer while zooming
+    const r = e.target.getBoundingClientRect();
+    const fx = (e.clientX - r.left) / r.width;
+    const fy = (e.clientY - r.top) / r.height;
+    const { clientX, clientY } = e;
+    const img = e.target;
+    setZoomed((z) => !z);
+    requestAnimationFrame(() => {
+      const r2 = img.getBoundingClientRect();
+      overlay.current.scrollLeft += r2.left + fx * r2.width - clientX;
+      overlay.current.scrollTop += r2.top + fy * r2.height - clientY;
+    });
+  };
+  return (
+    <>
+      <img ref={thumb} className={`card-image${inline ? ' card-image-inline' : ''}`} src={src} alt="" loading="lazy"
+        title="Enlarge the image" onClick={() => setOpen(true)} />
+      {open && widths && (
+        <div ref={overlay} className={`zoom${zoomed ? ' zoomed' : ''}`} role="dialog" aria-modal="true" onClick={onOverlayClick}>
+          <button type="button" className="zoom-close" aria-label="Close">×</button>
+          <img className="zoom-image" src={src} alt="" style={{ width: `${zoomed ? widths.zoomed : widths.fit}px` }} />
+        </div>
+      )}
+    </>
+  );
+}
+
 function Card({ card, index, showAnswers }) {
   const [open, setOpen] = useState(showAnswers);
   useEffect(() => setOpen(showAnswers), [showAnswers]);
@@ -146,7 +205,7 @@ function Card({ card, index, showAnswers }) {
     <li className="flashcard card" id={`card-${card.id}`}>
       <div className="card-head">
         <span className="card-num">{index + 1}</span>
-        <span className="muted small">card {card.id}{card.image ? ' · image' : card.no_image ? ' · no image' : ''}</span>
+        <span className="muted small">card {card.id}{card.question_image ? ' · question image' : ''}{card.answer_image ? ' · answer image' : ''}{card.image ? ' · image' : card.no_image ? ' · no image' : ''}</span>
         <span className="card-meters">
           <Meter length={card.question.length} max={MAX_QUESTION} label="Q" />
           <Meter length={card.short_answer.length} max={MAX_ANSWER} label="A" />
@@ -154,12 +213,14 @@ function Card({ card, index, showAnswers }) {
         </span>
       </div>
       <Md className="question" text={card.question} />
+      {card.question_image && <CardImage src={`/${card.question_image}`} inline />}
       <button className="link" onClick={() => setOpen(!open)}>{open ? 'Hide answer' : 'Show answer'}</button>
       {open && (
         <>
           <Md className="answer" text={card.short_answer} />
+          {card.answer_image && <CardImage src={`/${card.answer_image}`} inline />}
           {card.explanation && <Md className="explanation" text={card.explanation} />}
-          {card.image && <img className="card-image" src={`/${card.image}`} alt="" loading="lazy" />}
+          {card.image && <CardImage src={`/${card.image}`} />}
         </>
       )}
     </li>

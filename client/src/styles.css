@@ -139,3 +139,16 @@ section.card ul { margin: 0; padding-left: 18px; }
 /* Card illustrations (svg_images.md): drawn on a 320-unit-wide canvas, about 1:1 on a phone; full
    width on small screens, at most 540px wide on desktops, never taller than most of the screen. */
 .card-image { display: block; width: 100%; max-width: 540px; height: auto; max-height: 70vh; object-fit: contain; margin: 12px auto 4px; }
+/* Question and answer images (music notation, ...): landscape, shown before the reveal buttons, so
+   kept shorter to leave the text and the buttons on screen. */
+.card-image-inline { max-height: 45vh; margin: 8px auto; }
+/* Enlarged image (card-view.js): over the page, as large as the screen allows; a click on it zooms
+   further and the overlay scrolls. */
+.card-image { cursor: zoom-in; }
+.zoom-open, .zoom-open body { overflow: hidden; }
+.zoom { position: fixed; inset: 0; z-index: 100; overflow: auto; background: rgba(255, 255, 255, 0.97);
+  display: flex; padding: 48px 12px 24px; box-sizing: border-box; }
+.zoom-image { display: block; flex: none; margin: auto; max-width: none; height: auto; cursor: zoom-in; box-shadow: 0 1px 6px rgba(22, 33, 66, 0.15); }
+.zoom.zoomed .zoom-image { cursor: zoom-out; }
+.zoom-close { position: fixed; top: 8px; right: 8px; z-index: 101; width: 40px; height: 40px; padding: 0;
+  font-size: 1.6rem; line-height: 1; background: var(--white); color: var(--text); box-shadow: 0 1px 4px rgba(22, 33, 66, 0.25); border-radius: 50%; }

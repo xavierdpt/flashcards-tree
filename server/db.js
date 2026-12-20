@@ -22,7 +22,7 @@ import {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
 } from './limits.js';
-import { contentVersion, generatorFiles, imageIds, imageTitle, svgProblems } from '../shared/svg-image.js';
+import { contentVersion, generatorFiles, imageIds, imageKey, imageKeys, imageTitle, parseImageKey, SLOTS, svgProblems } from '../shared/svg-image.js';
 
 export {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
@@ -319,14 +319,16 @@ export class FlashcardsTree {
 
   // ---------- illustrations (svg_images.md) ----------
 
-  /** Card ids that have an image file. */
-  imageIds() { return imageIds(this.imageDir); }
+  /** Card ids that have an image file in `slot` (default: the explanation's illustration). */
+  imageIds(slot = 'explanation') { return imageIds(this.imageDir, slot); }
 
-  imageFile(cardId) { return this.imageDir ? path.join(this.imageDir, `${cardId}.svg`) : null; }
+  imageFile(cardId, slot = 'explanation') {
+    return this.imageDir ? path.join(this.imageDir, `${imageKey(cardId, slot)}.svg`) : null;
+  }
 
-  /** The image of a card, {file, svg, title, version}, or null. */
-  readImage(cardId) {
-    const file = this.imageFile(cardId);
+  /** The image of a card in `slot`, {file, svg, title, version}, or null. */
+  readImage(cardId, slot = 'explanation') {
+    const file = this.imageFile(cardId, slot);
     if (!file || !fs.existsSync(file)) return null;
     const svg = fs.readFileSync(file, 'utf8');
     return { file, svg, title: imageTitle(svg), version: contentVersion(svg) };
@@ -385,31 +387,37 @@ export class FlashcardsTree {
     });
   }
 
-  /** Card ids, among `ids`, that have an image file but no longer exist as cards. */
+  /** Image files (`svg/<key>.svg`) of the cards among `ids` that no longer exist, any slot. */
   orphanedImages(ids) {
-    const images = this.imageIds();
+    const keys = imageKeys(this.imageDir);
     const exists = this.db.prepare('SELECT 1 FROM cards WHERE id = ?').pluck();
-    return ids.filter((i) => images.has(i) && !exists.get(i));
+    return ids.filter((i) => !exists.get(i))
+      .flatMap((i) => Object.keys(SLOTS).map((slot) => imageKey(i, slot)).filter((k) => keys.has(k)))
+      .map((k) => `svg/${k}.svg`);
   }
 
   /** Image problems (rules broken) and warnings (files to tidy), for check(). */
   imageCheck() {
     const problems = [];
     const warnings = [];
-    const images = this.imageIds();
+    const keys = imageKeys(this.imageDir);
     const exists = this.db.prepare('SELECT 1 FROM cards WHERE id = ?').pluck();
     const noImage = this._noImage();
     const generators = generatorFiles(this.toolsDir);
-    for (const id of [...images].sort((a, b) => a - b)) {
-      const svg = fs.readFileSync(this.imageFile(id), 'utf8');
-      for (const p of svgProblems(svg)) problems.push(`image svg/${id}.svg: ${p}`);
-      if (!exists.get(id)) warnings.push(`image svg/${id}.svg belongs to no card (card deleted): delete it and its generator`);
-      if (noImage.has(id)) problems.push(`card ${id} has an image but is marked "no image": unmark it (unmark_no_image) or delete the image`);
-      if (this.toolsDir && !generators.has(id)) warnings.push(`image svg/${id}.svg has no generator in svg-tools/*/generators/`);
+    const byKey = (a, b) => parseImageKey(a).id - parseImageKey(b).id || a.localeCompare(b);
+    for (const key of [...keys].sort(byKey)) {
+      const { id, slot } = parseImageKey(key);
+      const svg = fs.readFileSync(this.imageFile(id, slot), 'utf8');
+      for (const p of svgProblems(svg, slot)) problems.push(`image svg/${key}.svg: ${p}`);
+      if (!exists.get(id)) warnings.push(`image svg/${key}.svg belongs to no card (card deleted): delete it and its generator`);
+      if (slot === 'explanation' && noImage.has(id)) {
+        problems.push(`card ${id} has an image but is marked "no image": unmark it (unmark_no_image) or delete the image`);
+      }
+      if (this.toolsDir && !generators.has(key)) warnings.push(`image svg/${key}.svg has no generator in svg-tools/*/generators/`);
     }
-    for (const [id, files] of generators) {
-      if (files.length > 1) problems.push(`card ${id} has several generators: ${files.map((f) => path.relative(this.toolsDir, f)).join(', ')}`);
-      if (this.imageDir && !images.has(id)) warnings.push(`generator for card ${id} has no image: run node svg-tools/build.mjs ${id}`);
+    for (const [key, files] of [...generators].sort(([a], [b]) => byKey(a, b))) {
+      if (files.length > 1) problems.push(`image ${key} has several generators: ${files.map((f) => path.relative(this.toolsDir, f)).join(', ')}`);
+      if (this.imageDir && !keys.has(key)) warnings.push(`generator for image ${key} has no image: run node svg-tools/build.mjs ${key}`);
     }
     return { problems, warnings };
   }
@@ -559,11 +567,13 @@ export class FlashcardsTree {
       max_description: MAX_DESCRIPTION,
     };
     if (deck) {
-      const images = this.imageIds();
+      const keys = imageKeys(this.imageDir);
       const noImage = this._noImage();
       const cards = this.cardsOf(id).map((c) => ({
         ...c,
-        ...(images.has(c.id) ? { image: `svg/${c.id}.svg` } : {}),
+        ...(keys.has(imageKey(c.id, 'question')) ? { question_image: `svg/${imageKey(c.id, 'question')}.svg` } : {}),
+        ...(keys.has(imageKey(c.id, 'answer')) ? { answer_image: `svg/${imageKey(c.id, 'answer')}.svg` } : {}),
+        ...(keys.has(imageKey(c.id)) ? { image: `svg/${c.id}.svg` } : {}),
         ...(noImage.has(c.id) ? { no_image: noImage.get(c.id) || true } : {}),
       }));
       Object.assign(node, {
@@ -572,7 +582,12 @@ export class FlashcardsTree {
         max_cards: MAX_CARDS,
         free_card_slots: MAX_CARDS - cards.length,
         cards: includeContent ? cards
-          : cards.map((c) => ({ id: c.id, position: c.position, question: c.question, ...(c.image ? { image: c.image } : {}) })),
+          : cards.map((c) => ({
+            id: c.id, position: c.position, question: c.question,
+            ...(c.question_image ? { question_image: c.question_image } : {}),
+            ...(c.answer_image ? { answer_image: c.answer_image } : {}),
+            ...(c.image ? { image: c.image } : {}),
+          })),
       });
     } else {
       Object.assign(node, { children, free_child_slots: MAX_CHILDREN - children.length });
@@ -1113,7 +1128,7 @@ export class FlashcardsTree {
       for (const c of cards) del.run(c.id);
       for (const d of decks) this._renumber(d);
       const orphaned = this.orphanedImages(ids);
-      return { deleted: ids, ...(orphaned.length ? { orphaned_images: orphaned.map((i) => `svg/${i}.svg`) } : {}) };
+      return { deleted: ids, ...(orphaned.length ? { orphaned_images: orphaned } : {}) };
     });
   }
 

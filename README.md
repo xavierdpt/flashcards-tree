@@ -71,7 +71,7 @@ node bin/fc.js help         # the command-line tool: the same operations as the 
 | MCP server | `@modelcontextprotocol/sdk`, stdio | `mcp/server.js`, registered in `.mcp.json` as `flashcards-tree` |
 | CLI | same operations as the MCP tools | `bin/fc.js`; `bin/fc-dump.js` for diffs |
 | tests | `node --test` | `test/` |
-| card illustrations | SVG files, one per card, built by generators (Node: MathJax, D3; Python; shell; optional Docker) | `svg/<card id>.svg`, `svg-tools/`, `shared/svg-image.js`; see `svg_images.md` |
+| card images | SVG files, at most one per card for its question, its answer and its explanation, built by generators (Node: MathJax, D3; Python; shell; LilyPond for music; optional Docker) | `svg/<card id>[-q\|-a].svg`, `svg-tools/`, `shared/svg-image.js`; see `svg_images.md` |
 
 The code runs on Node 18: keep `better-sqlite3@11` (v12+ needs Node 20/22) and `vite@5`.
 
@@ -80,7 +80,8 @@ Environment variables: `FC_DB` (database file), `FC_EDIT_DIR` (editing-session f
 generators), `HOST` and `PORT` (web server).
 
 The image generators have their own dependencies, outside the app's: `cd svg-tools/node && npm
-install` for the Node ones, `svg-tools/python/setup.sh` for the Python ones (see `svg_images.md`).
+install` for the Node ones, `svg-tools/python/setup.sh` for the Python ones; the LilyPond ones need `lilypond` 2.24 on the host
+(see `svg_images.md`).
 
 ## The database is versioned
 

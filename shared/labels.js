@@ -8,6 +8,7 @@ export const LABELS = {
     generated: 'Generated on', emptyCategory: 'Nothing here yet.', emptyDeck: 'No cards yet.',
     game: 'Game', loading: 'Loading the cards…', loadError: 'The cards could not be loaded.',
     needsJs: 'The cards of this deck are shown with JavaScript: turn it on to see them.',
+    zoomImage: 'Enlarge the image', zoomMore: 'Zoom in or out', close: 'Close',
   },
   fr: {
     showAnswer: 'Voir la réponse', showExplanation: 'Voir l’explication', explanation: 'Explication',
@@ -16,6 +17,7 @@ export const LABELS = {
     generated: 'Généré le', emptyCategory: 'Rien ici pour le moment.', emptyDeck: 'Pas encore de cartes.',
     game: 'Jeu', loading: 'Chargement des cartes…', loadError: 'Les cartes n’ont pas pu être chargées.',
     needsJs: 'Les cartes de ce paquet s’affichent avec JavaScript : activez-le pour les voir.',
+    zoomImage: 'Agrandir l’image', zoomMore: 'Zoomer ou dézoomer', close: 'Fermer',
   },
 };
 

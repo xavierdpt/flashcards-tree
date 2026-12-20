@@ -1,23 +1,53 @@
-// Card illustrations: one SVG file per card, svg/<card id>.svg, shown under the explanation (see
-// svg_images.md). Card ids never change and are never reused (AUTOINCREMENT), so a file keeps its
-// name when its card moves to another deck.
+// Card images (svg_images.md): at most one SVG file per card and slot, shown with <img>:
+//   svg/<card id>.svg     the explanation's illustration, shown under the explanation;
+//   svg/<card id>-q.svg   the question's image, shown under the question;
+//   svg/<card id>-a.svg   the answer's image, shown under the short answer.
+// Card ids never change and are never reused (AUTOINCREMENT), so a file keeps its name when its
+// card moves to another deck.
 //
 // This module holds the rules every image must follow, shared by svg-tools/build.mjs (which
 // writes the files), FlashcardsTree.check() and the site export. Node-only (reads files).
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const IMAGE_FILE_RE = /^([1-9]\d*)\.svg$/;
+/** Image slots of a card and the suffix of their file names (`<id><suffix>.svg`). */
+export const SLOTS = { explanation: '', question: '-q', answer: '-a' };
+const SUFFIX_SLOT = Object.fromEntries(Object.entries(SLOTS).map(([slot, sfx]) => [sfx, slot]));
+/** An image key: `<card id>` (explanation), `<card id>-q` (question) or `<card id>-a` (answer). */
+export const IMAGE_KEY_RE = /^([1-9]\d*)(-q|-a)?$/;
+export const IMAGE_FILE_RE = /^([1-9]\d*)(-q|-a)?\.svg$/;
 /** Ecosystem folders under svg-tools/ and the generator extension each one runs. */
-export const GENERATOR_KINDS = { node: ['.mjs'], python: ['.py'], shell: ['.sh'] };
+export const GENERATOR_KINDS = { node: ['.mjs'], python: ['.py'], shell: ['.sh'], lilypond: ['.ly'] };
 
-/** Card ids of the images in `dir` (a Set; empty if the folder does not exist). */
-export function imageIds(dir) {
-  if (!dir || !fs.existsSync(dir)) return new Set();
-  return new Set(fs.readdirSync(dir).map((f) => IMAGE_FILE_RE.exec(f)?.[1]).filter(Boolean).map(Number));
+/** The key of a card's image in a slot: "12", "12-q", "12-a". */
+export function imageKey(id, slot = 'explanation') {
+  if (!(slot in SLOTS)) throw new Error(`unknown image slot "${slot}"`);
+  return `${id}${SLOTS[slot]}`;
 }
 
-/** Generator files under svg-tools: Map card id -> [absolute paths] (more than one is a problem). */
+/** {id, slot} of an image key, or null. */
+export function parseImageKey(key) {
+  const m = IMAGE_KEY_RE.exec(String(key));
+  return m ? { id: Number(m[1]), slot: SUFFIX_SLOT[m[2] ?? ''] } : null;
+}
+
+/** Keys of the images in `dir` (a Set of "12", "12-q", ...; empty if the folder does not exist). */
+export function imageKeys(dir) {
+  if (!dir || !fs.existsSync(dir)) return new Set();
+  return new Set(fs.readdirSync(dir).map((f) => IMAGE_FILE_RE.exec(f)).filter(Boolean).map((m) => `${m[1]}${m[2] ?? ''}`));
+}
+
+/** Card ids that have an image in `slot` (default: the explanation) in `dir`. */
+export function imageIds(dir, slot = 'explanation') {
+  const ids = new Set();
+  for (const k of imageKeys(dir)) {
+    const p = parseImageKey(k);
+    if (p.slot === slot) ids.add(p.id);
+  }
+  return ids;
+}
+
+/** Generator files under svg-tools: Map image key -> [absolute paths] (more than one is a problem). */
 export function generatorFiles(toolsDir) {
   const out = new Map();
   if (!toolsDir) return out;
@@ -26,15 +56,21 @@ export function generatorFiles(toolsDir) {
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir)) {
       const ext = path.extname(f);
-      const id = /^([1-9]\d*)$/.exec(path.basename(f, ext))?.[1];
-      if (!id || !exts.includes(ext)) continue;
-      const list = out.get(Number(id)) ?? [];
+      const key = path.basename(f, ext);
+      if (!IMAGE_KEY_RE.test(key) || !exts.includes(ext)) continue;
+      const list = out.get(key) ?? [];
       list.push(path.join(dir, f));
-      out.set(Number(id), list);
+      out.set(key, list);
     }
   }
   return out;
 }
+
+/**
+ * Allowed height/width of an image, by slot. An explanation's illustration can be up to 1.5 times
+ * as tall as wide; a question or answer image sits above the reveal buttons, so it stays landscape.
+ */
+export const RATIO_LIMITS = { explanation: [0.2, 1.5], question: [0.15, 1.0], answer: [0.15, 1.0] };
 
 const attr = (tag, name) => new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(tag)?.slice(2).find((v) => v !== undefined);
 
@@ -67,7 +103,7 @@ export function imageViewBox(svg) {
  * Problems of an SVG document ([] = fine). The image is shown with <img>, so scripts never run
  * and nothing outside the file loads: these rules keep it self-contained, scalable and accessible.
  */
-export function svgProblems(svg) {
+export function svgProblems(svg, slot = 'explanation') {
   const problems = [];
   const tag = rootTag(svg);
   if (!tag) return ['the document does not start with an <svg> element'];
@@ -77,8 +113,9 @@ export function svgProblems(svg) {
   else if (vb.width <= 0 || vb.height <= 0) problems.push('the viewBox width and height must be positive');
   else {
     const ratio = vb.height / vb.width;
-    if (ratio > 1.5) problems.push(`the image is too tall for a phone: height/width is ${ratio.toFixed(2)} (max 1.5)`);
-    if (ratio < 0.2) problems.push(`the image is too flat: height/width is ${ratio.toFixed(2)} (min 0.2)`);
+    const [min, max] = RATIO_LIMITS[slot] ?? RATIO_LIMITS.explanation;
+    if (ratio > max) problems.push(`the image is too tall for a phone: height/width is ${ratio.toFixed(2)} (max ${max} for a ${slot} image)`);
+    if (ratio < min) problems.push(`the image is too flat: height/width is ${ratio.toFixed(2)} (min ${min} for a ${slot} image)`);
   }
   for (const a of ['width', 'height']) {
     const v = attr(tag, a);

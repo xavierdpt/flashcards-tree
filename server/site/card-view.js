@@ -1,8 +1,12 @@
 // Cards of the site, built from the deck JSON written by server/export.js
 // (data/decks/<id>.json, card HTML already rendered by shared/render.js). Used by the deck pages
 // (deck.js) and the game (game.js), so that a card looks and behaves the same in both:
-//   - first the question; a button reveals the short answer, then another the explanation (with
-//     the card's image under it), when the card has one;
+//   - first the question; a button reveals the short answer, then another the explanation, when
+//     the card has one; each part shows its image under its text, when the card has one
+//     (svg_images.md: question_image, answer_image, image);
+//   - a click (or Enter) on an image opens it over the page, as large as the screen allows; a click
+//     on the enlarged image zooms it further (scroll or drag to move around), a click beside it,
+//     the close button or Escape closes it (see zoom() below);
 //   - window.FcCards.labels(lang): the interface words (assets/labels.js, from shared/labels.js);
 //   - window.FcCards.typeset(element): MathJax on the maths of the element, once MathJax is ready
 //     (before that, MathJax typesets the whole page when it starts).
@@ -30,14 +34,96 @@
     return b;
   }
 
-  /** A <li class="card"> for `card` ({id, question, answer, explanation, image}). */
+  // ---- enlarged images: one overlay for the page, opened by a click on any card image ----
+  var overlay = null;
+
+  /** Width of the image when it fits the screen, and when zoomed (in CSS px). */
+  function zoomWidths(img) {
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var ratio = img.naturalWidth && img.naturalHeight ? img.naturalHeight / img.naturalWidth : 0.5;
+    var fit = Math.max(200, Math.min(vw - 24, (vh - 72) / ratio));
+    return { fit: fit, zoomed: Math.min(fit * 2.5, Math.max(fit, 1800)) };
+  }
+
+  function closeZoom() {
+    if (!overlay) return;
+    overlay.remove();
+    overlay = null;
+    document.documentElement.classList.remove('zoom-open');
+  }
+
+  /** Show `source` (a card image) enlarged over the page. */
+  function zoom(source, L) {
+    closeZoom();
+    overlay = el('div', 'zoom');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    if (source.alt) overlay.setAttribute('aria-label', source.alt);
+    var close = el('button', 'zoom-close');
+    close.type = 'button';
+    close.setAttribute('aria-label', L.close || 'Close');
+    close.textContent = '×';
+    var img = el('img', 'zoom-image');
+    img.src = source.src;
+    img.alt = source.alt;
+    img.title = L.zoomMore || '';
+    var zoomed = false;
+    function size() {
+      var w = zoomWidths(source);
+      img.style.width = (zoomed ? w.zoomed : w.fit) + 'px';
+      overlay.classList.toggle('zoomed', zoomed);
+    }
+    overlay.addEventListener('click', function (e) {
+      if (e.target !== img) { closeZoom(); return; }
+      // zoom around the point clicked: keep it under the pointer
+      var r = img.getBoundingClientRect();
+      var fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+      zoomed = !zoomed;
+      size();
+      var r2 = img.getBoundingClientRect();
+      overlay.scrollLeft += r2.left + fx * r2.width - e.clientX;
+      overlay.scrollTop += r2.top + fy * r2.height - e.clientY;
+    });
+    overlay.appendChild(close);
+    overlay.appendChild(img);
+    document.body.appendChild(overlay);
+    document.documentElement.classList.add('zoom-open');
+    size();
+    close.focus();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (overlay && e.key === 'Escape') { closeZoom(); e.preventDefault(); }
+  });
+  window.addEventListener('resize', function () { if (overlay) closeZoom(); });
+
+  function image(parent, img, className, L) {
+    if (!img) return;
+    var e = el('img', 'card-image' + (className ? ' ' + className : ''));
+    e.src = img.src;
+    e.alt = img.alt || '';
+    e.tabIndex = 0;
+    e.setAttribute('role', 'button');
+    e.title = L.zoomImage || '';
+    e.addEventListener('click', function () { zoom(e, L); });
+    e.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { zoom(e, L); ev.preventDefault(); }
+    });
+    parent.appendChild(e);
+  }
+
+  /** A <li class="card"> for `card` ({id, question, answer, explanation, question_image, answer_image, image}). */
   function render(card, lang) {
     var L = labels(lang);
     var li = el('li', 'card');
     li.id = 'card-' + card.id;
-    li.appendChild(el('div', 'question', card.question));
+    var q = el('div', 'question', card.question);
+    image(q, card.question_image, 'card-image-inline', L);
+    li.appendChild(q);
     li.appendChild(button('answer', L.showAnswer));
-    li.appendChild(el('div', 'answer', card.answer));
+    var a = el('div', 'answer', card.answer);
+    image(a, card.answer_image, 'card-image-inline', L);
+    li.appendChild(a);
     if (card.explanation || card.image) {
       li.appendChild(button('explanation', L.showExplanation));
       var ex = el('div', 'explanation');
@@ -45,12 +131,7 @@
       h.textContent = L.explanation;
       ex.appendChild(h);
       if (card.explanation) ex.insertAdjacentHTML('beforeend', card.explanation);
-      if (card.image) {
-        var img = el('img', 'card-image');
-        img.src = card.image.src;
-        img.alt = card.image.alt || '';
-        ex.appendChild(img);
-      }
+      image(ex, card.image, null, L);
       li.appendChild(ex);
     }
     li.addEventListener('click', function (e) {
@@ -77,5 +158,5 @@
     });
   }
 
-  window.FcCards = { labels: labels, render: render, typeset: typeset, load: load };
+  window.FcCards = { labels: labels, render: render, typeset: typeset, load: load, zoomOpen: function () { return !!overlay; } };
 })();

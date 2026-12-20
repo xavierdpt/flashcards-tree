@@ -13,7 +13,7 @@
 //   assets/game-logic.js      the rules of the game, without the DOM (tested in test/game.test.js)
 //   assets/game.js            the game's screens
 //   .nojekyll                 GitHub Pages serves the files as they are
-//   svg/<card id>.svg         card illustrations (svg/ of the project, see svg_images.md), shown
+//   svg/<card id>[-q|-a].svg  card images (svg/ of the project, see svg_images.md), shown
 //                             with <img> under the explanation; ?v=<content hash> busts caches
 // Plain browsing: categories list their children. A deck page shows one card at a time with
 // Previous / Next (also the arrow keys; Next on the last card goes back to the first): first
@@ -27,6 +27,7 @@ import { FcError } from './db.js';
 import { hasMath, renderMarkdown } from '../shared/render.js';
 import { LABELS, labels } from '../shared/labels.js';
 import { MATHJAX_URL, mathjaxConfig } from '../shared/mathjax-config.js';
+import { imageKey, SLOTS } from '../shared/svg-image.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -116,18 +117,25 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
 <ol class="cards" data-src="data/decks/${node.id}.json"></ol>`);
       }
       const cards = node.cards.map((c) => {
-        const image = fc.readImage(c.id);
-        if (image) {
+        // one image per slot at most: svg/<id>-q.svg, svg/<id>-a.svg, svg/<id>.svg (svg_images.md)
+        const images = {};
+        for (const slot of Object.keys(SLOTS)) {
+          const image = fc.readImage(c.id, slot);
+          if (!image) continue;
+          const name = `${imageKey(c.id, slot)}.svg`;
           fs.mkdirSync(path.join(target, 'svg'), { recursive: true });
-          fs.writeFileSync(path.join(target, 'svg', `${c.id}.svg`), image.svg);
+          fs.writeFileSync(path.join(target, 'svg', name), image.svg);
           imageTotal += 1;
+          images[slot] = { src: `svg/${name}?v=${image.version}`, alt: image.title };
         }
         return {
           id: c.id,
           question: renderMarkdown(c.question),
           answer: renderMarkdown(c.short_answer),
           explanation: c.explanation ? renderMarkdown(c.explanation) : '',
-          image: image ? { src: `svg/${c.id}.svg?v=${image.version}`, alt: image.title } : null,
+          question_image: images.question ?? null,
+          answer_image: images.answer ?? null,
+          image: images.explanation ?? null,
         };
       });
       cardMath = node.cards.some((c) => [c.question, c.short_answer, c.explanation].some(hasMath));

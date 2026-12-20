@@ -66,6 +66,7 @@
     document.addEventListener('keydown', function (e) {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (FcCards.zoomOpen()) return; // an enlarged image is open: the arrows scroll it
       if (e.key === 'ArrowLeft') { show(current - 1, true); e.preventDefault(); }
       if (e.key === 'ArrowRight') { goNext(); e.preventDefault(); }
     });

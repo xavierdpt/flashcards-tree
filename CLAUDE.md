@@ -121,6 +121,12 @@ it. Cards and decks are always created **without images**: adding, deepening, re
 editing content never makes an image, and new cards simply join the pool that
 `fc_image_candidates` draws from.
 
+**Question and answer images are the exception**: a card can also have one image under its
+question (`svg/<id>-q.svg`) and one under its short answer (`svg/<id>-a.svg`), when that part
+*is* a picture, e.g. "Play a polka rhythm on the piano" answered with sheet music. Those images
+are content: they are made together with the card, as part of writing it, and only for cards
+whose question or answer needs one. See "Question and answer images" in `svg_images.md`.
+
 ## Reporting what you changed
 
 After any change to the tree, list **every node you created, edited, moved, split or retired**,

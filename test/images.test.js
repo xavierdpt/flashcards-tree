@@ -9,7 +9,8 @@ import path from 'node:path';
 import { FlashcardsTree } from '../server/db.js';
 import { exportSite } from '../server/export.js';
 import { runOp } from '../server/ops.js';
-import { imageTitle, svgProblems } from '../shared/svg-image.js';
+import { generatorFiles, imageIds, imageKey, imageKeys, imageTitle, parseImageKey, svgProblems } from '../shared/svg-image.js';
+import { lilyTitle, toCardSvg } from '../svg-tools/lilypond/render.mjs';
 
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 const code = (fn) => { try { fn(); } catch (e) { return e.code || e.message; } return 'no error'; };
@@ -123,7 +124,7 @@ test('check: invalid images, verdict conflicts, generators without images and im
   assert.match(problems.join('\n'), /no <script>/);
   assert.match(problems.join('\n'), new RegExp(`card ${ids[1]} has an image but is marked "no image"`));
   assert.match(warnings.join('\n'), new RegExp(`svg/${ids[0]}.svg has no generator`));
-  assert.match(warnings.join('\n'), new RegExp(`generator for card ${ids[2]} has no image`));
+  assert.match(warnings.join('\n'), new RegExp(`generator for image ${ids[2]} has no image`));
 });
 
 test('svg rules: self-contained, scalable, with alternative text; animations are allowed', () => {
@@ -162,4 +163,71 @@ test('export: images go in the deck JSON (shown under the explanation), copied w
   assert.equal(byId.get(ids[3]).explanation, ''); // no explanation, but its image is still shown
   assert.match(byId.get(ids[3]).image.src, new RegExp(`^svg/${ids[3]}.svg`));
   assert.equal(deck.cards.filter((c) => c.image).length, 2);
+});
+
+test('image slots: keys, file names, ratio limits by slot', () => {
+  assert.equal(imageKey(12), '12');
+  assert.equal(imageKey(12, 'question'), '12-q');
+  assert.equal(imageKey(12, 'answer'), '12-a');
+  assert.deepEqual(parseImageKey('12-a'), { id: 12, slot: 'answer' });
+  assert.deepEqual(parseImageKey('12'), { id: 12, slot: 'explanation' });
+  assert.equal(parseImageKey('12-x'), null);
+  const { dir, ids, image } = setup();
+  image(`${ids[0]}-q`);
+  image(`${ids[0]}-a`);
+  image(ids[1]);
+  fs.writeFileSync(path.join(dir, 'svg', `${ids[2]}-z.svg`), GOOD); // not an image name
+  assert.deepEqual([...imageKeys(path.join(dir, 'svg'))].sort(), [`${ids[0]}-a`, `${ids[0]}-q`, `${ids[1]}`].sort());
+  assert.deepEqual([...imageIds(path.join(dir, 'svg'))], [ids[1]]);
+  assert.deepEqual([...imageIds(path.join(dir, 'svg'), 'answer')], [ids[0]]);
+  fs.mkdirSync(path.join(dir, 'svg-tools', 'lilypond', 'generators'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'svg-tools', 'lilypond', 'generators', `${ids[0]}-a.ly`), '');
+  assert.ok(generatorFiles(path.join(dir, 'svg-tools')).has(`${ids[0]}-a`));
+  const tall = GOOD.replace('viewBox="0 0 320 200"', 'viewBox="0 0 320 400"');
+  assert.deepEqual(svgProblems(tall), []); // 1.25 is fine for an explanation
+  assert.match(svgProblems(tall, 'answer').join(), /too tall.*max 1 for a answer image|too tall/);
+  assert.deepEqual(svgProblems(GOOD.replace('viewBox="0 0 320 200"', 'viewBox="0 0 320 56"'), 'answer'), []); // 0.175
+});
+
+test('question and answer images: get_node, check, orphans, export', () => {
+  const { fc, deck, ids, image, generator, dir } = setup();
+  image(`${ids[0]}-q`);
+  image(`${ids[0]}-a`);
+  generator(`${ids[0]}-q`);
+  generator(`${ids[0]}-a`);
+  fc.markNoImage([ids[0]], 'the answer image is enough'); // the verdict is about the explanation only
+  const card = fc.getNode(deck).cards[0];
+  assert.equal(card.question_image, `svg/${ids[0]}-q.svg`);
+  assert.equal(card.answer_image, `svg/${ids[0]}-a.svg`);
+  assert.equal(card.image, undefined);
+  assert.deepEqual(fc.check().problems, []);
+  assert.deepEqual(fc.check().warnings.filter((w) => /svg|generator/.test(w)), []);
+  image(`${ids[1]}-a`, GOOD.replace('viewBox="0 0 320 200"', 'viewBox="0 0 320 400"'));
+  assert.match(fc.check().problems.join('\n'), new RegExp(`svg/${ids[1]}-a.svg: .*too tall`));
+  fs.rmSync(path.join(dir, 'svg', `${ids[1]}-a.svg`));
+
+  const site = path.join(tmp('fc-img-site-'), 'site');
+  assert.equal(exportSite(fc, site).images, 2);
+  const page = fs.readdirSync(site).find((f) => f.endsWith('-deck.html'));
+  const json = JSON.parse(fs.readFileSync(path.join(site, 'data', 'decks', `${parseInt(page, 10)}.json`), 'utf8'));
+  const c = json.cards.find((x) => x.id === ids[0]);
+  assert.match(c.question_image.src, new RegExp(`^svg/${ids[0]}-q.svg\\?v=`));
+  assert.match(c.answer_image.src, new RegExp(`^svg/${ids[0]}-a.svg\\?v=`));
+  assert.equal(c.answer_image.alt, 'A circle');
+  assert.equal(c.image, null);
+  assert.ok(fs.existsSync(path.join(site, 'svg', `${ids[0]}-a.svg`)));
+
+  assert.deepEqual(fc.deleteCards([ids[0]]).orphaned_images.sort(), [`svg/${ids[0]}-a.svg`, `svg/${ids[0]}-q.svg`]);
+});
+
+test('lilypond: the cropped SVG becomes a card image on the 320-unit canvas', () => {
+  assert.equal(lilyTitle('\\version "2.24.0"\n% title: Polka rhythm\n'), 'Polka rhythm');
+  assert.equal(lilyTitle('{ c d e }'), '');
+  const lily = '<svg xmlns="http://www.w3.org/2000/svg" version="1.2" width="30mm" height="10mm" viewBox="-1 0 52 13">'
+    + '<a xlink:href="textedit:///x.ly:1:2"><path fill="currentColor" d="M0 0h1"/></a><line stroke="currentColor"/></svg>';
+  const svg = toCardSvg(lily, 'Polka <rhythm>');
+  assert.deepEqual(svgProblems(svg, 'answer'), []);
+  assert.equal(imageTitle(svg), 'Polka <rhythm>');
+  assert.match(svg, /viewBox="0 0 320 92"/); // 13 * 304 / 52 = 76, plus 2 * 8 of margin
+  assert.doesNotMatch(svg, /currentColor|textedit|<a\b/);
 });
