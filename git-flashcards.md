@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 14 of 17 done (62 decks, 620 cards). Next: batch 15, objects and references.** Start each batch only when the user asks for it.
+Status: **batches 1 to 15 of 17 done (68 decks, 680 cards). Next: batch 16, index, packs and maintenance.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 14 done |
+| 4 | Batches 1 to 17 | batches 1 to 15 done |
 
 ## Sources
 
@@ -393,12 +393,12 @@ per deck for `node bin/fc.js create_node --json @file`.
 
 | batch | decks | state | ids | notes |
 |---|---|---|---|---|
-| 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 243 to 63 |
+| 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | |
 | 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | |
 | 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | |
 | 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | |
 | 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | |
-| 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 275 to 66 |
+| 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | |
 | 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | |
 | 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | |
 | 9 | 36–38 | done 2026-12-21 | decks 289, 290, 291; category Finding bugs and lost work 288 | links to add when the decks exist: 291 to 72 and 74 |
@@ -407,7 +407,7 @@ per deck for `node bin/fc.js create_node --json @file`.
 | 12 | 48–53 | done 2026-12-21 | decks 307, 308, 309, 310, 311, 312; categories Customization and scale 304, Configuration 305, Hooks and attributes 306 | |
 | 13 | 54–57 | done 2026-12-21 | decks 314, 315, 316, 317; category Multiple trees and projects 313 | cards 251, 252, 253 moved from deck 36 to 315 |
 | 14 | 58–62 | done 2026-12-21 | decks 320, 321, 322, 323, 324; categories Signing and security 318, Large repositories 319 | links to add when the decks exist: 324 to 73 |
-| 15 | 63–68 | not started | | |
+| 15 | 63–68 | done 2026-12-21 | decks 328, 329, 330, 331, 332, 333; categories Internals 325, Objects 326, References 327 | |
 | 16 | 69–74 | not started | | |
 | 17 | 75–79 | not started | | |
 
@@ -595,3 +595,19 @@ Surprises, documentation errors and claims left untested, by batch.
 - The timings on the cards of 324 come from an artificial history of 60,000 commits.
 - Not tested: X.509 signatures, forges (verified badges, branch protection, scanning for secrets), the background
   maintenance of Scalar (no scheduler in the lab), Windows and macOS, the build systems' own depth settings.
+
+**Batch 15**
+
+- An object falsified on disk is read without a check: `git restore` writes the wrong content, and a clone by local
+  path copies the bad object. `git fsck` and a clone through the protocol detect it (on a card in 329).
+- After a power cut that leaves an empty branch file, `git update-ref`, `git branch -f` and `git reflog` all fail; the
+  empty file must be deleted first, and the hash read in `.git/logs` (on a card in 332).
+- `git update-ref dev <commit>`, without `refs/heads/`, creates a stray `.git/dev` without a word (on a card in 333).
+- `git symbolic-ref HEAD` on a detached HEAD exits with 128; the manual gives 1, which is true only with `-q` (on a
+  card in 331).
+- `git switch v1` takes the branch when a tag has the same name, while `git log v1` takes the tag (on a card in 331).
+- `git update-ref -d HEAD` undoes the first commit, but also deletes the reflog (on a card in 333).
+- A plain `git fetch` left `origin/HEAD` on the old default branch of the server (on a card in 331).
+- The timings of 330 and 332 are single measurements in the lab.
+- Not tested: names that differ only by case on Windows and macOS, SHA-1 collisions, SHA-256 on the forges, shell
+  prompts with reftable (only the content of `.git/HEAD` was checked).
