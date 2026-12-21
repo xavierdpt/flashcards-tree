@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 11 of 17 done (47 decks, 470 cards). Next: batch 12, configuration, hooks, attributes.** Start each batch only when the user asks for it.
+Status: **batches 1 to 12 of 17 done (53 decks, 530 cards). Next: batch 13, multiple trees and projects.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 11 done |
+| 4 | Batches 1 to 17 | batches 1 to 12 done |
 
 ## Sources
 
@@ -393,18 +393,18 @@ per deck for `node bin/fc.js create_node --json @file`.
 
 | batch | decks | state | ids | notes |
 |---|---|---|---|---|
-| 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 244 to 48; 243 to 63 |
-| 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | links to add when the decks exist: 253 to 53 |
+| 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 243 to 63 |
+| 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | |
 | 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | |
 | 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 264 to 58 |
 | 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | links to add when the decks exist: 268 to 57 |
-| 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 274 to 51; 275 to 66 |
+| 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 275 to 66 |
 | 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | |
 | 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | links to add when the decks exist: 287 to 59 |
 | 9 | 36–38 | done 2026-12-21 | decks 289, 290, 291; category Finding bugs and lost work 288 | links to add when the decks exist: 291 to 72 and 74 |
 | 10 | 39–43 | done 2026-12-21 | decks 294, 295, 296, 297, 298; categories Workflows 292, Patches and email 293 | links to add when the decks exist: 298 to 58 |
-| 11 | 44–47 | done 2026-12-21 | decks 300, 301, 302, 303; category Transports and servers 299 | links to add when the decks exist: 300 to 48; 302 to 51 and 59; 303 to 53 |
-| 12 | 48–53 | not started | | |
+| 11 | 44–47 | done 2026-12-21 | decks 300, 301, 302, 303; category Transports and servers 299 | links to add when the decks exist: 302 to 59 |
+| 12 | 48–53 | done 2026-12-21 | decks 307, 308, 309, 310, 311, 312; categories Customization and scale 304, Configuration 305, Hooks and attributes 306 | links to add when the decks exist: 307 to 54 and 59; 311 to 62 |
 | 13 | 54–57 | not started | | |
 | 14 | 58–62 | not started | | |
 | 15 | 63–68 | not started | | |
@@ -545,3 +545,22 @@ Surprises, documentation errors and claims left untested, by batch.
 - `git-shell` does not prevent SSH port forwarding (on a card in 302).
 - Not tested: the forges themselves (tokens, one `git` account, repositories created by a push), the system
   credential helpers and OAuth, HTTPS certificates, `unzip -z`.
+
+**Batch 12**
+
+- A syntax error in `~/.gitconfig` stops every command, even `git config edit --global` (on a card in 307).
+- A hook that is not executable is ignored with a hint; one with an extension (`pre-commit.sh`) without any
+  message (on a card in 309).
+- `git rebase` and `git cherry-pick` run `prepare-commit-msg` and `post-commit`, but not `pre-commit` or
+  `commit-msg`; a reworded commit runs them all (on cards in 309).
+- Configured hooks (new in 2.54): when one fails, the following ones still run, then the commit is cancelled.
+- `update` runs after the end of the quarantine: the objects of a push that it refuses stay on the server (on a
+  card in 310).
+- A background `post-receive` job still makes the client wait unless its outputs are redirected (on a card in 310).
+- `merge=ours` is not built in: without `merge.ours.driver`, Git does an ordinary merge without saying so. Even
+  when defined, it does not run if only the other side changed the file (on cards in 312).
+- `merge=union` keeps both versions of a line modified on both sides (on a card in 312).
+- Attribute patterns that name a folder, such as `vendor/`, do nothing for its files (on a card in 312).
+- LFS tested with a store on the local disk, not a server.
+- Not tested: graphical editors (`code --wait`), Windows and macOS (simulated with `core.autocrlf` and `eol`), the
+  attributes and protected branches of the forges, `docx2txt` and `exiftool` (a script stood in for them).
