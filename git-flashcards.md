@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 and 2 of 17 done (9 decks, 90 cards).** Start each batch only when the user asks for it.
+Status: **batches 1 to 3 of 17 done (13 decks, 130 cards).** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 and 2 done |
+| 4 | Batches 1 to 17 | batches 1 to 3 done |
 
 ## Sources
 
@@ -388,9 +388,9 @@ reading and testing. If a scope needs more than 10 cards, tell the user before a
 
 | batch | decks | state | ids | notes |
 |---|---|---|---|---|
-| 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 247 to 10 and 13; 248 to 31 and 35; 244 to 46 and 48; 243 to 63 |
+| 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 248 to 31 and 35; 244 to 46 and 48; 243 to 63 |
 | 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | links to add when the decks exist: 249 to 35; 252 to 27; 253 to 53 |
-| 3 | 10–13 | not started | | |
+| 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | links to add when the decks exist: 255, 256 and 258 to 38; 257 to 18; 256 to 32 |
 | 4 | 14–17 | not started | | |
 | 5 | 18–21 | not started | | |
 | 6 | 22–25 | not started | | |
@@ -426,3 +426,14 @@ Surprises, documentation errors and claims left untested, by batch.
 - `minimal` gave the same patch as the default algorithm on the classic `fact`/`fib` example;
   `histogram` and `patience` gave the same clearer one.
 - Not tested: which form of comparison the forges show for a pull request.
+
+**Batch 3**
+
+- The reset tables of the man page (30 cells, without the unmerged ones) match the behaviour.
+- `git reset --hard` overwrites, without a warning, an untracked file that the target commit also
+  contains (on a card in 256). The man page only says "may overwrite untracked files".
+- `git revert` accepts unstaged changes in files that it does not touch, and `git stash pop` accepts
+  staged ones; both man pages ask for a clean state (on a card in 257).
+- The recipe of the `git stash` man page for dropped stashes, `--grep=WIP`, misses the stashes made
+  with a message; without this option it finds them all (on a card in 258).
+- Not tested: how long unreachable objects stay (batches 9 and 16).
