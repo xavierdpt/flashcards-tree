@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 15 of 17 done (68 decks, 680 cards). Next: batch 16, index, packs and maintenance.** Start each batch only when the user asks for it.
+Status: **batches 1 to 16 of 17 done (74 decks, 740 cards). Next: batch 17, protocol and scripting.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 15 done |
+| 4 | Batches 1 to 17 | batches 1 to 16 done |
 
 ## Sources
 
@@ -401,14 +401,14 @@ per deck for `node bin/fc.js create_node --json @file`.
 | 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | |
 | 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | |
 | 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | |
-| 9 | 36–38 | done 2026-12-21 | decks 289, 290, 291; category Finding bugs and lost work 288 | links to add when the decks exist: 291 to 72 and 74 |
+| 9 | 36–38 | done 2026-12-21 | decks 289, 290, 291; category Finding bugs and lost work 288 | |
 | 10 | 39–43 | done 2026-12-21 | decks 294, 295, 296, 297, 298; categories Workflows 292, Patches and email 293 | |
 | 11 | 44–47 | done 2026-12-21 | decks 300, 301, 302, 303; category Transports and servers 299 | |
 | 12 | 48–53 | done 2026-12-21 | decks 307, 308, 309, 310, 311, 312; categories Customization and scale 304, Configuration 305, Hooks and attributes 306 | |
 | 13 | 54–57 | done 2026-12-21 | decks 314, 315, 316, 317; category Multiple trees and projects 313 | cards 251, 252, 253 moved from deck 36 to 315 |
-| 14 | 58–62 | done 2026-12-21 | decks 320, 321, 322, 323, 324; categories Signing and security 318, Large repositories 319 | links to add when the decks exist: 324 to 73 |
+| 14 | 58–62 | done 2026-12-21 | decks 320, 321, 322, 323, 324; categories Signing and security 318, Large repositories 319 | |
 | 15 | 63–68 | done 2026-12-21 | decks 328, 329, 330, 331, 332, 333; categories Internals 325, Objects 326, References 327 | |
-| 16 | 69–74 | not started | | |
+| 16 | 69–74 | done 2026-12-21 | decks 336, 337, 338, 339, 340, 341; categories Index 334, Packs and maintenance 335 | |
 | 17 | 75–79 | not started | | |
 
 ## What the tests taught
@@ -611,3 +611,20 @@ Surprises, documentation errors and claims left untested, by batch.
 - The timings of 330 and 332 are single measurements in the lab.
 - Not tested: names that differ only by case on Windows and macOS, SHA-1 collisions, SHA-256 on the forges, shell
   prompts with reftable (only the content of `.git/HEAD` was checked).
+
+**Batch 16**
+
+- The defaults for the expiry of the reflog are still swapped in 2.56.1 (`reflog.h`: 30 days in total, 90 for
+  unreachable commits; see batch 9): a reachable entry 60 days old was deleted. The card in 339 gives 30 days for lost commits.
+- The two weeks of `gc.pruneExpire` count from the age of the object: an unused object 3 weeks old goes at the first
+  `git gc` (on a card in 339).
+- Since 2.54 the default maintenance is *geometric*: `git maintenance run` starts no `gc` (on cards in 339 and 340).
+- `git reset --hard` overwrites a local change under assume-unchanged, but not under skip-worktree; a pull that
+  touches the file stops in both cases, and `git stash` sees nothing (on cards in 337).
+- `git hash-object -w` prints the hash but does not repair a damaged loose object as long as its file exists (on a
+  card in 341). A plain `git fetch` does not bring back a missing object; `--refetch` does (same deck).
+- A damaged commit-graph made `git log` stop after a part of the history (on a card in 340).
+- The fixed dates of the lab (September 2026) are now more than 90 days old: tests on the reflog and `gc` need real dates.
+- With 400 packs of 3 objects, a multi-pack-index made no measurable difference: its card gives no figure.
+- Not tested: the schedulers (`git maintenance start` stops in the lab without cron or systemd), Windows (`core.fileMode`
+  was set by hand), real disk failures. All timings are single measurements.
