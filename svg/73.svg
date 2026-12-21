@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 236" width="320" height="236" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>French seam in cross-section: the layers are first sewn wrong sides together and trimmed, then folded right sides together around that seam and sewn again, enclosing the raw edges in a small tube.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="12" y="22" font-size="15" font-weight="600">1. wrong sides together, sew, trim</text>
+<path d="M24 48.699999999999996 L214 48.699999999999996" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linecap="butt"/>
+<path d="M24 51.9 L214 51.9" fill="none" stroke="#a8acb2" stroke-width="3" stroke-linecap="butt"/>
+<path d="M24 56.1 L214 56.1" fill="none" stroke="#a8acb2" stroke-width="3" stroke-linecap="butt"/>
+<path d="M24 59.300000000000004 L214 59.300000000000004" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linecap="butt"/>
+<line x1="214" y1="50.3" x2="230" y2="50.3" stroke="#a8acb2" stroke-width="6.2" stroke-dasharray="2 3" opacity="0.6"/>
+<line x1="214" y1="57.7" x2="230" y2="57.7" stroke="#a8acb2" stroke-width="6.2" stroke-dasharray="2 3" opacity="0.6"/>
+<line x1="200" y1="40" x2="200" y2="68" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="3 2.5"/>
+<line x1="214" y1="36" x2="214" y2="72" stroke="#585a5e" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="220" y="84" font-size="14" fill="#585a5e">trim</text>
+<text x="194" y="84" font-size="14" text-anchor="end" fill="#f57c00">seam</text>
+<text x="12" y="98" font-size="15" font-weight="600">2. fold right sides together, sew again</text>
+<path d="M24 126.4 L210 126.4 A10.6 10.6 0 0 1 210 147.6 L188 147.6" fill="none" stroke="#a8acb2" stroke-width="3" stroke-linecap="butt"/>
+<path d="M24 129.6 L210 129.6 A7.4 7.4 0 0 1 210 144.4 L188 144.4" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linecap="butt"/>
+<path d="M24 171.6 L210 171.6 A10.6 10.6 0 0 0 210 150.4 L188 150.4" fill="none" stroke="#a8acb2" stroke-width="3" stroke-linecap="butt"/>
+<path d="M24 168.4 L210 168.4 A7.4 7.4 0 0 0 210 153.6 L188 153.6" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linecap="butt"/>
+<line x1="214" y1="141" x2="214" y2="157" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="3 2.5"/>
+<line x1="178" y1="120" x2="178" y2="178" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="3 2.5"/>
+<text x="178" y="196" font-size="14" text-anchor="middle" fill="#f57c00">second seam</text>
+<line x1="186" y1="149" x2="236" y2="123" stroke="#585a5e" stroke-width="1"/>
+<text x="240" y="121" font-size="14">raw edges</text>
+<text x="240" y="137" font-size="14">enclosed</text>
+<line x1="24" y1="220" x2="44" y2="220" stroke="#1e88e5" stroke-width="3"/>
+<text x="50" y="225" font-size="14" fill="#1e88e5">right side</text>
+<line x1="136" y1="220" x2="156" y2="220" stroke="#a8acb2" stroke-width="3"/>
+<text x="162" y="225" font-size="14" fill="#585a5e">wrong side</text>
+</svg>

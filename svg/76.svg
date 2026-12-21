@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Curved seam allowances: on a concave curve slits are clipped into the allowance so it can spread; on a convex curve wedges are notched out so it can fold in. The cuts stop short of the seam line.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><clipPath id="p1"><rect x="8" y="30" width="144" height="98"/></clipPath><clipPath id="p2"><rect x="168" y="30" width="144" height="98"/></clipPath></defs>
+<text x="80" y="20" font-size="15" text-anchor="middle" font-weight="600">concave curve</text>
+<text x="240" y="20" font-size="15" text-anchor="middle" font-weight="600">convex curve</text>
+<g clip-path="url(#p1)"><rect x="8" y="30" width="144" height="98" fill="#ebf0f7"/><circle cx="80" cy="10" r="70" fill="#cdd5e1"/><circle cx="80" cy="10" r="54" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/><circle cx="80" cy="10" r="70" fill="none" stroke="#1e88e5" stroke-width="2.5"/><line x1="121.4" y1="44.7" x2="130.6" y2="52.4" stroke="#162142" stroke-width="2"/><line x1="107" y1="56.8" x2="113" y2="67.2" stroke="#162142" stroke-width="2"/><line x1="89.4" y1="63.2" x2="91.5" y2="75" stroke="#162142" stroke-width="2"/><line x1="70.6" y1="63.2" x2="68.5" y2="75" stroke="#162142" stroke-width="2"/><line x1="53" y1="56.8" x2="47" y2="67.2" stroke="#162142" stroke-width="2"/><line x1="38.6" y1="44.7" x2="29.4" y2="52.4" stroke="#162142" stroke-width="2"/></g>
+<g clip-path="url(#p2)"><circle cx="240" cy="132" r="86" fill="#cdd5e1" stroke="#585a5e" stroke-width="1.5"/><circle cx="240" cy="132" r="70" fill="#ebf0f7"/><circle cx="240" cy="132" r="70" fill="none" stroke="#1e88e5" stroke-width="2.5"/><path d="M183.3 84.4L166.2 82.2L178.2 68z" fill="#ffffff"/><path d="M203 67.9L187.7 60L203.8 50.7z" fill="#ffffff"/><path d="M227.2 59.1L215.5 46.4L233.8 43.2z" fill="#ffffff"/><path d="M252.8 59.1L246.2 43.2L264.5 46.4z" fill="#ffffff"/><path d="M277 67.9L276.2 50.7L292.3 60z" fill="#ffffff"/><path d="M296.7 84.4L301.8 68L313.8 82.2z" fill="#ffffff"/></g>
+<text x="80" y="52" font-size="13" text-anchor="middle" fill="#585a5e">allowance</text>
+<text x="80" y="110" font-size="14" text-anchor="middle" fill="#1e88e5">seam line</text>
+<text x="240" y="102" font-size="14" text-anchor="middle" fill="#1e88e5">seam line</text>
+<text x="80" y="150" font-size="14" text-anchor="middle">clip: slits,</text>
+<text x="80" y="168" font-size="14" text-anchor="middle" fill="#585a5e">so it can spread</text>
+<text x="240" y="150" font-size="14" text-anchor="middle">notch: wedges,</text>
+<text x="240" y="168" font-size="14" text-anchor="middle" fill="#585a5e">so it can fold in</text>
+</svg>

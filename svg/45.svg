@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 224" width="320" height="224" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>A woven fabric between its two selvages: the lengthwise grain runs parallel to the selvages, the crosswise grain across them, and the true bias at 45 degrees to both.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#162142"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1e88e5"/></marker></defs>
+<rect x="30" y="10" width="270" height="204" fill="#ebf0f7" stroke="#a8acb2"/>
+<line x1="48" y1="10" x2="48" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="58" y1="10" x2="58" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="68" y1="10" x2="68" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="78" y1="10" x2="78" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="88" y1="10" x2="88" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="98" y1="10" x2="98" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="108" y1="10" x2="108" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="118" y1="10" x2="118" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="128" y1="10" x2="128" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="138" y1="10" x2="138" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="148" y1="10" x2="148" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="158" y1="10" x2="158" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="168" y1="10" x2="168" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="178" y1="10" x2="178" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="188" y1="10" x2="188" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="198" y1="10" x2="198" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="208" y1="10" x2="208" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="218" y1="10" x2="218" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="228" y1="10" x2="228" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="238" y1="10" x2="238" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="248" y1="10" x2="248" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="258" y1="10" x2="258" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="268" y1="10" x2="268" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="278" y1="10" x2="278" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="288" y1="10" x2="288" y2="214" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="18" x2="290" y2="18" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="28" x2="290" y2="28" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="38" x2="290" y2="38" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="48" x2="290" y2="48" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="58" x2="290" y2="58" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="68" x2="290" y2="68" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="78" x2="290" y2="78" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="88" x2="290" y2="88" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="98" x2="290" y2="98" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="108" x2="290" y2="108" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="118" x2="290" y2="118" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="128" x2="290" y2="128" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="138" x2="290" y2="138" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="148" x2="290" y2="148" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="158" x2="290" y2="158" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="168" x2="290" y2="168" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="178" x2="290" y2="178" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="188" x2="290" y2="188" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="198" x2="290" y2="198" stroke="#d5dbe4" stroke-width="1"/>
+<line x1="40" y1="208" x2="290" y2="208" stroke="#d5dbe4" stroke-width="1"/>
+<rect x="30" y="10" width="10" height="204" fill="#c9d0db"/><line x1="32" y1="10" x2="32" y2="214" stroke="#a8acb2" stroke-width="1"/><line x1="35" y1="10" x2="35" y2="214" stroke="#a8acb2" stroke-width="1"/><line x1="38" y1="10" x2="38" y2="214" stroke="#a8acb2" stroke-width="1"/>
+<rect x="290" y="10" width="10" height="204" fill="#c9d0db"/><line x1="292" y1="10" x2="292" y2="214" stroke="#a8acb2" stroke-width="1"/><line x1="295" y1="10" x2="295" y2="214" stroke="#a8acb2" stroke-width="1"/><line x1="298" y1="10" x2="298" y2="214" stroke="#a8acb2" stroke-width="1"/>
+<text x="0" y="0" font-size="13" text-anchor="middle" fill="#585a5e" transform="translate(25 112) rotate(-90)">selvage</text>
+<text x="0" y="0" font-size="13" text-anchor="middle" fill="#585a5e" transform="translate(305 112) rotate(90)">selvage</text>
+<line x1="72" y1="190" x2="72" y2="54" stroke="#162142" stroke-width="2" marker-end="url(#g)"/>
+<line x1="72" y1="190" x2="248" y2="190" stroke="#162142" stroke-width="2" marker-end="url(#g)"/>
+<text x="80" y="60" font-size="14" stroke="#ebf0f7" stroke-width="4" paint-order="stroke" stroke-linejoin="round">lengthwise grain</text>
+<text x="248" y="208" font-size="14" text-anchor="end" stroke="#ebf0f7" stroke-width="4" paint-order="stroke" stroke-linejoin="round">crosswise grain</text>
+<path d="M116 190 A44 44 0 0 0 103.11269837220809 158.8873016277919" fill="none" stroke="#1e88e5" stroke-width="1.5"/>
+<text x="122" y="180" font-size="14" fill="#1e88e5" stroke="#ebf0f7" stroke-width="4" paint-order="stroke" stroke-linejoin="round">45°</text>
+<line x1="72" y1="190" x2="168.17" y2="93.83" stroke="#1e88e5" stroke-width="2.5" marker-end="url(#b)"/>
+<text x="172.17" y="87.83" font-size="15" font-weight="600" fill="#1e88e5" stroke="#ebf0f7" stroke-width="4" paint-order="stroke" stroke-linejoin="round">true bias</text>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 199" width="320" height="199" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Cross-section of a turned facing seam: with allowances of the same width their edges end together and make a ridge on the outside; graded, the allowance next to the outside is widest and the edges are staggered.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="12" y="22" font-size="15" font-weight="600">same widths</text>
+<path d="M230 71 L44 71 A4.5 4.5 0 0 1 44 62 L150 62" fill="none" stroke="#585a5e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M230 44 L160 44 Q150 35 140 44 L44 44 A4.5 4.5 0 0 0 44 53 L150 53" fill="none" stroke="#1e88e5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><line x1="42" y1="50" x2="42" y2="65" stroke="#162142" stroke-width="2" stroke-dasharray="3 2"/><text x="238" y="49" font-size="14" fill="#1e88e5">outside</text><text x="238" y="76" font-size="14" fill="#585a5e">facing</text>
+<text x="150" y="32" font-size="14" text-anchor="middle" fill="#c62828">ridge</text>
+<text x="12" y="114" font-size="15" font-weight="600">graded</text>
+<text x="76" y="114" font-size="14" fill="#585a5e">widest next to the outside</text>
+<path d="M230 163 L44 163 A4.5 4.5 0 0 1 44 154 L115 154" fill="none" stroke="#585a5e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M230 136 L44 136 A4.5 4.5 0 0 0 44 145 L175 145" fill="none" stroke="#1e88e5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><line x1="42" y1="142" x2="42" y2="157" stroke="#162142" stroke-width="2" stroke-dasharray="3 2"/><text x="238" y="141" font-size="14" fill="#1e88e5">outside</text><text x="238" y="168" font-size="14" fill="#585a5e">facing</text>
+<text x="44" y="187" font-size="14" text-anchor="middle" fill="#585a5e">seam</text>
+</svg>
