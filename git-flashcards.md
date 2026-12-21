@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 16 of 17 done (74 decks, 740 cards). Next: batch 17, protocol and scripting.** Start each batch only when the user asks for it.
+Status: **all 17 batches done (79 decks, 790 cards). The plan is complete.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 16 done |
+| 4 | Batches 1 to 17 | all batches done 2026-12-21 |
 
 ## Sources
 
@@ -409,7 +409,7 @@ per deck for `node bin/fc.js create_node --json @file`.
 | 14 | 58–62 | done 2026-12-21 | decks 320, 321, 322, 323, 324; categories Signing and security 318, Large repositories 319 | |
 | 15 | 63–68 | done 2026-12-21 | decks 328, 329, 330, 331, 332, 333; categories Internals 325, Objects 326, References 327 | |
 | 16 | 69–74 | done 2026-12-21 | decks 336, 337, 338, 339, 340, 341; categories Index 334, Packs and maintenance 335 | |
-| 17 | 75–79 | not started | | |
+| 17 | 75–79 | done 2026-12-21 | decks 343, 344, 345, 346, 347; category Protocol and scripting 342 | |
 
 ## What the tests taught
 
@@ -628,3 +628,17 @@ Surprises, documentation errors and claims left untested, by batch.
 - With 400 packs of 3 objects, a multi-pack-index made no measurable difference: its card gives no figure.
 - Not tested: the schedulers (`git maintenance start` stops in the lab without cron or systemd), Windows (`core.fileMode`
   was set by hand), real disk failures. All timings are single measurements.
+
+**Batch 17**
+
+- Over SSH, protocol version 2 needs the server to accept `GIT_PROTOCOL` (`AcceptEnv`); otherwise version 0 is used
+  without an error (seen in batch 14, on a card in 343).
+- `GIT_TRACE_CURL` hides the `Authorization` header by default (on a card in 343).
+- With `GIT_DIR` alone, `git status` run from another folder shows every file as deleted (on a card in 345).
+- In a hook of a linked worktree, `GIT_DIR` is set and follows a `cd` into another repository; `unset $(git rev-parse
+  --local-env-vars)` repairs it (on a card in 344).
+- A `--shared` clone gave "bad object HEAD" once the source had cleaned up a deleted branch (on a card in 346).
+- `git svn clone -A` stops at the first user missing from the authors file (on a card in 347).
+- `git svn dcommit` of a merge sent a single revision (on a card in 347).
+- Not tested: Perforce and Mercurial importers, `svn:ignore` conversion, OpenSSH settings on a real server, the
+  negotiation over many rounds on a large history.
