@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 4 of 17 done (17 decks, 170 cards).** Start each batch only when the user asks for it.
+Status: **batches 1 to 5 of 17 done (21 decks, 210 cards).** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 4 done |
+| 4 | Batches 1 to 17 | batches 1 to 5 done |
 
 ## Sources
 
@@ -390,9 +390,9 @@ reading and testing. If a scope needs more than 10 cards, tell the user before a
 |---|---|---|---|---|
 | 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 248 to 31 and 35; 244 to 46 and 48; 243 to 63 |
 | 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | links to add when the decks exist: 249 to 35; 252 to 27; 253 to 53 |
-| 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | links to add when the decks exist: 255, 256 and 258 to 38; 257 to 18; 256 to 32 |
-| 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 261 to 38; 263 to 18 and 22; 264 to 24 and 58 |
-| 5 | 18–21 | not started | | |
+| 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | links to add when the decks exist: 255, 256 and 258 to 38; 256 to 32 |
+| 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 261 to 38; 263 to 22; 264 to 24 and 58 |
+| 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | links to add when the decks exist: 267 to 31; 269 to 31; 268 to 57 |
 | 6 | 22–25 | not started | | |
 | 7 | 26–30 | not started | | |
 | 8 | 31–35 | not started | | |
@@ -448,3 +448,14 @@ Surprises, documentation errors and claims left untested, by batch.
 - `git branch --delete-merged origin` failed in the lab, as `origin/HEAD` was not set there; the
   option (new in 2.56) is not on a card.
 - Not tested: that build servers often work with a detached HEAD or a shallow clone.
+
+**Batch 5**
+
+- `git add` stages a file that still has conflict markers, without a warning; `git add --resolved`
+  (new in 2.56) refuses (on a card in 267).
+- `-X ignore-space-change` does not absorb an indentation added to a line that had none;
+  `-X ignore-all-space` does (on a card in 268).
+- An octopus merge leaves the current branch out of the parents when it is an ancestor of the others.
+- `rerere` resolves the file but leaves it unmerged unless `rerere.autoUpdate` is set.
+- Not tested: real graphical merge tools (a script stood in for one), the speed of `ort`, the expiry
+  of the `rerere` records.
