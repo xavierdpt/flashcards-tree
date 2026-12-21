@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 3 of 17 done (13 decks, 130 cards).** Start each batch only when the user asks for it.
+Status: **batches 1 to 4 of 17 done (17 decks, 170 cards).** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 3 done |
+| 4 | Batches 1 to 17 | batches 1 to 4 done |
 
 ## Sources
 
@@ -391,7 +391,7 @@ reading and testing. If a scope needs more than 10 cards, tell the user before a
 | 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 248 to 31 and 35; 244 to 46 and 48; 243 to 63 |
 | 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | links to add when the decks exist: 249 to 35; 252 to 27; 253 to 53 |
 | 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | links to add when the decks exist: 255, 256 and 258 to 38; 257 to 18; 256 to 32 |
-| 4 | 14–17 | not started | | |
+| 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 261 to 38; 263 to 18 and 22; 264 to 24 and 58 |
 | 5 | 18–21 | not started | | |
 | 6 | 22–25 | not started | | |
 | 7 | 26–30 | not started | | |
@@ -437,3 +437,14 @@ Surprises, documentation errors and claims left untested, by batch.
 - The recipe of the `git stash` man page for dropped stashes, `--grep=WIP`, misses the stashes made
   with a message; without this option it finds them all (on a card in 258).
 - Not tested: how long unreachable objects stay (batches 9 and 16).
+
+**Batch 4**
+
+- After a published tag was moved, `git fetch` says nothing and keeps the old one; `git fetch --tags`
+  fails with "would clobber existing tag" (on a card in 264). `git fetch --prune` does not delete tags.
+- `git branch -d` accepts a branch pushed to its upstream but not merged into the current one, with
+  only a warning (on a card in 263).
+- `git switch -m` keeps a stash on a conflict in 2.56, not in 2.43 (new in 2.55, on a card in 262).
+- `git branch --delete-merged origin` failed in the lab, as `origin/HEAD` was not set there; the
+  option (new in 2.56) is not on a card.
+- Not tested: that build servers often work with a detached HEAD or a shallow clone.
