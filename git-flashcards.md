@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 13 of 17 done (57 decks, 570 cards). Next: batch 14, security and large repositories.** Start each batch only when the user asks for it.
+Status: **batches 1 to 14 of 17 done (62 decks, 620 cards). Next: batch 15, objects and references.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 13 done |
+| 4 | Batches 1 to 17 | batches 1 to 14 done |
 
 ## Sources
 
@@ -396,17 +396,17 @@ per deck for `node bin/fc.js create_node --json @file`.
 | 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 243 to 63 |
 | 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | |
 | 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | |
-| 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 264 to 58 |
+| 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | |
 | 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | |
 | 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 275 to 66 |
 | 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | |
-| 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | links to add when the decks exist: 287 to 59 |
+| 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | |
 | 9 | 36–38 | done 2026-12-21 | decks 289, 290, 291; category Finding bugs and lost work 288 | links to add when the decks exist: 291 to 72 and 74 |
-| 10 | 39–43 | done 2026-12-21 | decks 294, 295, 296, 297, 298; categories Workflows 292, Patches and email 293 | links to add when the decks exist: 298 to 58 |
-| 11 | 44–47 | done 2026-12-21 | decks 300, 301, 302, 303; category Transports and servers 299 | links to add when the decks exist: 302 to 59 |
-| 12 | 48–53 | done 2026-12-21 | decks 307, 308, 309, 310, 311, 312; categories Customization and scale 304, Configuration 305, Hooks and attributes 306 | links to add when the decks exist: 307 to 59; 311 to 62 |
+| 10 | 39–43 | done 2026-12-21 | decks 294, 295, 296, 297, 298; categories Workflows 292, Patches and email 293 | |
+| 11 | 44–47 | done 2026-12-21 | decks 300, 301, 302, 303; category Transports and servers 299 | |
+| 12 | 48–53 | done 2026-12-21 | decks 307, 308, 309, 310, 311, 312; categories Customization and scale 304, Configuration 305, Hooks and attributes 306 | |
 | 13 | 54–57 | done 2026-12-21 | decks 314, 315, 316, 317; category Multiple trees and projects 313 | cards 251, 252, 253 moved from deck 36 to 315 |
-| 14 | 58–62 | not started | | |
+| 14 | 58–62 | done 2026-12-21 | decks 320, 321, 322, 323, 324; categories Signing and security 318, Large repositories 319 | links to add when the decks exist: 324 to 73 |
 | 15 | 63–68 | not started | | |
 | 16 | 69–74 | not started | | |
 | 17 | 75–79 | not started | | |
@@ -578,3 +578,20 @@ Surprises, documentation errors and claims left untested, by batch.
 - Submodules by local path are refused by default ("transport 'file' not allowed"): the tests set
   `GIT_ALLOW_PROTOCOL`. For batch 14.
 - Not tested: submodules on forges (forks, access rights), the packaging of `git subtree` by the distributions.
+
+**Batch 14**
+
+- The commit of a branch deleted on the server can still be fetched by its hash, over HTTP and `git://` (on a card in
+  321). Over SSH the lab refused it, because its server does not pass `GIT_PROTOCOL` on, so protocol 0 was used.
+- A folder committed in the form of a bare repository, with `core.fsmonitor` in its `config`, runs a command at the
+  first `git status` inside it, in an ordinary clone; `safe.bareRepository=explicit` prevents it (on a card in 321).
+- Root is not exempt from the "dubious ownership" check, except through `sudo` (`SUDO_UID`) (on a card in 321).
+- `git merge --verify-signatures` checks only the tip of the branch (on a card in 320).
+- `git rebase -S` on a branch already up to date signs nothing without `--force-rebase` (on a card in 320).
+- In a sparse checkout, `git commit -a` silently leaves out a modified file outside the cone, although `git status`
+  shows it; `git sparse-checkout set` deletes ignored files without a warning (on cards in 323).
+- The manual of `core.fsmonitor` still gives Windows and macOS only; the daemon works on Linux since 2.55 (on a card
+  in 324).
+- The timings on the cards of 324 come from an artificial history of 60,000 commits.
+- Not tested: X.509 signatures, forges (verified badges, branch protection, scanning for secrets), the background
+  maintenance of Scalar (no scheduler in the lab), Windows and macOS, the build systems' own depth settings.
