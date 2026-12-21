@@ -19,8 +19,8 @@ Flashcards > Nutrition
 ```
 
 Nutrition would then be full, with 5 children. If the content includes the chemistry
-and metabolism of fatty acids (beta-oxidation, synthesis), that part belongs under
-`Biochemistry` instead, with links between the two.
+and metabolism of fatty acids (beta-oxidation, synthesis), that part goes in a
+biochemistry deck under `Fatty acids`, linked with the diet and supplements decks.
 
 ## Candidate decks
 
@@ -61,7 +61,7 @@ decks 2 to 5) if the content grows.
 1. **Scope:** omega-3 supplements only (decks 3 to 5), or fatty acids in nutrition as a whole
    (decks 1 to 6)?
 2. **Biochemistry:** include the metabolism of fatty acids (beta-oxidation, synthesis, eicosanoid
-   pathways) under `Biochemistry`, or leave it out for now?
+   pathways) in a biochemistry deck under `Fatty acids`, or leave it out for now?
 3. **Other fat-related supplements:** MCT oil, conjugated linoleic acid (CLA), evening primrose
    oil (GLA): in or out?
 4. **Depth:** the most well-known facts first, as for vitamins and minerals, or B12-level depth
