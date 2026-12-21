@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 12 of 17 done (53 decks, 530 cards). Next: batch 13, multiple trees and projects.** Start each batch only when the user asks for it.
+Status: **batches 1 to 13 of 17 done (57 decks, 570 cards). Next: batch 14, security and large repositories.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 12 done |
+| 4 | Batches 1 to 17 | batches 1 to 13 done |
 
 ## Sources
 
@@ -109,8 +109,8 @@ Git
 
 Left out: CVS, Arch and quilt interfaces, `gitk`, `git gui`, gitweb, and contributing to Git itself.
 
-**Existing cards.** Deck 36 "Managing C++ dependencies" has three submodule cards (251, 252, 253).
-In batch 13 they move to "Submodule basics", and deck 36, left with 7 cards, links to it.
+**Existing cards.** Deck 36 "Managing C++ dependencies" had three submodule cards (251, 252, 253).
+In batch 13 they moved to "Submodule basics", and deck 36, left with 7 cards, links to it.
 
 ## Batches
 
@@ -397,15 +397,15 @@ per deck for `node bin/fc.js create_node --json @file`.
 | 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | |
 | 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | |
 | 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 264 to 58 |
-| 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | links to add when the decks exist: 268 to 57 |
+| 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | |
 | 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 275 to 66 |
 | 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | |
 | 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | links to add when the decks exist: 287 to 59 |
 | 9 | 36–38 | done 2026-12-21 | decks 289, 290, 291; category Finding bugs and lost work 288 | links to add when the decks exist: 291 to 72 and 74 |
 | 10 | 39–43 | done 2026-12-21 | decks 294, 295, 296, 297, 298; categories Workflows 292, Patches and email 293 | links to add when the decks exist: 298 to 58 |
 | 11 | 44–47 | done 2026-12-21 | decks 300, 301, 302, 303; category Transports and servers 299 | links to add when the decks exist: 302 to 59 |
-| 12 | 48–53 | done 2026-12-21 | decks 307, 308, 309, 310, 311, 312; categories Customization and scale 304, Configuration 305, Hooks and attributes 306 | links to add when the decks exist: 307 to 54 and 59; 311 to 62 |
-| 13 | 54–57 | not started | | |
+| 12 | 48–53 | done 2026-12-21 | decks 307, 308, 309, 310, 311, 312; categories Customization and scale 304, Configuration 305, Hooks and attributes 306 | links to add when the decks exist: 307 to 59; 311 to 62 |
+| 13 | 54–57 | done 2026-12-21 | decks 314, 315, 316, 317; category Multiple trees and projects 313 | cards 251, 252, 253 moved from deck 36 to 315 |
 | 14 | 58–62 | not started | | |
 | 15 | 63–68 | not started | | |
 | 16 | 69–74 | not started | | |
@@ -564,3 +564,17 @@ Surprises, documentation errors and claims left untested, by batch.
 - LFS tested with a store on the local disk, not a server.
 - Not tested: graphical editors (`code --wait`), Windows and macOS (simulated with `core.autocrlf` and `eol`), the
   attributes and protected branches of the forges, `docx2txt` and `exiftool` (a script stood in for them).
+
+**Batch 13**
+
+- `git worktree remove` deletes ignored files without a warning, while an untracked file makes it refuse (on a
+  card in 314).
+- Rebasing a branch that contains a `git subtree add --squash` puts the files of the library at the root of the
+  project; merging it with a squash makes later `git subtree pull --squash` fail (on cards in 317).
+- `git log --follow` goes through a subtree merge made without `--squash` (on a card in 317).
+- `git rm --cached` on an embedded repository just added, as Git's own hint advises, refuses without `-f`;
+  `git restore --staged` works (on a card in 316).
+- `push.recurseSubmodules on-demand` does not repair a commit already pushed without its submodule.
+- Submodules by local path are refused by default ("transport 'file' not allowed"): the tests set
+  `GIT_ALLOW_PROTOCOL`. For batch 14.
+- Not tested: submodules on forges (forks, access rights), the packaging of `git subtree` by the distributions.
