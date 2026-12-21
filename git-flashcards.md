@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 7 of 17 done (30 decks, 300 cards). Next: batch 8, rewriting history.** Start each batch only when the user asks for it.
+Status: **batches 1 to 8 of 17 done (35 decks, 350 cards). Next: batch 9, finding bugs and lost work.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 7 done |
+| 4 | Batches 1 to 17 | batches 1 to 8 done |
 
 ## Sources
 
@@ -393,14 +393,14 @@ per deck for `node bin/fc.js create_node --json @file`.
 
 | batch | decks | state | ids | notes |
 |---|---|---|---|---|
-| 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 248 to 31 and 35; 244 to 46 and 48; 243 to 63 |
-| 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | links to add when the decks exist: 249 to 35; 253 to 53 (252 to 27 done in batch 7) |
-| 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | links to add when the decks exist: 255, 256 and 258 to 38; 256 to 32 |
+| 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 244 to 46 and 48; 243 to 63 |
+| 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | links to add when the decks exist: 253 to 53 |
+| 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | links to add when the decks exist: 255, 256 and 258 to 38 |
 | 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 261 to 38; 264 to 58 |
-| 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | links to add when the decks exist: 267 to 31; 269 to 31; 268 to 57 |
-| 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 273 to 31; 274 to 31 and 51; 275 to 41 and 66 |
-| 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | links to add when the decks exist: 277 to 38; 278 to 34; 279 to 31; 281 to 36 and 37 |
-| 8 | 31–35 | not started | | |
+| 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | links to add when the decks exist: 268 to 57 |
+| 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 274 to 51; 275 to 41 and 66 |
+| 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | links to add when the decks exist: 277 to 38; 281 to 36 and 37 |
+| 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | links to add when the decks exist: 283 and 284 to 38; 286 to 40; 287 to 59 |
 | 9 | 36–38 | not started | | |
 | 10 | 39–43 | not started | | |
 | 11 | 44–47 | not started | | |
@@ -485,3 +485,16 @@ Surprises, documentation errors and claims left untested, by batch.
   `--first-parent` (on a card in 281).
 - `git config set`, used on the cards, does not exist in Git 2.43.
 - Not tested: the quoting rules of shells other than bash (`^` in zsh or the Windows prompt).
+
+**Batch 8**
+
+- `git rebase --rebase-merges` silently loses a file added by hand in a merge that had no conflict (on a
+  card in 285); the man page says that manual amendments must be re-applied, not that nothing warns.
+- `rebase.autoSquash` acts only on `git rebase -i`, while the option `--autosquash` works without `-i`
+  since 2.44; in 2.43 it is ignored without a message (on a card in 285).
+- After a cherry-pick, merging the original branch conflicts if that branch changed the same lines again
+  (on a card in 286).
+- A secret removed with `filter-repo` came back when a colleague merged and pushed from an old clone (on
+  a card in 287). `filter-repo` leaves `refs/replace/` entries, so the old hashes still resolve locally.
+- `git replay --advance` on the checked-out branch moves it without updating the files.
+- Not tested: how long servers and forges keep the old commits, the speed of `filter-branch`.
