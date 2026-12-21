@@ -3,7 +3,7 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 6 of 17 done (25 decks, 250 cards).** Start each batch only when the user asks for it.
+Status: **batches 1 to 6 of 17 done (25 decks, 250 cards). Next: batch 7, exploring history.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
@@ -381,8 +381,13 @@ reading and testing. If a scope needs more than 10 cards, tell the user before a
    deck of a later batch waits: note it in the progress table, and add it in the batch that creates
    that deck.
 4. **Check**: `fc_check` without problem or warning, every command quoted on a card run as written.
-5. **Record** in the table below, then report the decks to the user. Wait for the user before the
+5. **Record** in the table below, update the "Status" line at the top (batches done, next batch), add
+   the links that were waiting for the new decks ("Progress" table), then report the decks to the user. Wait for the user before the
    next batch.
+
+Earlier batches are the model: `work/git/tests/batch-NN/` has their test scripts (`1.sh`, ...), the
+results (`.out`), and `cards.py`, which holds the cards, checks their lengths and writes one JSON file
+per deck for `node bin/fc.js create_node --json @file`.
 
 ## Progress
 
