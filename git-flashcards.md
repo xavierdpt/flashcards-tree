@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 6 of 17 done (25 decks, 250 cards). Next: batch 7, exploring history.** Start each batch only when the user asks for it.
+Status: **batches 1 to 7 of 17 done (30 decks, 300 cards). Next: batch 8, rewriting history.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 6 done |
+| 4 | Batches 1 to 17 | batches 1 to 7 done |
 
 ## Sources
 
@@ -394,12 +394,12 @@ per deck for `node bin/fc.js create_node --json @file`.
 | batch | decks | state | ids | notes |
 |---|---|---|---|---|
 | 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 248 to 31 and 35; 244 to 46 and 48; 243 to 63 |
-| 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | links to add when the decks exist: 249 to 35; 252 to 27; 253 to 53 |
+| 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | links to add when the decks exist: 249 to 35; 253 to 53 (252 to 27 done in batch 7) |
 | 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | links to add when the decks exist: 255, 256 and 258 to 38; 256 to 32 |
 | 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 261 to 38; 264 to 58 |
 | 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | links to add when the decks exist: 267 to 31; 269 to 31; 268 to 57 |
 | 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 273 to 31; 274 to 31 and 51; 275 to 41 and 66 |
-| 7 | 26–30 | not started | | |
+| 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | links to add when the decks exist: 277 to 38; 278 to 34; 279 to 31; 281 to 36 and 37 |
 | 8 | 31–35 | not started | | |
 | 9 | 36–38 | not started | | |
 | 10 | 39–43 | not started | | |
@@ -472,3 +472,16 @@ Surprises, documentation errors and claims left untested, by batch.
 - Tested with local bare repositories, not over SSH or HTTP (batch 11 does it).
 - Not tested: the references that GitHub and GitLab publish for pull requests (simulated with
   `update-ref`), and protected branches.
+
+**Batch 7**
+
+- `--since=<date>` without a time takes the current time of day, not midnight (on a card in 280); the
+  man page only says that `today` means midnight.
+- `git show main@{yesterday}` in a clone made today warns that the log is too short and gives the
+  oldest entry; `main@{1}` fails there.
+- `git shortlog` without a revision reads its standard input when this is not a terminal: in a test
+  script, it swallowed the rest of the script (on a card in 279).
+- `git log -S` finds a text added while committing a merge only with `-m`, `--diff-merges` or
+  `--first-parent` (on a card in 281).
+- `git config set`, used on the cards, does not exist in Git 2.43.
+- Not tested: the quoting rules of shells other than bash (`^` in zsh or the Windows prompt).
