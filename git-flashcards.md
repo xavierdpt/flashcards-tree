@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 8 of 17 done (35 decks, 350 cards). Next: batch 9, finding bugs and lost work.** Start each batch only when the user asks for it.
+Status: **batches 1 to 9 of 17 done (38 decks, 380 cards). Next: batch 10, workflows and patches.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 8 done |
+| 4 | Batches 1 to 17 | batches 1 to 9 done |
 
 ## Sources
 
@@ -395,13 +395,13 @@ per deck for `node bin/fc.js create_node --json @file`.
 |---|---|---|---|---|
 | 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 244 to 46 and 48; 243 to 63 |
 | 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | links to add when the decks exist: 253 to 53 |
-| 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | links to add when the decks exist: 255, 256 and 258 to 38 |
-| 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 261 to 38; 264 to 58 |
+| 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | |
+| 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 264 to 58 |
 | 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | links to add when the decks exist: 268 to 57 |
 | 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 274 to 51; 275 to 41 and 66 |
-| 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | links to add when the decks exist: 277 to 38; 281 to 36 and 37 |
-| 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | links to add when the decks exist: 283 and 284 to 38; 286 to 40; 287 to 59 |
-| 9 | 36–38 | not started | | |
+| 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | |
+| 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | links to add when the decks exist: 286 to 40; 287 to 59 |
+| 9 | 36–38 | done 2026-12-21 | decks 289, 290, 291; category Finding bugs and lost work 288 | links to add when the decks exist: 291 to 72 and 74 |
 | 10 | 39–43 | not started | | |
 | 11 | 44–47 | not started | | |
 | 12 | 48–53 | not started | | |
@@ -498,3 +498,18 @@ Surprises, documentation errors and claims left untested, by batch.
   a card in 287). `filter-repo` leaves `refs/replace/` entries, so the old hashes still resolve locally.
 - `git replay --advance` on the checked-out branch moves it without updating the files.
 - Not tested: how long servers and forges keep the old commits, the speed of `filter-branch`.
+
+**Batch 9**
+
+- **Git 2.56.1 does not follow its manual on the expiry of the reflog.** The manual gives 90 days, and 30
+  for unreachable commits; `reflog.h` has the two defaults swapped, so every entry goes after 30 days,
+  reachable or not. Git 2.43 follows the manual, and so does 2.56.1 if `gc.reflogExpire` is set. The
+  card in 291 gives 30 days for lost commits, true in both cases. To check again with a newer version, and in
+  batch 16.
+- Git 2.56 prints "is the first 'bad' commit", with quotes: a script that looks for "first bad commit"
+  misses it.
+- `git blame` fails when the file named by `blame.ignoreRevsFile` does not exist (on a card in 289).
+- In `git bisect run`, a script that does not exist gives 127, taken for "bad" at first; Git then checks
+  the good commit and stops with "bogus exit code 127 for 'good' revision" (case on a card in 290).
+- A wrong "good" at the start of a bisection gives a wrong commit without any warning.
+- Not tested: the graphical `git bisect visualize`, the start of `gc` by itself.
