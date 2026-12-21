@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 9 of 17 done (38 decks, 380 cards). Next: batch 10, workflows and patches.** Start each batch only when the user asks for it.
+Status: **batches 1 to 10 of 17 done (43 decks, 430 cards). Next: batch 11, transports, servers, offline transfer.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 9 done |
+| 4 | Batches 1 to 17 | batches 1 to 10 done |
 
 ## Sources
 
@@ -398,11 +398,11 @@ per deck for `node bin/fc.js create_node --json @file`.
 | 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | |
 | 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 264 to 58 |
 | 5 | 18–21 | done 2026-12-21 | decks 266, 267, 268, 269; category Merging 265 | links to add when the decks exist: 268 to 57 |
-| 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 274 to 51; 275 to 41 and 66 |
+| 6 | 22–25 | done 2026-12-21 | decks 272, 273, 274, 275; categories Collaboration 270, Remotes 271 | links to add when the decks exist: 274 to 51; 275 to 66 |
 | 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | |
-| 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | links to add when the decks exist: 286 to 40; 287 to 59 |
+| 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | links to add when the decks exist: 287 to 59 |
 | 9 | 36–38 | done 2026-12-21 | decks 289, 290, 291; category Finding bugs and lost work 288 | links to add when the decks exist: 291 to 72 and 74 |
-| 10 | 39–43 | not started | | |
+| 10 | 39–43 | done 2026-12-21 | decks 294, 295, 296, 297, 298; categories Workflows 292, Patches and email 293 | links to add when the decks exist: 297 to 47; 298 to 58 |
 | 11 | 44–47 | not started | | |
 | 12 | 48–53 | not started | | |
 | 13 | 54–57 | not started | | |
@@ -513,3 +513,17 @@ Surprises, documentation errors and claims left untested, by batch.
   the good commit and stops with "bogus exit code 127 for 'good' revision" (case on a card in 290).
 - A wrong "good" at the start of a bisection gives a wrong commit without any warning.
 - Not tested: the graphical `git bisect visualize`, the start of `gc` by itself.
+
+**Batch 10**
+
+- `git apply` run from a subfolder silently ignores the files outside it and exits with 0, even with
+  `--check` (on a card in 297).
+- With `remote.pushDefault` set to the fork, `git push` works with the default `push.default`, although the
+  branch and its upstream have different names (on a card in 294).
+- `git range-diff` shows a small commit that was modified as deleted and added (on a card in 298).
+- After a squash merge, `git rebase main` often drops the old commits by itself, when each one becomes
+  empty; `--onto` is the way that always works (on a card in 296).
+- Tested only with `send-email --dry-run`: no mail server in the lab.
+- Not tested, from general knowledge: how the forges display a pull request, their merge buttons
+  (reproduced locally with the equivalent commands), the organisation of the Linux kernel, Git flow and
+  trunk-based development.
