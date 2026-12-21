@@ -3,14 +3,14 @@
 Goal: teach Git from daily use to internals, from its own documentation, with the behaviour the
 cards describe tested in a real Git.
 
-Status: **batches 1 to 10 of 17 done (43 decks, 430 cards). Next: batch 11, transports, servers, offline transfer.** Start each batch only when the user asks for it.
+Status: **batches 1 to 11 of 17 done (47 decks, 470 cards). Next: batch 12, configuration, hooks, attributes.** Start each batch only when the user asks for it.
 
 | step | content | state |
 |---|---|---|
 | 1 | Gather the documentation and the sources, set up the test lab | done 2026-12-21 |
 | 2 | Themes and subthemes | agreed 2026-12-21 |
 | 3 | Decks and batches | agreed 2026-12-21 |
-| 4 | Batches 1 to 17 | batches 1 to 10 done |
+| 4 | Batches 1 to 17 | batches 1 to 11 done |
 
 ## Sources
 
@@ -393,7 +393,7 @@ per deck for `node bin/fc.js create_node --json @file`.
 
 | batch | decks | state | ids | notes |
 |---|---|---|---|---|
-| 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 244 to 46 and 48; 243 to 63 |
+| 1 | 1–5 | done 2026-12-21 | decks 243, 244, 246, 247, 248; categories Git 241, Everyday work 242, Recording changes 245 | links to add when the decks exist: 244 to 48; 243 to 63 |
 | 2 | 6–9 | done 2026-12-21 | decks 249, 250, 252, 253; category Comparing changes 251 | links to add when the decks exist: 253 to 53 |
 | 3 | 10–13 | done 2026-12-21 | decks 255, 256, 257, 258; category Undoing changes 254 | |
 | 4 | 14–17 | done 2026-12-21 | decks 261, 262, 263, 264; categories Branches and history 259, Branches and tags 260 | links to add when the decks exist: 264 to 58 |
@@ -402,8 +402,8 @@ per deck for `node bin/fc.js create_node --json @file`.
 | 7 | 26–30 | done 2026-12-21 | decks 277, 278, 279, 280, 281; category Exploring history 276 | |
 | 8 | 31–35 | done 2026-12-21 | decks 283, 284, 285, 286, 287; category Rewriting history 282 | links to add when the decks exist: 287 to 59 |
 | 9 | 36–38 | done 2026-12-21 | decks 289, 290, 291; category Finding bugs and lost work 288 | links to add when the decks exist: 291 to 72 and 74 |
-| 10 | 39–43 | done 2026-12-21 | decks 294, 295, 296, 297, 298; categories Workflows 292, Patches and email 293 | links to add when the decks exist: 297 to 47; 298 to 58 |
-| 11 | 44–47 | not started | | |
+| 10 | 39–43 | done 2026-12-21 | decks 294, 295, 296, 297, 298; categories Workflows 292, Patches and email 293 | links to add when the decks exist: 298 to 58 |
+| 11 | 44–47 | done 2026-12-21 | decks 300, 301, 302, 303; category Transports and servers 299 | links to add when the decks exist: 300 to 48; 302 to 51 and 59; 303 to 53 |
 | 12 | 48–53 | not started | | |
 | 13 | 54–57 | not started | | |
 | 14 | 58–62 | not started | | |
@@ -527,3 +527,21 @@ Surprises, documentation errors and claims left untested, by batch.
 - Not tested, from general knowledge: how the forges display a pull request, their merge buttons
   (reproduced locally with the equivalent commands), the organisation of the Linux kernel, Git flow and
   trunk-based development.
+
+**Batch 11**
+
+- In a repository owned by another user, over SSH, 2.56.1 accepts a fetch and refuses a push ("dubious
+  ownership"), even with `--shared=group` (on a card in 302). `git archive --remote` is refused too.
+- `git init --shared` also sets `receive.denyNonFastForwards`, as its manual says, but not `receive.denyDeletes`
+  (on a card in 302).
+- When the remote `HEAD` designates a missing branch, a clone still checks out the branch named by the
+  client's `init.defaultBranch`, if it exists; otherwise it warns and leaves an empty working tree (on cards
+  in 302 and 303). The same goes for a bundle without `HEAD`.
+- `git bundle create --all` includes `HEAD` and the latest stash, although the manual says that the stash is
+  left out; a clone does not bring it back, a mirror clone does (on a card in 303).
+- When a stored password is refused, the command fails and the helper erases it; only the next command asks
+  again (on a card in 301).
+- With a key in the agent, `ssh -i <other key>` without `IdentitiesOnly` used the agent's key (on a card in 301).
+- `git-shell` does not prevent SSH port forwarding (on a card in 302).
+- Not tested: the forges themselves (tokens, one `git` account, repositories created by a push), the system
+  credential helpers and OAuth, HTTPS certificates, `unzip -z`.
