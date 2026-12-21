@@ -7,17 +7,18 @@ before writing. When we start, the cards will be written and checked the same wa
 
 ## Where it would go
 
-Fatty acids are not vitamins or minerals, so they don't belong under "Vitamin and mineral
-supplements". Proposed placement, once `supplements.md` is in the tree:
+Fatty acids are neither vitamins nor minerals, so they get their own category under Nutrition:
 
 ```
 Flashcards > Nutrition
-├── Vitamin B12
-├── Vitamin and mineral supplements
+├── Supplement forms and absorption
+├── Interactions of supplements with nutrients and drugs
+├── Minerals
+├── Vitamins
 └── Fatty acids                     (new category)
 ```
 
-Nutrition would then have 3 children, with room for 2 more. If the content includes the chemistry
+Nutrition would then be full, with 5 children. If the content includes the chemistry
 and metabolism of fatty acids (beta-oxidation, synthesis), that part belongs under
 `Biochemistry` instead, with links between the two.
 
