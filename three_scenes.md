@@ -51,6 +51,11 @@ export default function build({ THREE, text }) {
 Keep it like the other images: few elements, short labels readable at a phone's width (330 px),
 the same colours, captions of one or two lines in the card's language, five steps or so.
 
+**Staging.** One action per step. Keep the camera still while something moves, on the side that the
+moving part faces: move it only to show another side, in a step of its own. Nothing appears from
+nowhere (a new part arrives, or fades in). Show what holds the object together, even when it was done
+before the first step. Look at positions between the steps too, not only at the steps.
+
 ## What the player does
 
 three.js is loaded once per page, the first time a scene comes on screen, so other cards cost
