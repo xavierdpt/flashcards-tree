@@ -202,11 +202,14 @@ export function editClose(fc, { discard = false, allowDelete = false } = {}) {
         }
         n.parsed.cards.forEach((c, pos) => {
           if (c.id == null) {
-            report.cards_created.push(Number(ins.run(n.id, pos, c.question, c.short_answer, c.explanation).lastInsertRowid));
+            const id = Number(ins.run(n.id, pos, c.question, c.short_answer, c.explanation).lastInsertRowid);
+            fc.setQuestionText(id, c.question_text ?? ''); // no section: automatic
+            report.cards_created.push(id);
             return;
           }
           if (owner.get(c.id) !== n.id) report.cards_moved.push({ id: c.id, from: owner.get(c.id), to: n.id });
           upd.run(n.id, pos, c.question, c.short_answer, c.explanation, c.question, c.short_answer, c.explanation, c.id);
+          fc.setQuestionText(c.id, c.question_text ?? ''); // no section: automatic
         });
         report.updated.push({ id: n.id, title: n.title, ...(n.kind === 'deck' ? { card_count: n.parsed.cards.length } : {}) });
       }

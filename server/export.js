@@ -5,6 +5,8 @@
 //   references.html           every cited source (references.md), with the cards citing it, their
 //                             stance and justification; linked from the header and from the cards
 //   data/tree.json            the outline of the tree: every node, with its card count, no cards
+//   data/search.json          the search index: the outline and the question of every card, loaded by
+//                             the first search of a page
 //   data/decks/<id>.json      the cards of a deck, rendered to HTML: the only copy of the cards
 //                             on the site, loaded on demand by deck pages and the game
 //   assets/style.css          the knowledge-tree-base palette (server/site/style.css)
@@ -12,6 +14,7 @@
 //   assets/labels.js          shared/labels.js, the interface words by language
 //   assets/card-view.js       builds a card (question, reveals, answer, explanation) from its JSON
 //   assets/deck.js            deck pages: loads the deck's JSON, one card at a time
+//   assets/search.js          the card search of the category and deck pages
 //   assets/game-logic.js      the rules of the game, without the DOM (tested in test/game.test.js)
 //   assets/game.js            the game's screens
 //   .nojekyll                 GitHub Pages serves the files as they are
@@ -24,6 +27,7 @@
 // the question, one click reveals the short answer, another the explanation. The cards are
 // fetched from data/decks/<id>.json, so the site needs JavaScript and an HTTP server (not file://)
 // to show them.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,6 +75,43 @@ ${body}
 `;
 }
 
+/** The search index (data/search.json): the nodes, and every card in tree order with its question,
+ * and its question_text when it is handwritten or the question has maths (otherwise the page gets the
+ * same text from the HTML, and the index stays small). */
+function searchIndex(fc, nodes, rootId, href) {
+  const cards = [];
+  const visit = (node) => {
+    if (node.kind === 'category') for (const c of node.children) visit(nodes.get(c.id));
+    else {
+      for (const c of fc.cardsOf(node.id)) {
+        cards.push({
+          id: c.id, deck: node.id, question: renderMarkdown(c.question).trim(),
+          ...(c.question_text_custom || hasMath(c.question) ? { text: c.question_text } : {}),
+          ...(Object.keys(SLOTS).some((slot) => fc.readImage(c.id, slot)) ? { image: true } : {}),
+          ...(fc.readScene(c.id) ? { scene: true } : {}),
+        });
+      }
+    }
+  };
+  visit(nodes.get(rootId));
+  return {
+    nodes: [...nodes.values()].map((n) => ({ id: n.id, title: n.title, parent: n.parent_id ?? null, lang: n.lang, page: href(n.id) })),
+    cards,
+  };
+}
+
+/** The search form of a node's page; data-bytes is the size of the index, for the progress bar. */
+function searchForm(node, L, index) {
+  return `<form class="search" role="search" data-node="${node.id}" data-src="data/search.json?v=${index.version}" data-bytes="${index.bytes}" data-mathjax="${MATHJAX_URL}">
+<input type="search" aria-label="${esc(L.searchIn)} ${esc(node.title)}" placeholder="${esc(L.searchIn)} ${esc(node.title)}">
+<label><input type="checkbox"> ${esc(L.searchMedia)}</label>
+<button type="submit" class="btn primary">${esc(L.search)}</button>
+</form>
+<div class="search-loading" hidden><progress max="1" value="0" aria-label="${esc(L.searchLoading)}"></progress><span class="muted">${esc(L.searchLoading)} <span data-percent></span></span></div>
+<p class="search-status muted" role="status"></p>
+<div class="search-results"></div>`;
+}
+
 /** Write the site into `dir` (created; must be empty if it exists). */
 export function exportSite(fc, dir, { now = new Date() } = {}) {
   const root = fc.root();
@@ -102,6 +143,10 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       });
     }
   }
+  const searchJson = JSON.stringify(searchIndex(fc, nodes, root.id, href));
+  const search = { bytes: Buffer.byteLength(searchJson), version: createHash('sha256').update(searchJson).digest('hex').slice(0, 10) };
+  fs.mkdirSync(path.join(target, 'data'), { recursive: true });
+  fs.writeFileSync(path.join(target, 'data', 'search.json'), searchJson);
   const stanceOrder = { supports: 0, nuances: 1, contradicts: 2 };
 
   for (const node of nodes.values()) {
@@ -118,6 +163,8 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       parts.push(`<div class="tags">${node.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>`);
     }
     if (node.description) parts.push(`<div class="description">${renderMarkdown(node.description)}</div>`);
+
+    parts.push(searchForm(node, L, search));
 
     if (node.kind === 'category') {
       if (!node.children.length) parts.push(`<p class="muted">${esc(L.emptyCategory)}</p>`);
@@ -191,7 +238,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
 
     fs.writeFileSync(path.join(target, href(node.id)), page({
       lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: cardMath || texts.some(hasMath),
-      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'card-view.js', 'deck.js'] : [], refs,
+      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'card-view.js', 'deck.js', 'search.js'] : ['labels.js', 'search.js'], refs,
     }));
   }
 
@@ -226,7 +273,6 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       page: href(n.id),
     })),
   };
-  fs.mkdirSync(path.join(target, 'data'), { recursive: true });
   fs.writeFileSync(path.join(target, 'data', 'tree.json'), JSON.stringify(tree));
   fs.writeFileSync(path.join(target, 'game.html'), page({
     lang: 'en', title: 'Game', siteTitle: root.title, math: true, refs,
@@ -236,7 +282,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
 <noscript><p class="muted">The game needs JavaScript.</p></noscript>`,
   }));
 
-  for (const f of ['style.css', 'card-view.js', 'deck.js', 'game-logic.js', 'game.js']) {
+  for (const f of ['style.css', 'card-view.js', 'deck.js', 'search.js', 'game-logic.js', 'game.js']) {
     fs.copyFileSync(path.join(HERE, 'site', f), path.join(target, 'assets', f));
   }
   if (sceneTotal) {

@@ -8,6 +8,7 @@ export const MAX_CARDS = 15;         // hard limit of cards per deck
 export const TARGET_CARDS = 10;      // recommended deck size
 export const MIN_CARDS_WARN = 5;     // check() warns below MIN_CARDS_WARN or above TARGET_CARDS
 export const MAX_QUESTION = 300;     // characters, TeX included
+export const MAX_QUESTION_TEXT = 600; // handwritten plain-text version of the question, for search
 export const MAX_ANSWER = 300;
 export const MAX_EXPLANATION = 2000;
 export const DEFAULT_LANG = 'en';

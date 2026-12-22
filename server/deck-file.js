@@ -11,6 +11,10 @@
 //
 //   What is $\int_0^1 x\,dx$?
 //
+//   ### Question text     <- only for a handwritten plain-text version of the question (search);
+//                            without this section, it is made from the question
+//   integral of x from 0 to 1
+//
 //   ### Short answer
 //
 //   $\frac12$
@@ -19,23 +23,25 @@
 //
 //   (may be empty)
 //
-// The three "###" headings are required in every card, in this order. Field values are trimmed.
+// The three other "###" headings are required in every card, in this order. Field values are trimmed.
 
 export const CARD_HEADING = /^## Card (\d+|new)[ \t]*$/;
 const FIELD_HEADINGS = [
   ['question', '### Question'],
+  ['question_text', '### Question text'], // optional
   ['short_answer', '### Short answer'],
   ['explanation', '### Explanation'],
 ];
 
 export function serializeNode(node, cards = []) {
   const parts = [];
+  const shown = (c) => FIELD_HEADINGS.filter(([f]) => f !== 'question_text' || c.question_text_custom);
   if (node.description) parts.push(node.description.trimEnd());
   if (node.kind === 'deck') {
     for (const c of cards) {
       parts.push([
         `## Card ${c.id}`,
-        ...FIELD_HEADINGS.flatMap(([f, h]) => [h, c[f]?.trim() || null]).filter((x) => x !== null),
+        ...shown(c).flatMap(([f, h]) => [h, c[f]?.trim() || null]).filter((x) => x !== null),
       ].join('\n\n'));
     }
   }
@@ -43,7 +49,7 @@ export function serializeNode(node, cards = []) {
 }
 
 /**
- * Parse a node file. Returns { description, cards: [{id|null, question, short_answer,
+ * Parse a node file. Returns { description, cards: [{id|null, question, question_text?, short_answer,
  * explanation}], errors: [string] }. kind 'category' accepts no card sections.
  */
 export function parseNodeFile(text, kind) {
@@ -70,14 +76,15 @@ export function parseNodeFile(text, kind) {
     const body = lines.slice(start + 1, end);
     const where = `card at line ${start + 1} (## Card ${id})`;
     const card = { id: id === 'new' ? null : Number(id), line: start + 1 };
-    const pos = FIELD_HEADINGS.map(([, h]) => body.findIndex((l) => l.trimEnd() === h));
-    const dup = FIELD_HEADINGS.filter(([, h]) => body.filter((l) => l.trimEnd() === h).length > 1);
-    if (pos.some((p) => p < 0) || dup.length || !(pos[0] < pos[1] && pos[1] < pos[2])) {
-      errors.push(`${where}: needs the headings "### Question", "### Short answer" and "### Explanation", once each, in this order`);
+    const headings = FIELD_HEADINGS.filter(([f, h]) => f !== 'question_text' || body.some((l) => l.trimEnd() === h));
+    const pos = headings.map(([, h]) => body.findIndex((l) => l.trimEnd() === h));
+    const dup = headings.filter(([, h]) => body.filter((l) => l.trimEnd() === h).length > 1);
+    if (pos.some((p) => p < 0) || dup.length || pos.some((p, j) => j && p < pos[j - 1])) {
+      errors.push(`${where}: needs the headings "### Question", "### Short answer" and "### Explanation", once each, in this order (and optionally "### Question text" after the question)`);
       return card;
     }
     if (body.slice(0, pos[0]).some((l) => l.trim())) errors.push(`${where}: text before "### Question"`);
-    FIELD_HEADINGS.forEach(([f], j) => {
+    headings.forEach(([f], j) => {
       card[f] = body.slice(pos[j] + 1, pos[j + 1] ?? body.length).join('\n').trim();
     });
     return card;

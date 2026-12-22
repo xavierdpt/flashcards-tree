@@ -4,7 +4,7 @@
 // CLI only; the HTTP API (web UI) is read-only.
 import { z } from 'zod';
 import {
-  FcError, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_TAGS,
+  FcError, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT, MAX_TAGS,
   MIN_TAGS, TARGET_CARDS, DEFAULT_LANG, MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR,
   MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE, SOURCE_KINDS, STANCES, VERDICTS,
 } from './db.js';
@@ -15,10 +15,13 @@ import { exportSite } from './export.js';
 const id = z.number().int().positive();
 const tags = z.array(z.string()).min(MIN_TAGS).max(MAX_TAGS);
 const lang = z.string().describe(`language code, e.g. "${DEFAULT_LANG}", "fr"`);
+const questionText = z.string().optional().describe(`plain-text version of the question for the site's search, at most ${MAX_QUESTION_TEXT} ` +
+  'characters: only when the one made from the question would be poor; "" goes back to the automatic one');
 const card = z.object({
   question: z.string().describe(`at most ${MAX_QUESTION} characters, Markdown + $maths$`),
   short_answer: z.string().describe(`at most ${MAX_ANSWER} characters, Markdown + $maths$`),
   explanation: z.string().default('').describe(`at most ${MAX_EXPLANATION} characters, Markdown + $maths$ / $$display$$`),
+  question_text: questionText,
 });
 
 function refuseIfDumped(fc, ids, what) {
@@ -170,12 +173,13 @@ export const ops = {
 
   update_card: {
     write: true,
-    description: 'Change the question, short answer and/or explanation of one card. To change several ' +
+    description: 'Change the question, its plain-text version, short answer and/or explanation of one card. A ' +
+      'handwritten question_text is kept when the question changes: update it too. To change several ' +
       'cards, use an editing session.',
-    input: { id, question: z.string().optional(), short_answer: z.string().optional(), explanation: z.string().optional() },
+    input: { id, question: z.string().optional(), question_text: questionText, short_answer: z.string().optional(), explanation: z.string().optional() },
     run: (fc, a) => {
       refuseIfDumped(fc, deckOfCards(fc, [a.id]), 'changing its cards');
-      return fc.updateCard(a.id, { question: a.question, short_answer: a.short_answer, explanation: a.explanation });
+      return fc.updateCard(a.id, { question: a.question, question_text: a.question_text, short_answer: a.short_answer, explanation: a.explanation });
     },
   },
 

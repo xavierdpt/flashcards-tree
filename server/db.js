@@ -20,15 +20,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
+  DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
   MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
 } from './limits.js';
 import { sceneFile, sceneIds, sceneProblems, sceneTitle } from '../shared/scene.js';
+import { searchText } from '../shared/render.js';
 import { contentVersion, generatorFiles, imageIds, imageKey, imageKeys, imageTitle, parseImageKey, SLOTS, svgProblems } from '../shared/svg-image.js';
 
 export {
-  DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
+  DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
   MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
 };
@@ -51,6 +52,7 @@ export class FcError extends Error {
 
 export const CARD_FIELDS = {
   question: { max: MAX_QUESTION, code: 'QUESTION_TOO_LARGE', label: 'question', required: true },
+  question_text: { max: MAX_QUESTION_TEXT, code: 'QUESTION_TEXT_TOO_LARGE', label: 'question text', required: false },
   short_answer: { max: MAX_ANSWER, code: 'ANSWER_TOO_LARGE', label: 'short answer', required: true },
   explanation: { max: MAX_EXPLANATION, code: 'EXPLANATION_TOO_LARGE', label: 'explanation', required: false },
 };
@@ -100,7 +102,11 @@ CREATE TABLE IF NOT EXISTS cards (
   short_answer TEXT NOT NULL CHECK (length(trim(short_answer)) > 0),
   explanation  TEXT NOT NULL DEFAULT '',
   created_at   TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  -- the question as plain text, for the search of the site: made from the question
+  -- (searchText in shared/render.js), or written by hand when question_text_custom is 1
+  question_text        TEXT NOT NULL DEFAULT '',
+  question_text_custom INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS cards_deck ON cards(deck_id, position);
 
@@ -426,6 +432,7 @@ export class FlashcardsTree {
       : (process.env.FC_SCENE_DIR ?? (projectDb ? path.join(ROOT_DIR, 'scenes') : null));
     this._migrateCardsAutoincrement();
     this.db.exec(SCHEMA);
+    this._migrateQuestionText();
     // Re-create only the triggers whose SQL changed (a new limit): opening the database must not
     // write to it, or every open would leave the versioned file modified.
     const stored = this.db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = ?").pluck();
@@ -456,6 +463,33 @@ export class FlashcardsTree {
         ALTER TABLE cards_autoincrement RENAME TO cards;
         CREATE INDEX IF NOT EXISTS cards_deck ON cards(deck_id, position);`);
     });
+  }
+
+  /** Databases created before cards had a question_text: adds it, and fills it where it is empty. */
+  _migrateQuestionText() {
+    const hasColumn = () => this.db.pragma('table_info(cards)').some((c) => c.name === 'question_text');
+    if (hasColumn() && !this.db.prepare("SELECT 1 FROM cards WHERE question_text = '' LIMIT 1").get()) return;
+    this.tx(() => {
+      if (!hasColumn()) {
+        this.db.exec(`ALTER TABLE cards ADD COLUMN question_text TEXT NOT NULL DEFAULT '';
+          ALTER TABLE cards ADD COLUMN question_text_custom INTEGER NOT NULL DEFAULT 0;`);
+      }
+      for (const id of this.db.prepare("SELECT id FROM cards WHERE question_text = ''").pluck().all()) this.setQuestionText(id, '');
+    });
+  }
+
+  /**
+   * Store the plain-text version of a card's question, after any write of the question. `text`: a
+   * handwritten version, '' for the automatic one, undefined to keep a handwritten version if the
+   * card has one and otherwise make the automatic one again.
+   */
+  setQuestionText(id, text) {
+    const card = this.db.prepare('SELECT question, question_text_custom AS custom FROM cards WHERE id = ?').get(id);
+    if (text === undefined && card.custom) return;
+    const automatic = searchText(card.question) || card.question;
+    const custom = text && text !== automatic ? 1 : 0;
+    this.db.prepare('UPDATE cards SET question_text = ?, question_text_custom = ? WHERE id = ?')
+      .run(custom ? text : automatic, custom, id);
   }
 
   close() { this.db.close(); }
@@ -977,7 +1011,7 @@ export class FlashcardsTree {
 
   cardsOf(deckId) {
     return this.db.prepare(
-      'SELECT id, position, question, short_answer, explanation FROM cards WHERE deck_id = ? ORDER BY position, id')
+      'SELECT id, position, question, question_text, question_text_custom, short_answer, explanation FROM cards WHERE deck_id = ? ORDER BY position, id')
       .all(deckId);
   }
 
@@ -1065,8 +1099,9 @@ export class FlashcardsTree {
       const cites = this._citations(cardIds);
       const checks = this._factChecks();
       const noSource = this._noSource();
-      const cards = this.cardsOf(id).map((c) => ({
+      const cards = this.cardsOf(id).map(({ question_text: text, question_text_custom: custom, ...c }) => ({
         ...c,
+        ...(custom ? { question_text: text } : {}), // the automatic version says nothing more
         ...(keys.has(imageKey(c.id, 'question')) ? { question_image: `svg/${imageKey(c.id, 'question')}.svg` } : {}),
         ...(keys.has(imageKey(c.id, 'answer')) ? { answer_image: `svg/${imageKey(c.id, 'answer')}.svg` } : {}),
         ...(keys.has(imageKey(c.id)) ? { image: `svg/${c.id}.svg` } : {}),
@@ -1605,6 +1640,7 @@ export class FlashcardsTree {
         'INSERT INTO cards(deck_id, position, question, short_answer, explanation) VALUES (?, ?, ?, ?, ?)');
       let pos = this._nextCardPosition(deckId);
       const ids = cards.map((c) => Number(ins.run(deckId, pos++, c.question, c.short_answer, c.explanation ?? '').lastInsertRowid));
+      ids.forEach((id, i) => this.setQuestionText(id, cards[i].question_text));
       return { deck_id: deckId, added: ids, card_count: this.cardCount(deckId) };
     });
   }
@@ -1615,11 +1651,12 @@ export class FlashcardsTree {
       fields = trimCard(fields);
       checkCard(fields, { partial: true, what: `card ${id}` });
       for (const f of Object.keys(CARD_FIELDS)) {
-        if (fields[f] === undefined) continue;
+        if (fields[f] === undefined || f === 'question_text') continue;
         this.db.prepare(`UPDATE cards SET ${f} = ?, updated_at = datetime('now') WHERE id = ?`).run(fields[f], id);
       }
+      if (fields.question !== undefined || fields.question_text !== undefined) this.setQuestionText(id, fields.question_text);
       const { deck_id: deckId, ...card } = this.db.prepare(
-        'SELECT id, deck_id, position, question, short_answer, explanation FROM cards WHERE id = ?').get(id);
+        'SELECT id, deck_id, position, question, question_text, short_answer, explanation FROM cards WHERE id = ?').get(id);
       return { deck_id: deckId, card: { ...card } };
     });
   }
@@ -1749,6 +1786,11 @@ export class FlashcardsTree {
       WHERE length(question) > ${MAX_QUESTION} OR length(short_answer) > ${MAX_ANSWER} OR length(explanation) > ${MAX_EXPLANATION}`)) {
       problems.push(`card ${r.id}: a field is over its limit (question ${r.q}/${MAX_QUESTION}, ` +
         `short answer ${r.a}/${MAX_ANSWER}, explanation ${r.e}/${MAX_EXPLANATION})`);
+    }
+    for (const r of all('SELECT id, question, question_text FROM cards WHERE question_text_custom = 0')) {
+      if (r.question_text !== (searchText(r.question) || r.question)) {
+        problems.push(`card ${r.id}: its automatic question_text does not match its question: update_card with question_text "" makes it again`);
+      }
     }
     for (const r of all(`
       SELECT n.id, n.title, count(c.id) k FROM nodes n LEFT JOIN cards c ON c.deck_id = n.id

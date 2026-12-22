@@ -33,6 +33,7 @@ const walk = (parentId, depth) => {
     if (n.description) out.push('', n.description);
     for (const c of cards.all(n.id)) {
       out.push('', `- card ${c.id}`, `  Q: ${indent(c.question)}`, `  A: ${indent(c.short_answer)}`);
+      if (c.question_text_custom) out.push(`  T: ${indent(c.question_text)}`);
       if (c.explanation) out.push(`  E: ${indent(c.explanation)}`);
     }
     out.push('');

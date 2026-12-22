@@ -86,7 +86,7 @@ it, and `bin/node`, `bin/fc`, `bin/serve`, `bin/dev` and the MCP server go throu
 | backend | Node.js 26 + Express 5 | `server/index.js` (HTTP), `server/ops.js` (operations) |
 | database | SQLite via `better-sqlite3` 13 (FTS5 for full-text) | `server/db.js` (schema + rules), file `data/flashcards.db` |
 | editing sessions | files on disk | `server/edit-session.js`, `server/deck-file.js`, folder `data/edit/` |
-| static site | generated HTML + JSON data + CSS + small scripts (deck pages, game) | `server/export.js`, `server/site/` (`style.css`, `card-view.js`, `deck.js`, `game-logic.js`, `game.js`) |
+| static site | generated HTML + JSON data + CSS + small scripts (deck pages, search, game) | `server/export.js`, `server/site/` (`style.css`, `card-view.js`, `deck.js`, `search.js`, `game-logic.js`, `game.js`) |
 | publishing | git (temporary repository, force-push), on the host | `bin/publish` |
 | runtime | Docker | `docker/Dockerfile`, `bin/run` |
 | MCP server | `@modelcontextprotocol/sdk`, stdio | `mcp/server.js`, registered in `.mcp.json` as `flashcards-tree` |
@@ -127,6 +127,17 @@ the left / right arrow keys) move between the cards at any point, and Next on th
 back to the first. The address keeps the current card (`#card-<id>`). The cards need JavaScript,
 and the site must be served over HTTP: opened from `file://`, the browser refuses to load the
 JSON. To look at an export locally, run `python3 -m http.server` in its folder.
+
+Every category and deck page has a **search** (`server/site/search.js`, tested in
+`test/search.test.js`) over the questions of the cards in its subtree, with a filter for the cards
+that have an image or a 3D scene; searching from the home page covers the whole tree. The search
+looks in the plain-text version of each question, stored with the card (`cards.question_text`). It is
+made from the question (`searchText` in `shared/render.js`: `lambda`, `λ` and `x=-2` find `$\lambda$`
+and `$x = -2$`), or written by hand where that gives a poor text. The index of
+all the cards, `data/search.json`, is downloaded only by the first search made on a page. A progress
+bar follows the download, against the size of the index written in the page (GitHub Pages compresses
+the file, so its `Content-Length` cannot be used), and takes at least 3 seconds (`MIN_LOAD_MS`) so
+that it does not flash by.
 
 The **Game** button in the header opens `game.html`, a game for several players run by a game
 master (`server/site/game.js`, rules in `server/site/game-logic.js`, tested in

@@ -69,7 +69,7 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   assert.match(frPage, /<html lang="fr">/);
   assert.match(frPage, /data-prev>← Précédente<\/button>/);
   assert.match(frPage, /href="game.html">Jeu<\/a>/);
-  assert.doesNotMatch(frPage, /mathjax/);
+  assert.doesNotMatch(frPage, /<script[^>]*mathjax/); // loaded by the search only if a result needs it
   const frDeck = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'decks', `${ids.frDeck}.json`), 'utf8'));
   assert.deepEqual([frDeck.lang, frDeck.math, frDeck.cards[0].explanation], ['fr', false, '']);
 
@@ -90,7 +90,7 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   const index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   assert.match(index, /Generated on 2026-01-02/);
   assert.doesNotMatch(index, /deck.js/);
-  for (const f of ['style.css', 'card-view.js', 'deck.js', 'game-logic.js', 'game.js', 'labels.js', 'mathjax-config.js']) {
+  for (const f of ['style.css', 'card-view.js', 'deck.js', 'search.js', 'game-logic.js', 'game.js', 'labels.js', 'mathjax-config.js']) {
     assert.ok(fs.existsSync(path.join(dir, 'assets', f)), f);
   }
   assert.match(fs.readFileSync(path.join(dir, 'assets', 'mathjax-config.js'), 'utf8'), /processHtmlClass/);

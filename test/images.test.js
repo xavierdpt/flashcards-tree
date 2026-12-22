@@ -53,7 +53,7 @@ test('migration: an old cards table gets AUTOINCREMENT with the same ids, texts 
   // rebuild the table as it was before (plain INTEGER PRIMARY KEY)
   const db = new Database(file);
   db.exec(`PRAGMA foreign_keys = OFF; DROP TABLE card_no_image;
-    CREATE TABLE old AS SELECT * FROM cards; DROP TABLE cards;
+    CREATE TABLE old AS SELECT id, deck_id, position, question, short_answer, explanation, created_at, updated_at FROM cards; DROP TABLE cards;
     CREATE TABLE cards (id INTEGER PRIMARY KEY, deck_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE RESTRICT,
       position INTEGER NOT NULL DEFAULT 0, question TEXT NOT NULL, short_answer TEXT NOT NULL,
       explanation TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (datetime('now')),

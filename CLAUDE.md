@@ -39,6 +39,7 @@ database with raw SQL**: go through the MCP tools or `fc`.
 | A deck has **between 1 and 10 tags** (normalized to lowercase kebab-case, accents removed) | 1–10 | `INVALID_TAGS` |
 | A deck has **at most 15 cards**; the **target is 10** | 15 | `DECK_FULL` |
 | Card **question at most 300 characters**, **short answer at most 300**, **explanation at most 2000** (TeX included); question and short answer not empty | 300 / 300 / 2000 | `QUESTION_TOO_LARGE`, `ANSWER_TOO_LARGE`, `EXPLANATION_TOO_LARGE`, `INVALID_CARD` |
+| A card's handwritten **question text at most 600 characters** (optional, see "Question text") | 600 | `QUESTION_TEXT_TOO_LARGE` |
 | A node's **description is at most 2000 characters** | 2000 | `DESCRIPTION_TOO_LARGE` |
 | **Language**: English (`en`) by default. A node in another language L makes its **whole subtree** be in L: a node has its parent's language unless the parent is in English | — | `INVALID_LANG` |
 | A node can **link to any node that is not one of its ancestors** (nor itself) | — | `INVALID_LINK` |
@@ -110,6 +111,14 @@ content, no level with a single child unless more is coming in the same piece of
 
 How cards, descriptions, titles and tags are written is defined in `writing_style.md`. Follow it
 for every card and node you create or edit.
+
+**Question text.** Every card stores a plain-text version of its question (`question_text`), which the
+search of the site looks in. It is made automatically from the question, formulas included, and
+follows its changes. That is not always possible: when the automatic text would be poor (a heavy
+formula that people would name in words, a question that relies on its image), write
+`question_text` by hand, in the language of the card, with the words a reader would type. A
+handwritten text is never overwritten: when you change the question, update it too; setting it to
+`""` goes back to the automatic one. `fc_get_node` shows it only when it is handwritten.
 
 ## Card illustrations
 
@@ -231,10 +240,12 @@ card by card: use an editing session and edit the files with the file tools.
    - **reorder** the card sections;
    - **move a card to another deck** by moving its whole `## Card <id>` section to that deck's
      file (both decks must be dumped);
+   - **write the question text by hand** (see "Question text") in a `### Question text` section
+     between the question and the short answer; removing the section goes back to the automatic text;
    - **add a card** with a `## Card new` section (all three `###` headings, explanation may be
      empty);
    - **delete a card** by removing its section; this needs `allow_delete: true` at close.
-   Keep the `## Card <id>` lines and the three `###` headings as they are. Don't create or delete
+   Keep the `## Card <id>` lines and the three required `###` headings as they are. Don't create or delete
    `.md` files in the folder.
 4. `fc_edit_status` (optional): which files are modified, their card counts and their problems
    (format, limits).
@@ -389,16 +400,16 @@ permission prompt; the others ask.
 | `fc_list_tags` | `prefix?` | `[{tag, count}]`, most used first: the tag vocabulary of the decks |
 | `fc_find_nodes_by_tags` | `tags[]`, `min_match`=1, `partial`=false, `limit`=20 | deck summaries `{id, title, kind, lang, path, tags, card_count, score, matched_tags}`, best first |
 | `fc_search_text` | `query`, `limit`=20 | full-text hits on titles, descriptions and card fields, with `snippet`; card hits add `card_id`, `card_position` |
-| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, position, question, short_answer, explanation, image?, scene?, no_image?}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
+| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, position, question, question_text?, short_answer, explanation, image?, scene?, no_image?}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
 | `fc_get_tree` | `root_id?`, `depth?` | nested outline `{id, title, kind, lang, child_count \| tags + card_count, children}` |
-| `fc_create_node` | `parent_id` (omit only for the root), `kind` (`category` \| `deck`), `title`, `description`, `tags[]` (decks), `lang?`, `cards[{question, short_answer, explanation}]` (decks), `links[{to, note?}]` | the new node |
+| `fc_create_node` | `parent_id` (omit only for the root), `kind` (`category` \| `deck`), `title`, `description`, `tags[]` (decks), `lang?`, `cards[{question, short_answer, explanation, question_text?}]` (decks), `links[{to, note?}]` | the new node |
 | `fc_update_node` | `id`, `title?`, `description?`, `tags?` (decks; replaces the set), `lang?` | the updated node |
 | `fc_split_node` | `id`, `groups[{title, description, lang?, children[ids]}]`, `parent?{title?, description?}` | `{node, groups}` |
 | `fc_move_node` | `id`, `new_parent_id` | the moved node (subtree follows) |
 | `fc_add_link` / `fc_remove_link` | `from_id`, `to_id`, `note`="" | the link / `{removed: true}` |
 | `fc_delete_node` | `id` (no children, no cards) | `{deleted: id}` (its links are deleted too) |
-| `fc_add_cards` | `deck_id`, `cards[{question, short_answer, explanation}]` | `{deck_id, added[ids], card_count}`, appended at the end |
-| `fc_update_card` | `id`, `question?`, `short_answer?`, `explanation?` | `{deck_id, card}` |
+| `fc_add_cards` | `deck_id`, `cards[{question, short_answer, explanation, question_text?}]` | `{deck_id, added[ids], card_count}`, appended at the end |
+| `fc_update_card` | `id`, `question?`, `question_text?`, `short_answer?`, `explanation?` | `{deck_id, card}` |
 | `fc_delete_cards` | `ids[]` | `{deleted[], orphaned_images?[]}` (image files to delete, see `svg_images.md`) |
 | `fc_move_cards` | `ids[]`, `to`, `dry_run`=false | `{moved[], to, card_counts{deck: count}}`: appended to `to` in the order given |
 | `fc_order_cards` | `deck_id`, `ids[]` (every card of the deck once) | `{deck_id, order[]}` |

@@ -86,6 +86,24 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .position { color: var(--grey); font-weight: 600; font-variant-numeric: tabular-nums; }
 .deck-status[hidden] { display: none; }
 
+/* the card search (server/site/search.js) */
+.search { display: none; }
+.js .search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }
+.search [type="search"] { flex: 1 1 260px; min-width: 0; font: inherit; padding: 6px 10px; border: 1px solid var(--grey-light); border-radius: 6px; }
+.search label { font-size: 0.9rem; cursor: pointer; }
+.search-loading { display: flex; flex-direction: column; gap: 4px; margin: 0 0 14px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.search-loading[hidden] { display: none; }
+.search-loading progress { width: 100%; height: 10px; accent-color: var(--primary); }
+.search-status { margin: 0 0 8px; font-size: 0.9rem; }
+.search-status:empty { display: none; }
+.search-results:not(:empty) { margin-bottom: 24px; }
+.search-results ul { list-style: none; padding: 0; margin: 0 0 8px; }
+.search-results li { background: var(--white); border-radius: 10px; padding: 8px 16px; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(22, 33, 66, 0.08); }
+.search-results a { text-decoration: none; }
+.search-results .question { font-size: 1rem; }
+.search-results .where { font-size: 0.8rem; }
+.media-badge { margin-left: 8px; background: var(--primary-light); color: var(--primary-dark); border-radius: 10px; padding: 0 8px; font-weight: 600; }
+
 /* the game (server/site/game.js) */
 .btn { background: var(--primary-light); color: var(--primary-dark); }
 .btn:hover:not(:disabled) { background: #bcdaf6; }
