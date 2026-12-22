@@ -130,8 +130,9 @@ JSON. To look at an export locally, run `python3 -m http.server` in its folder.
 
 Every category and deck page has a **search** (`server/site/search.js`, tested in
 `test/search.test.js`) over the questions of the cards in its subtree, with a filter for the cards
-that have an image or a 3D scene; searching from the home page covers the whole tree. The search
-looks in the plain-text version of each question, stored with the card (`cards.question_text`). It is
+that have an image or a 3D scene; searching from the home page covers the whole tree. The results are
+the cards themselves, with their reveal buttons: each result loads its deck's JSON when it nears the
+screen. The search looks in the plain-text version of each question, stored with the card (`cards.question_text`). It is
 made from the question (`searchText` in `shared/render.js`: `lambda`, `λ` and `x=-2` find `$\lambda$`
 and `$x = -2$`), or written by hand where that gives a poor text. The index of
 all the cards, `data/search.json`, is downloaded only by the first search made on a page. A progress

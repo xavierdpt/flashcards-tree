@@ -238,7 +238,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
 
     fs.writeFileSync(path.join(target, href(node.id)), page({
       lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: cardMath || texts.some(hasMath),
-      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'card-view.js', 'deck.js', 'search.js'] : ['labels.js', 'search.js'], refs,
+      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'card-view.js', 'deck.js', 'search.js'] : ['labels.js', 'card-view.js', 'search.js'], refs,
     }));
   }
 

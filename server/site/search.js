@@ -7,6 +7,8 @@
 //     so it gives the compressed size, while the chunks read are decompressed.
 //   - The bar takes at least MIN_LOAD_MS to fill, so that it does not flash by on a fast network:
 //     it shows the download or the elapsed time, whichever is further behind.
+//   - The results are the cards themselves (card-view.js), with their reveal buttons. The question
+//     comes from the index; the rest from the deck's JSON, loaded when the result nears the screen.
 // The first part, without the DOM, is window.FcSearch (tested in test/search.test.js).
 (function (root) {
   'use strict';
@@ -95,9 +97,12 @@
   }
 
   /** MathJax on `element`; loaded now if the page did not need it so far. */
+  var requested = false;
   function typeset(element, url) {
     if (!element.querySelector('.math')) return;
     if (!root.MathJax) {
+      if (requested) return;
+      requested = true;
       addScript('assets/mathjax-config.js', function () { addScript(url); }); // typesets the page when it starts
       return;
     }
@@ -110,8 +115,8 @@
   function start() {
     var form = document.querySelector('.search');
     if (!form) return;
-    var lang = document.documentElement.lang;
-    var L = root.FC_LABELS[lang] || root.FC_LABELS[lang.split('-')[0]] || root.FC_LABELS.en;
+    var FcCards = root.FcCards;
+    var L = FcCards.labels(document.documentElement.lang);
     var input = form.querySelector('[type=search]');
     var media = form.querySelector('[type=checkbox]');
     var submit = form.querySelector('[type=submit]');
@@ -122,7 +127,10 @@
     var results = document.querySelector('.search-results');
     var scope = Number(form.getAttribute('data-node'));
     var total = Number(form.getAttribute('data-bytes'));
+    var mathjax = form.getAttribute('data-mathjax');
     var index = null;
+    var decks = {}; // deck id -> promise of its cards
+    var observer = null; // completes the results that come near the screen
     var busy = false;
 
     async function load() {
@@ -150,26 +158,39 @@
       }
     }
 
-    function item(card) {
-      var path = pathOf(index, card.deck);
+    /** The cards of a deck by id, from its JSON (loaded once, and again after a failure). */
+    function loadDeck(id) {
+      if (!decks[id]) {
+        decks[id] = FcCards.load('data/decks/' + id + '.json').then(function (deck) {
+          var byId = {};
+          deck.cards.forEach(function (c) { byId[c.id] = c; });
+          return byId;
+        });
+        decks[id].catch(function () { delete decks[id]; });
+      }
+      return decks[id];
+    }
+
+    /** `card` as on the deck pages, with a line under it: its deck (a link to the card there) and its media. */
+    function cardElement(found, card) {
+      var path = pathOf(index, found.deck);
       var deck = path[path.length - 1];
-      var li = el('li');
+      var li = FcCards.render(card, deck.lang);
+      li.removeAttribute('id'); // on a deck page, the card is there too
+      li.classList.add('current');
       li.lang = deck.lang;
-      var a = el('a');
-      a.href = deck.page + '#card-' + card.id;
-      var question = el('div', 'question');
-      question.innerHTML = card.question; // rendered by the site generator, like the deck JSON
-      a.appendChild(question);
-      li.appendChild(a);
-      var where = el('div', 'muted where', path.slice(1).map(function (n) { return n.title; }).join(' › '));
-      if (card.image) where.appendChild(el('span', 'media-badge', L.image));
-      if (card.scene) where.appendChild(el('span', 'media-badge', L.scene));
+      var where = el('div', 'muted where');
+      var a = el('a', null, path.slice(1).map(function (n) { return n.title; }).join(' › '));
+      a.href = deck.page + '#card-' + found.id;
+      where.appendChild(a);
+      if (found.image) where.appendChild(el('span', 'media-badge', L.image));
+      if (found.scene) where.appendChild(el('span', 'media-badge', L.scene));
       li.appendChild(where);
       if (deck.id === scope) {
         // a card of this very page: deck.js shows it when the address changes
         a.addEventListener('click', function () {
           setTimeout(function () {
-            var target = document.getElementById('card-' + card.id);
+            var target = document.getElementById('card-' + found.id);
             if (target) target.scrollIntoView({ block: 'center' });
           }, 50);
         });
@@ -177,19 +198,46 @@
       return li;
     }
 
+    /** Put the whole card in place of `li`, which has only the question, from the index. */
+    function complete(li, found) {
+      loadDeck(found.deck).then(function (cards) {
+        if (!li.isConnected) return; // another search since
+        var full = cardElement(found, cards[found.id]);
+        if (li.classList.contains('show-answer')) full.classList.add('show-answer'); // clicked meanwhile
+        var focused = li.contains(document.activeElement);
+        li.replaceWith(full);
+        if (focused) full.querySelector(full.classList.contains('show-answer') ? '.where a' : '.reveal').focus({ preventScroll: true });
+        typeset(full, mathjax);
+      }).catch(function (err) {
+        console.error(err);
+        li.querySelector('.answer').textContent = L.loadError;
+      });
+    }
+
     function show() {
       var found = search(index, input.value, scope, media.checked);
       var shown = 0;
       status.textContent = found.length ? found.length + ' ' + (found.length === 1 ? L.card : L.cards) : L.searchNone;
       results.textContent = '';
+      if (observer) observer.disconnect();
+      var waiting = new Map(); // result -> what the index says of its card
+      observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          observer.unobserve(e.target);
+          complete(e.target, waiting.get(e.target));
+        });
+      }, { rootMargin: '300px' });
       var list = el('ul');
       var more = el('button', 'btn', L.searchMore);
       more.type = 'button';
       function next() {
         found.slice(shown, shown + PAGE_SIZE).forEach(function (card) {
-          var li = item(card);
+          var li = cardElement(card, { id: card.id, question: card.question, answer: '' });
           list.appendChild(li);
-          typeset(li, form.getAttribute('data-mathjax'));
+          waiting.set(li, card);
+          observer.observe(li);
+          typeset(li, mathjax);
         });
         shown += PAGE_SIZE;
         more.hidden = shown >= found.length;
