@@ -6,10 +6,16 @@ export async function op(name, input = {}) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  const body = await res.json();
+  return resultOf(await res.json());
+}
+
+function resultOf(body) {
   if (body.error) throw Object.assign(new Error(body.error.message), { code: body.error.code });
   return body.result;
 }
+
+/** The id of the deck that holds a card. */
+export const deckOfCard = async (id) => resultOf(await (await fetch(`/api/cards/${id}`)).json()).deck_id;
 
 export * from '../../server/limits.js';
 export const parseTags = (s) => s.split(',').map((t) => t.trim()).filter(Boolean);

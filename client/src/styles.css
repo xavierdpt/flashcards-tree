@@ -124,7 +124,8 @@ h2 { margin: 6px 0; color: var(--text); }
 .description { margin-bottom: 14px; }
 .toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 0.85rem; color: var(--grey); margin-bottom: 8px; }
 .flashcards { list-style: none; padding: 0; margin: 0; }
-.flashcard { margin-bottom: 12px; }
+.flashcard { margin-bottom: 12px; scroll-margin-top: 12px; }
+.card-head a { color: inherit; }
 .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
 .card-num { font-weight: 700; color: var(--white); background: var(--primary); border-radius: 10px; min-width: 22px; text-align: center; font-size: 0.75rem; padding: 1px 6px; }
 .card-meters { margin-left: auto; display: inline-flex; gap: 10px; }
@@ -179,6 +180,7 @@ button.link.small, .small { font-size: 0.75rem; }
 .scene-canvas { display: block; touch-action: pan-y; cursor: grab; }
 .scene-canvas:active { cursor: grabbing; }
 .scene-message { color: var(--grey); text-align: center; }
+.scene-reason { display: block; margin-top: 4px; font-size: 0.75rem; overflow-wrap: anywhere; }
 .scene-caption { min-height: 3em; margin: 4px 0 8px; text-align: center; }
 .scene-controls { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .scene-controls[hidden], .scene-message[hidden] { display: none; }

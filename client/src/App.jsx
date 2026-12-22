@@ -5,7 +5,7 @@ import { labels } from '../../shared/labels.js';
 import { mountScene } from '../../shared/scene-view.js';
 import {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
-  MIN_CARDS_WARN, TARGET_CARDS, op, parseTags,
+  MIN_CARDS_WARN, TARGET_CARDS, op, deckOfCard, parseTags,
 } from './api.js';
 
 // Read-only viewer: nodes and cards are created and edited only from Claude sessions through
@@ -296,7 +296,7 @@ function Card({ card, index, showAnswers, onSource }) {
     <li className="flashcard card" id={`card-${card.id}`}>
       <div className="card-head">
         <span className="card-num">{index + 1}</span>
-        <span className="muted small">card {card.id}{card.question_image ? ' · question image' : ''}{card.answer_image ? ' · answer image' : ''}{card.image ? ' · image' : card.scene ? ' · 3D scene' : card.no_image ? ' · no image' : ''}{factCheckLabel(card)}</span>
+        <span className="muted small"><a href={`#card-${card.id}`} title="link to this card">card {card.id}</a>{card.question_image ? ' · question image' : ''}{card.answer_image ? ' · answer image' : ''}{card.image ? ' · image' : card.scene ? ' · 3D scene' : card.no_image ? ' · no image' : ''}{factCheckLabel(card)}</span>
         <span className="card-meters">
           <Meter length={card.question.length} max={MAX_QUESTION} label="Q" />
           <Meter length={card.short_answer.length} max={MAX_ANSWER} label="A" />
@@ -342,6 +342,32 @@ function CheckBanner({ check }) {
   );
 }
 
+/** The node or card named by the address: #node-<id>, or #card-<id> as on the published site. */
+function fromAddress() {
+  const m = /^#(node|card)-([1-9]\d*)$/.exec(window.location.hash);
+  return m && { kind: m[1], id: Number(m[2]) };
+}
+
+/**
+ * Scroll to a card and keep it at the top while the images, maths and scenes above it load and push
+ * it down: for 4 seconds, or until the reader does something. Returns a function that stops it.
+ */
+function holdInView(card) {
+  const align = () => card.scrollIntoView({ block: 'start' });
+  const sizes = new ResizeObserver(align);
+  const actions = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  const stop = () => {
+    sizes.disconnect();
+    clearTimeout(timer);
+    for (const a of actions) window.removeEventListener(a, stop);
+  };
+  const timer = setTimeout(stop, 4000);
+  for (const a of actions) window.addEventListener(a, stop, { passive: true });
+  align();
+  sizes.observe(card.parentElement);
+  return stop;
+}
+
 export default function App() {
   const [tree, setTree] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
@@ -351,6 +377,7 @@ export default function App() {
   const [check, setCheck] = useState(null);
   const [showAnswers, setShowAnswers] = useState(true);
   const [scrollTo, setScrollTo] = useState(null);
+  const stopHolding = useRef(() => {});
   const [error, setError] = useState('');
   const [refsView, setRefsView] = useState(null); // null: the tree; {focus: source id or null}: the references
 
@@ -361,11 +388,37 @@ export default function App() {
     return t;
   }, []);
 
+  // show a node, unfolded in the tree, and scroll to one of its cards
+  const show = useCallback(async (id, cardId = null) => {
+    stopHolding.current();
+    setRefsView(null);
+    setSelectedId(id);
+    setScrollTo(cardId ? { deck: id, card: cardId } : null);
+    const n = await op('get_node', { id, include_content: false });
+    setOpen((o) => new Set([...o, ...n.path.slice(0, -1).map((p) => p.id), ...(n.kind === 'category' ? [id] : [])]));
+  }, []);
+
+  // the address decides what is shown: when the page opens, with Back and Forward, or when it is edited
   useEffect(() => {
+    let rootId = null;
+    const follow = async () => {
+      const to = fromAddress();
+      setError('');
+      try {
+        if (to?.kind === 'card') await show(await deckOfCard(to.id), to.id);
+        else if (to || rootId != null) await show(to ? to.id : rootId);
+      } catch (e) {
+        if (rootId != null) show(rootId);
+        setError(e.message);
+      }
+    };
     loadTree().then((t) => {
-      if (t) { setSelectedId(t.id); setOpen(new Set([t.id])); }
+      if (t) { rootId = t.id; setOpen(new Set([t.id])); }
+      return follow();
     }).catch((e) => setError(e.message));
-  }, [loadTree]);
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, [loadTree, show]);
 
   useEffect(() => {
     if (selectedId == null) return;
@@ -374,17 +427,16 @@ export default function App() {
 
   useEffect(() => {
     if (!scrollTo || node?.id !== scrollTo.deck) return;
-    document.getElementById(`card-${scrollTo.card}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    stopHolding.current();
+    const card = document.getElementById(`card-${scrollTo.card}`);
+    if (card) stopHolding.current = holdInView(card);
     setScrollTo(null);
   }, [node, scrollTo]);
 
   const select = (id, cardId) => {
-    setRefsView(null);
-    setSelectedId(id);
-    if (cardId) setScrollTo({ deck: id, card: cardId });
-    op('get_node', { id, include_content: false }).then((n) => {
-      setOpen((o) => new Set([...o, ...n.path.slice(0, -1).map((p) => p.id), ...(n.kind === 'category' ? [id] : [])]));
-    });
+    const address = cardId ? `#card-${cardId}` : `#node-${id}`;
+    if (window.location.hash !== address) window.location.hash = address; // followed by hashchange
+    else show(id, cardId).catch((e) => setError(e.message));
   };
 
   const toggle = (id) => setOpen((o) => {

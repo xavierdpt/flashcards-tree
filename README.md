@@ -167,12 +167,13 @@ branch → `gh-pages`, `/ (root)`**. The site is then at `https://<user>.github.
 - The UI is a **read-only viewer**: tree (decks show their card count, in orange outside 5–10),
   tag and text search (card hits jump to the card), the result of `check`, node descriptions,
   and every card with meters of its fields against their limits, rendered with MathJax as on the
-  site. A Refresh button picks up changes made from Claude sessions. Do not add editing features
+  site. The address names what is shown, so it can be shared or bookmarked: `#card-<id>` (the same as
+  on the site) or `#node-<id>`; "card <id>" above each question is the link to that card. A Refresh button picks up changes made from Claude sessions. Do not add editing features
   to the UI.
 - UI colours are neutral, as CSS variables named by role in `client/src/styles.css` (the same
   palette in `server/site/style.css`): `--primary` `#1e88e5`, `--text` `#162142`, greys `#585a5e`,
   `#a8acb2`, background `#ebf0f7`, `--warning` `#ff6600`, `--danger` `#c94d48`. System font.
-- HTTP: `POST /api/ops/<operation>` with the operation input as the JSON body →
+- HTTP: `GET /api/cards/<id>` gives the deck of a card (`{id, deck_id}`); `POST /api/ops/<operation>` with the operation input as the JSON body →
   `{result}` or `{error: {code, message}}` (404 for `NOT_FOUND`, 400 for rule violations).
   Only read operations are served: write operations (`write: true` in `server/ops.js`) and local
   operations (`local: true`) get 403 `READ_ONLY`. `GET /api/ops` lists the read operations.

@@ -58,6 +58,15 @@ nothing. A scene runs only while it is visible. With "reduce motion" set on the 
 change without animation. Without WebGL, a message says that the scene is not supported: there
 is no fallback image, so the card's text must be enough on its own.
 
+## Phones
+
+- three.js is bundled for browsers of about 2020 (`BROWSERS` in `shared/scene.js`): newer syntax would
+  stop every scene on an older phone. The player and the scene files are served as written, so
+  don't use syntax or methods newer than that in them (no `??=`, `.at()`, `static {}`).
+- Labels must come from `text()`, which draws its own reduced copies of the text: labels that relied on
+  WebGL for this did not appear on a phone.
+- When a scene fails, the reason is shown in small print under the message.
+
 ## Workflow
 
 1. Write `scenes/<card id>.js`. If the card has an SVG, delete it and its generator.

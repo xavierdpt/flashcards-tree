@@ -502,6 +502,11 @@ export class FlashcardsTree {
 
   close() { this.db.close(); }
 
+  /** The deck that holds a card, or null if there is no such card. */
+  deckOfCard(cardId) {
+    return this.db.prepare('SELECT deck_id FROM cards WHERE id = ?').get(cardId)?.deck_id ?? null;
+  }
+
   // ---------- illustrations (svg_images.md) ----------
 
   /** Card ids that have an image in `slot`; a 3D scene (three_scenes.md) is an explanation's illustration too. */

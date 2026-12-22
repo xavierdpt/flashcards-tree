@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { FlashcardsTree } from '../server/db.js';
 import { exportSite } from '../server/export.js';
-import { sceneIds, sceneProblems, sceneTitle } from '../shared/scene.js';
+import { sceneIds, sceneProblems, sceneTitle, threeBundle } from '../shared/scene.js';
 
 const SCENES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scenes');
 const code = (fn) => { try { fn(); } catch (e) { return e.code || e.message; } return 'no error'; };
@@ -70,6 +70,13 @@ test('export: scenes, their player and three.js, only when a card has a scene', 
   assert.match(cards[0].scene.src, new RegExp(`^scenes/${ids[0]}\\.js\\?v=[a-z0-9]+$`));
   assert.equal(cards[0].scene.title, 'A cube, seen from the side');
   assert.equal(cards[1].scene, undefined);
+});
+
+test('three.js is bundled for older phones: no syntax newer than 2020', () => {
+  const source = threeBundle();
+  assert.doesNotMatch(source, /static\s*\{/, 'static blocks: iOS 16.4');
+  assert.doesNotMatch(source, /[\w$)\]](\?\?|\|\||&&)=/, 'logical assignment: iOS 14');
+  assert.match(source, /prototype, 'at'/);
 });
 
 for (const id of sceneIds(SCENES)) {

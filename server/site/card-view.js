@@ -131,6 +131,9 @@
     }).catch(function (err) {
       if (window.console) console.error(err);
       box.textContent = L.sceneUnsupported || '';
+      var reason = el('small', 'scene-reason');
+      reason.textContent = String((err && err.message) || err);
+      box.appendChild(reason);
     });
   }
 

@@ -195,6 +195,7 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .scene-canvas { display: block; touch-action: pan-y; cursor: grab; }
 .scene-canvas:active { cursor: grabbing; }
 .scene-message { color: var(--grey); text-align: center; }
+.scene-reason { display: block; margin-top: 4px; font-size: 0.75rem; overflow-wrap: anywhere; }
 .scene-caption { min-height: 3em; margin: 4px 0 8px; text-align: center; }
 .scene-controls { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .scene-controls[hidden], .scene-message[hidden] { display: none; }

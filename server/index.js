@@ -1,6 +1,7 @@
 // HTTP backend: JSON API over the shared operations + the built React app.
 //   POST /api/ops/:name   body = operation input  ->  { result } | { error: { code, message } }
 //   GET  /api/ops         list of operations
+//   GET  /api/cards/:id   { result: { id, deck_id } }, for the viewer's addresses of cards (#card-<id>)
 // Read-only: write operations are refused (403). Content is edited only from Claude
 // sessions through the MCP / command line tools.
 import express from 'express';
@@ -37,6 +38,12 @@ app.post('/api/ops/:name', async (req, res) => {
     const status = STATUS[e.code] || (e.code ? 400 : 500);
     res.status(status).json({ error: { code: e.code || 'ERROR', message: e.message } });
   }
+});
+
+app.get('/api/cards/:id', (req, res) => {
+  const id = Number(req.params.id), deck = Number.isSafeInteger(id) ? fc.deckOfCard(id) : null;
+  if (deck == null) return res.status(404).json({ error: { code: 'NOT_FOUND', message: `no card ${req.params.id}` } });
+  res.json({ result: { id, deck_id: deck } });
 });
 
 // Card illustrations (svg_images.md), shown with <img>; never cached, so a rebuilt image shows at once.

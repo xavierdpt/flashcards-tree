@@ -9,12 +9,18 @@ import { buildSync } from 'esbuild';
 
 export const SCENE_FILE_RE = /^([1-9]\d*)\.js$/;
 
+// Phones keep old browsers: newer syntax is rewritten for these (a syntax error in the bundle would
+// stop every scene), and methods they lack are added. WebGL 2, which three.js needs, starts there too.
+const BROWSERS = ['es2020', 'safari14', 'chrome80', 'firefox78'];
+const POLYFILLS = `for (const C of [Array, String, Object.getPrototypeOf(Int8Array)]) if (!C.prototype.at) Object.defineProperty(C.prototype, 'at', {
+  value(i) { i = Math.trunc(i) || 0; return this[i < 0 ? i + this.length : i]; }, writable: true, configurable: true });`;
+
 let three = null;
 /** three.js as one minified ES module (about 0.7 MB), built once per process from node_modules. */
 export function threeBundle() {
   three ??= buildSync({
     stdin: { contents: "export * from 'three';", resolveDir: path.dirname(fileURLToPath(import.meta.url)) },
-    bundle: true, minify: true, format: 'esm', target: 'es2022', legalComments: 'inline', write: false,
+    bundle: true, minify: true, format: 'esm', target: BROWSERS, banner: { js: POLYFILLS }, legalComments: 'inline', write: false,
   }).outputFiles[0].text;
   return three;
 }
