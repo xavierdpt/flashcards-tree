@@ -53,8 +53,11 @@ the same colours, captions of one or two lines in the card's language, five step
 
 **Staging.** One action per step. Keep the camera still while something moves, on the side that the
 moving part faces: move it only to show another side, in a step of its own. Nothing appears from
-nowhere (a new part arrives, or fades in). Show what holds the object together, even when it was done
-before the first step. Look at positions between the steps too, not only at the steps.
+nowhere (a new part appears first, and is seen, then moves into place). Show what holds the object together, even when it was done
+before the first step. Follow the real order of the work, and don't leave a part out to simplify when
+the others make no sense without it: stitches come after what they hold, sewn by a needle. Every movement
+must be possible with real fabric: a piece bends or folds, it doesn't shrink, come off or pass through
+another one; check which layer ends up behind which. Look at positions between the steps too, not only at the steps.
 
 ## What the player does
 
