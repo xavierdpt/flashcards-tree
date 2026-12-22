@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 228" width="320" height="228" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Ladder stitch: the thread runs alternately inside the fold of each edge and crosses the gap like the rungs of a ladder; when it is pulled, the edges close and it disappears.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1e88e5"/></marker></defs>
+<text x="12" y="20" font-size="15" font-weight="600">1. stitch inside each fold in turn</text>
+<rect x="12" y="30" width="296" height="32" fill="#d2e7fa"/>
+<rect x="12" y="98" width="296" height="32" fill="#d2e7fa"/>
+<line x1="12" y1="62" x2="308" y2="62" stroke="#1565c0" stroke-width="2"/>
+<line x1="12" y1="98" x2="308" y2="98" stroke="#1565c0" stroke-width="2"/>
+<line x1="40" y1="62" x2="40" y2="98" stroke="#1e88e5" stroke-width="3"/>
+<path d="M40 98L40 104L70 104L70 98" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="4 3"/>
+<line x1="70" y1="62" x2="70" y2="98" stroke="#1e88e5" stroke-width="3"/>
+<path d="M70 62L70 56L100 56L100 62" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="4 3"/>
+<line x1="100" y1="62" x2="100" y2="98" stroke="#1e88e5" stroke-width="3"/>
+<path d="M100 98L100 104L130 104L130 98" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="4 3"/>
+<line x1="130" y1="62" x2="130" y2="98" stroke="#1e88e5" stroke-width="3"/>
+<path d="M130 62L130 56L160 56L160 62" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="4 3"/>
+<line x1="160" y1="62" x2="160" y2="98" stroke="#1e88e5" stroke-width="3"/>
+<path d="M160 98L160 104L190 104L190 98" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="4 3"/>
+<line x1="190" y1="62" x2="190" y2="98" stroke="#1e88e5" stroke-width="3"/>
+<path d="M190 62L190 56L220 56L220 62" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="4 3"/>
+<line x1="220" y1="62" x2="220" y2="98" stroke="#1e88e5" stroke-width="3"/>
+<path d="M220 98L220 104L250 104L250 98" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="4 3"/>
+<line x1="250" y1="62" x2="250" y2="98" stroke="#1e88e5" stroke-width="3"/>
+<text x="40" y="48" font-size="14">folded edge</text>
+<text x="40" y="124" font-size="14">folded edge</text>
+<text x="308" y="48" font-size="14" text-anchor="end" font-weight="600" fill="#f57c00" dx="-8">hidden in the fold</text>
+<text x="12" y="160" font-size="15" font-weight="600">2. pull: the edges close</text>
+<rect x="12" y="170" width="296" height="24" fill="#d2e7fa"/>
+<rect x="12" y="194" width="296" height="24" fill="#d2e7fa"/>
+<line x1="12" y1="194" x2="268" y2="194" stroke="#1565c0" stroke-width="2"/>
+<line x1="268" y1="194" x2="308" y2="194" stroke="#1e88e5" stroke-width="3" marker-end="url(#a)"/>
+</svg>

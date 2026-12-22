@@ -45,7 +45,9 @@ never edited by hand: change the generator and build again.
 
 1. **Draw**: `fc_image_candidates` (default 15 cards). It returns random cards that have no image
    and are not marked "no image", each with its question, short answer, explanation, deck path
-   and language, plus counts over the tree (`stats`).
+   and language, plus counts over the tree (`stats`). When the user names a part of the tree
+   ("illustrate the knitting decks"), pass `root_ids` with the ids of those categories or decks:
+   the draw then comes only from their subtrees, and `stats.scope` counts them.
 2. **Judge each card** (see "Which cards get an image"). Mark **every card that doesn't need an
    image** in one call: `fc_mark_no_image` with `ids[]` and a short shared `reason`. Use one call
    per reason if the reasons differ. The cards that would benefit from an image stay unmarked and

@@ -100,6 +100,24 @@ test('candidates leave out cards with an image and cards marked "no image"', asy
   assert.equal(fc.imageStats().no_image, 0);
 });
 
+test('candidates can be drawn from some subtrees only', async () => {
+  const { fc, root, deck, ids, image } = setup();
+  const cat = fc.createNode({ parentId: root, kind: 'category', title: 'Cat' }).id;
+  const other = fc.createNode({ parentId: cat, kind: 'deck', title: 'Other', tags: ['o'],
+    cards: [1, 2, 3].map((i) => ({ question: `O${i}?`, short_answer: `o${i}` })) }).id;
+  const otherIds = fc.cardsOf(other).map((c) => c.id);
+  image(ids[0]);
+  image(otherIds[0]);
+  fc.markNoImage([ids[1], otherIds[1]]);
+  const r = await runOp(fc, 'image_candidates', { root_ids: [cat] });
+  assert.deepEqual(r.cards.map((c) => c.id), [otherIds[2]]);
+  assert.deepEqual(r.stats, { cards: 7, with_image: 2, no_image: 2, unreviewed: 3,
+    scope: { root_ids: [cat], cards: 3, with_image: 1, no_image: 1, unreviewed: 1 } });
+  assert.equal(fc.imageCandidates(50, { rootIds: [deck, other] }).cards.length, 3);
+  assert.equal(fc.imageCandidates(50).stats.scope, undefined);
+  assert.equal(code(() => fc.imageCandidates(5, { rootIds: [9999] })), 'NOT_FOUND');
+});
+
 test('deleting a card with an image reports the orphaned file; check warns about it', () => {
   const { fc, ids, image, generator } = setup();
   image(ids[0]);

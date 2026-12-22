@@ -210,9 +210,13 @@ export const ops = {
   image_candidates: {
     description: 'Draw random cards that have no image (svg/<id>.svg) and are not marked "no image", ' +
       'with their question, short answer, explanation and deck path, plus image counts over the tree. ' +
-      'Mark those that need no image with mark_no_image, then illustrate the one that needs it most.',
-    input: { count: z.number().int().min(1).max(50).default(15) },
-    run: (fc, a) => fc.imageCandidates(a.count ?? 15),
+      'Mark those that need no image with mark_no_image, then illustrate the one that needs it most. ' +
+      'With root_ids, draws only from the subtrees under those nodes (stats.scope counts them).',
+    input: {
+      count: z.number().int().min(1).max(50).default(15),
+      root_ids: z.array(id).optional().describe('draw only from the subtrees rooted at these nodes (categories or decks)'),
+    },
+    run: (fc, a) => fc.imageCandidates(a.count ?? 15, { rootIds: a.root_ids ?? null }),
   },
 
   mark_no_image: {

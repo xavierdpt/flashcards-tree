@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 190" width="320" height="190" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Needle tips in a knit fabric: the rounded tip of a ballpoint needle slides between the loops, while a sharp tip pierces the yarn, which causes holes and runs.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="82" y="22" font-size="15" text-anchor="middle" font-weight="600" fill="#1e88e5">ballpoint</text>
+<text x="238" y="22" font-size="15" text-anchor="middle" font-weight="600" fill="#f57c00">sharp</text>
+<circle cx="36" cy="118" r="12" fill="#d2e7fa" stroke="#1565c0" stroke-width="1.5"/>
+<circle cx="62" cy="118" r="12" fill="#d2e7fa" stroke="#1565c0" stroke-width="1.5"/>
+<circle cx="102" cy="118" r="12" fill="#d2e7fa" stroke="#1565c0" stroke-width="1.5"/>
+<circle cx="128" cy="118" r="12" fill="#d2e7fa" stroke="#1565c0" stroke-width="1.5"/>
+<path d="M74 34 L74 92 L76 126 A6 6 0 0 0 88 126 L90 92 L90 34Z" fill="#585a5e" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="186" cy="118" r="12" fill="#d2e7fa" stroke="#1565c0" stroke-width="1.5"/>
+<circle cx="212" cy="118" r="12" fill="#d2e7fa" stroke="#1565c0" stroke-width="1.5"/>
+<circle cx="264" cy="118" r="12" fill="#d2e7fa" stroke="#1565c0" stroke-width="1.5"/>
+<circle cx="290" cy="118" r="12" fill="#d2e7fa" stroke="#1565c0" stroke-width="1.5"/>
+<circle cx="238" cy="118" r="12" fill="#fde6cc" stroke="#f57c00" stroke-width="1.5"/>
+<path d="M230 34 L230 92 L238 134 L246 92 L246 34Z" fill="#585a5e" stroke="#ffffff" stroke-width="1.5"/>
+<text x="82" y="160" font-size="14" text-anchor="middle">slides between</text>
+<text x="82" y="178" font-size="14" text-anchor="middle">the loops</text>
+<text x="238" y="160" font-size="14" text-anchor="middle">pierces the yarn:</text>
+<text x="238" y="178" font-size="14" text-anchor="middle">holes, runs</text>
+</svg>

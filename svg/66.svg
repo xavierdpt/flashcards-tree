@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>The seam allowance is the distance between the seam line and the cut edge: 5/8 inch (1.5 cm) in most US garment patterns, 1 cm in many European ones, 1/4 inch in quilting.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#162142"/></marker><marker id="ab" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M10 0L0 5L10 10z" fill="#162142"/></marker></defs>
+<rect x="12" y="34" width="188" height="44" fill="#ebf0f7"/><rect x="122" y="34" width="78" height="44" fill="#d2e7fa"/>
+<line x1="122" y1="34" x2="122" y2="78" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="6 3"/>
+<line x1="200" y1="34" x2="200" y2="78" stroke="#162142" stroke-width="2"/>
+<line x1="124" y1="56" x2="198" y2="56" stroke="#162142" stroke-width="1.5" marker-start="url(#ab)" marker-end="url(#a)"/>
+<text x="210" y="53" font-size="14">US garments</text>
+<text x="210" y="71" font-size="14" font-weight="600" fill="#1e88e5">5/8 in (1.5 cm)</text>
+<rect x="12" y="88" width="188" height="44" fill="#ebf0f7"/><rect x="148" y="88" width="52" height="44" fill="#d5dae2"/>
+<line x1="148" y1="88" x2="148" y2="132" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="6 3"/>
+<line x1="200" y1="88" x2="200" y2="132" stroke="#162142" stroke-width="2"/>
+<line x1="150" y1="110" x2="198" y2="110" stroke="#162142" stroke-width="1.5" marker-start="url(#ab)" marker-end="url(#a)"/>
+<text x="210" y="107" font-size="14">many European</text>
+<text x="210" y="125" font-size="14" font-weight="600" fill="#585a5e">1 cm</text>
+<rect x="12" y="142" width="188" height="44" fill="#ebf0f7"/><rect x="166.98" y="142" width="33.02" height="44" fill="#d5dae2"/>
+<line x1="166.98" y1="142" x2="166.98" y2="186" stroke="#f57c00" stroke-width="2.5" stroke-dasharray="6 3"/>
+<line x1="200" y1="142" x2="200" y2="186" stroke="#162142" stroke-width="2"/>
+<line x1="168.98" y1="164" x2="198" y2="164" stroke="#162142" stroke-width="1.5" marker-start="url(#ab)" marker-end="url(#a)"/>
+<text x="210" y="161" font-size="14">quilting</text>
+<text x="210" y="179" font-size="14" font-weight="600" fill="#585a5e">1/4 in</text>
+<text x="122" y="22" font-size="14" text-anchor="middle" font-weight="600" fill="#f57c00">seam line</text>
+<text x="200" y="22" font-size="14" text-anchor="middle" dx="8">cut edge</text>
+</svg>

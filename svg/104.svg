@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 212" width="320" height="212" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Garter stitch worked flat: every row is knitted, but the work is turned each time, so rows of knit Vs alternate with rows of bumps that form horizontal ridges.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="14" y="12" width="154" height="24" fill="#fde6cc"/>
+<ellipse cx="25" cy="24" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="47" cy="24" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="69" cy="24" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="91" cy="24" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="113" cy="24" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="135" cy="24" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="157" cy="24" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<text x="178" y="29" font-size="14" font-weight="600" fill="#f57c00">6: knit, from back</text>
+<rect x="14" y="36" width="154" height="24" fill="#ffffff"/>
+<path d="M19 41L25 55L31 41" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M41 41L47 55L53 41" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M63 41L69 55L75 41" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M85 41L91 55L97 41" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M107 41L113 55L119 41" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M129 41L135 55L141 41" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M151 41L157 55L163 41" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="178" y="53" font-size="14" font-weight="600" fill="#1e88e5">5: knit</text>
+<rect x="14" y="60" width="154" height="24" fill="#fde6cc"/>
+<ellipse cx="25" cy="72" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="47" cy="72" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="69" cy="72" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="91" cy="72" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="113" cy="72" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="135" cy="72" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="157" cy="72" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<text x="178" y="77" font-size="14" font-weight="600" fill="#f57c00">4: knit, from back</text>
+<rect x="14" y="84" width="154" height="24" fill="#ffffff"/>
+<path d="M19 89L25 103L31 89" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M41 89L47 103L53 89" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M63 89L69 103L75 89" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M85 89L91 103L97 89" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M107 89L113 103L119 89" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M129 89L135 103L141 89" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M151 89L157 103L163 89" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="178" y="101" font-size="14" font-weight="600" fill="#1e88e5">3: knit</text>
+<rect x="14" y="108" width="154" height="24" fill="#fde6cc"/>
+<ellipse cx="25" cy="120" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="47" cy="120" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="69" cy="120" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="91" cy="120" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="113" cy="120" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="135" cy="120" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<ellipse cx="157" cy="120" rx="8.5" ry="4.5" fill="none" stroke="#f57c00" stroke-width="3"/>
+<text x="178" y="125" font-size="14" font-weight="600" fill="#f57c00">2: knit, from back</text>
+<rect x="14" y="132" width="154" height="24" fill="#ffffff"/>
+<path d="M19 137L25 151L31 137" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M41 137L47 151L53 137" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M63 137L69 151L75 137" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M85 137L91 151L97 137" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M107 137L113 151L119 137" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M129 137L135 151L141 137" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M151 137L157 151L163 137" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="178" y="149" font-size="14" font-weight="600" fill="#1e88e5">1: knit</text>
+<rect x="14" y="12" width="154" height="144" fill="none" stroke="#a8acb2"/>
+<text x="160" y="180" font-size="14" text-anchor="middle">every row knitted, turning each time:</text>
+<text x="160" y="199" font-size="15" text-anchor="middle" font-weight="600" fill="#f57c00">the bumps form horizontal ridges</text>
+</svg>

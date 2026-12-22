@@ -394,7 +394,7 @@ permission prompt; the others ask.
 | `fc_delete_cards` | `ids[]` | `{deleted[], orphaned_images?[]}` (image files to delete, see `svg_images.md`) |
 | `fc_move_cards` | `ids[]`, `to`, `dry_run`=false | `{moved[], to, card_counts{deck: count}}`: appended to `to` in the order given |
 | `fc_order_cards` | `deck_id`, `ids[]` (every card of the deck once) | `{deck_id, order[]}` |
-| `fc_image_candidates` | `count`=15 | `{stats{cards, with_image, no_image, unreviewed}, cards[{id, deck_id, deck, lang, question, short_answer, explanation}]}`: random cards with no image and no "no image" verdict |
+| `fc_image_candidates` | `count`=15, `root_ids?[]` | `{stats{cards, with_image, no_image, unreviewed, scope?}, cards[{id, deck_id, deck, lang, question, short_answer, explanation}]}`: random cards with no image and no "no image" verdict, from the whole tree or the subtrees given (`stats.scope` counts them) |
 | `fc_mark_no_image` | `ids[]`, `reason`="" | `{marked[], reason, stats}`; refused (`IMAGE_EXISTS`) for a card with an image |
 | `fc_unmark_no_image` | `ids[]` | `{unmarked[], not_marked[], stats}` |
 | `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_cite`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page`, `fc_close_browser` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser |

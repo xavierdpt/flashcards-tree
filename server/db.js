@@ -478,24 +478,36 @@ export class FlashcardsTree {
     return new Map(this.db.prepare('SELECT card_id, reason FROM card_no_image').all().map((r) => [r.card_id, r.reason]));
   }
 
-  /** Image counts over the whole tree. */
-  imageStats(images = this.imageIds()) {
-    const ids = this.db.prepare('SELECT id FROM cards').pluck().all();
-    const noImage = this._noImage();
+  /** Image counts over the whole tree, or over the cards of the decks `deckIds`. */
+  imageStats(images = this.imageIds(), deckIds = null) {
+    const ids = deckIds
+      ? this.db.prepare('SELECT id FROM cards WHERE deck_id IN (SELECT value FROM json_each(?))').pluck().all(JSON.stringify(deckIds))
+      : this.db.prepare('SELECT id FROM cards').pluck().all();
+    const verdicts = this._noImage();
     const withImage = ids.filter((i) => images.has(i)).length;
-    return { cards: ids.length, with_image: withImage, no_image: noImage.size, unreviewed: ids.length - withImage - noImage.size };
+    const noImage = ids.filter((i) => verdicts.has(i)).length;
+    return { cards: ids.length, with_image: withImage, no_image: noImage, unreviewed: ids.length - withImage - noImage };
   }
 
-  /** `count` random cards with no image and no "no image" verdict, with their text and deck path. */
-  imageCandidates(count = 15) {
+  /**
+   * `count` random cards with no image and no "no image" verdict, with their text and deck path.
+   * `rootIds`: draw only from the subtrees rooted at these nodes; `stats` then adds `scope`, the
+   * counts over those subtrees.
+   */
+  imageCandidates(count = 15, { rootIds = null } = {}) {
+    const decks = rootIds?.length ? this._decksUnder(rootIds) : null;
     const images = this.imageIds();
     const rows = this.db.prepare(`
       SELECT c.id, c.deck_id, n.lang, c.question, c.short_answer, c.explanation
       FROM cards c JOIN nodes n ON n.id = c.deck_id
       WHERE c.id NOT IN (SELECT card_id FROM card_no_image) AND c.id NOT IN (SELECT value FROM json_each(?))
-      ORDER BY random() LIMIT ?`).all(JSON.stringify([...images]), count);
+        ${decks ? 'AND c.deck_id IN (SELECT value FROM json_each(?))' : ''}
+      ORDER BY random() LIMIT ?`).all(JSON.stringify([...images]), ...(decks ? [JSON.stringify(decks)] : []), count);
     return {
-      stats: this.imageStats(images),
+      stats: {
+        ...this.imageStats(images),
+        ...(decks ? { scope: { root_ids: rootIds, ...this.imageStats(images, decks) } } : {}),
+      },
       cards: rows.map((r) => ({ ...r, deck: this.path(r.deck_id).map((p) => p.title).join(' > ') })),
     };
   }
