@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { renderMarkdown } from '../../shared/render.js';
+import { labels } from '../../shared/labels.js';
+import { mountScene } from '../../shared/scene-view.js';
 import {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION,
   MIN_CARDS_WARN, TARGET_CARDS, op, parseTags,
@@ -293,7 +295,7 @@ function Card({ card, index, showAnswers, onSource }) {
     <li className="flashcard card" id={`card-${card.id}`}>
       <div className="card-head">
         <span className="card-num">{index + 1}</span>
-        <span className="muted small">card {card.id}{card.question_image ? ' · question image' : ''}{card.answer_image ? ' · answer image' : ''}{card.image ? ' · image' : card.no_image ? ' · no image' : ''}{factCheckLabel(card)}</span>
+        <span className="muted small">card {card.id}{card.question_image ? ' · question image' : ''}{card.answer_image ? ' · answer image' : ''}{card.image ? ' · image' : card.scene ? ' · 3D scene' : card.no_image ? ' · no image' : ''}{factCheckLabel(card)}</span>
         <span className="card-meters">
           <Meter length={card.question.length} max={MAX_QUESTION} label="Q" />
           <Meter length={card.short_answer.length} max={MAX_ANSWER} label="A" />
@@ -309,11 +311,19 @@ function Card({ card, index, showAnswers, onSource }) {
           {card.answer_image && <CardImage src={`/${card.answer_image}`} inline />}
           {card.explanation && <Md className="explanation" text={card.explanation} />}
           {card.image && <CardImage src={`/${card.image}`} />}
+          {card.scene && <CardScene src={`/${card.scene}`} title={card.scene_title} />}
           <CardReferences citations={card.citations} onSource={onSource} />
         </>
       )}
     </li>
   );
+}
+
+/** The 3D scene of a card (three_scenes.md), run by the same player as on the site. */
+function CardScene({ src, title }) {
+  const box = useRef(null);
+  useEffect(() => mountScene(box.current, { src, title, three: '/three/three.js', labels: labels('en') }), [src, title]);
+  return <div ref={box} className="card-scene" />;
 }
 
 function CheckBanner({ check }) {

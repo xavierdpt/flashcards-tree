@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# The command line of the tree (bin/fc.js), in Docker: bin/fc check
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+exec "$here/node" "$here/fc.js" "$@"

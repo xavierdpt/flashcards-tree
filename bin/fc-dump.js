@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Text form of a flashcards database, for readable git diffs (see "Readable diffs" in README.md):
-//   node bin/fc-dump.js <file.db>
+//   bin/fc-dump <file.db>          (node bin/fc-dump.js <file.db>, or - to read it on stdin)
 // Opens the file read-only and prints every node and card as Markdown, in tree order.
+import fs from 'node:fs';
 import Database from 'better-sqlite3';
 
 const file = process.argv[2];
@@ -11,7 +12,7 @@ if (!file) {
 }
 let db;
 try {
-  db = new Database(file, { readonly: true, fileMustExist: true });
+  db = file === '-' ? new Database(fs.readFileSync(0)) : new Database(file, { readonly: true, fileMustExist: true });
   db.prepare('SELECT 1 FROM nodes LIMIT 1').get();
 } catch (e) {
   console.log(`(not a flashcards database: ${e.message})`);

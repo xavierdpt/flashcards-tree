@@ -24,6 +24,7 @@ import {
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
   MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
 } from './limits.js';
+import { sceneFile, sceneIds, sceneProblems, sceneTitle } from '../shared/scene.js';
 import { contentVersion, generatorFiles, imageIds, imageKey, imageKeys, imageTitle, parseImageKey, SLOTS, svgProblems } from '../shared/svg-image.js';
 
 export {
@@ -404,7 +405,7 @@ export function cardHash(c) {
 }
 
 export class FlashcardsTree {
-  constructor(dbPath = DEFAULT_DB_PATH, { editDir, snapshotDir, imageDir, toolsDir } = {}) {
+  constructor(dbPath = DEFAULT_DB_PATH, { editDir, snapshotDir, imageDir, toolsDir, sceneDir } = {}) {
     if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     this.dbPath = dbPath;
     this.snapshotDir = snapshotDir ?? process.env.FC_SNAPSHOT_DIR
@@ -421,6 +422,8 @@ export class FlashcardsTree {
       : (process.env.FC_SVG_DIR ?? (projectDb ? path.join(ROOT_DIR, 'svg') : null));
     this.toolsDir = toolsDir !== undefined ? toolsDir
       : (process.env.FC_SVG_TOOLS_DIR ?? (projectDb ? path.join(ROOT_DIR, 'svg-tools') : null));
+    this.sceneDir = sceneDir !== undefined ? sceneDir
+      : (process.env.FC_SCENE_DIR ?? (projectDb ? path.join(ROOT_DIR, 'scenes') : null));
     this._migrateCardsAutoincrement();
     this.db.exec(SCHEMA);
     // Re-create only the triggers whose SQL changed (a new limit): opening the database must not
@@ -459,8 +462,20 @@ export class FlashcardsTree {
 
   // ---------- illustrations (svg_images.md) ----------
 
-  /** Card ids that have an image file in `slot` (default: the explanation's illustration). */
-  imageIds(slot = 'explanation') { return imageIds(this.imageDir, slot); }
+  /** Card ids that have an image in `slot`; a 3D scene (three_scenes.md) is an explanation's illustration too. */
+  imageIds(slot = 'explanation') {
+    const ids = imageIds(this.imageDir, slot);
+    if (slot === 'explanation') for (const id of sceneIds(this.sceneDir)) ids.add(id);
+    return ids;
+  }
+
+  /** The 3D scene of a card, {file, source, title, version}, or null. */
+  readScene(cardId) {
+    const file = this.sceneDir ? sceneFile(this.sceneDir, cardId) : null;
+    if (!file || !fs.existsSync(file)) return null;
+    const source = fs.readFileSync(file, 'utf8');
+    return { file, source, title: sceneTitle(source), version: contentVersion(source) };
+  }
 
   imageFile(cardId, slot = 'explanation') {
     return this.imageDir ? path.join(this.imageDir, `${imageKey(cardId, slot)}.svg`) : null;
@@ -520,7 +535,7 @@ export class FlashcardsTree {
       const images = this.imageIds();
       const withImage = ids.filter((i) => images.has(i));
       if (withImage.length) {
-        throw new FcError('IMAGE_EXISTS', `card(s) ${withImage.join(', ')} have an image (svg/<id>.svg): ` +
+        throw new FcError('IMAGE_EXISTS', `card(s) ${withImage.join(', ')} have an image (svg/<id>.svg) or a 3D scene (scenes/<id>.js): ` +
           'remove the image and its generator first');
       }
       const up = this.db.prepare(`INSERT INTO card_no_image(card_id, reason) VALUES (?, ?)
@@ -539,13 +554,15 @@ export class FlashcardsTree {
     });
   }
 
-  /** Image files (`svg/<key>.svg`) of the cards among `ids` that no longer exist, any slot. */
+  /** Image files (`svg/<key>.svg`, any slot) and scenes (`scenes/<id>.js`) of the cards among `ids` that no longer exist. */
   orphanedImages(ids) {
     const keys = imageKeys(this.imageDir);
+    const scenes = sceneIds(this.sceneDir);
     const exists = this.db.prepare('SELECT 1 FROM cards WHERE id = ?').pluck();
-    return ids.filter((i) => !exists.get(i))
-      .flatMap((i) => Object.keys(SLOTS).map((slot) => imageKey(i, slot)).filter((k) => keys.has(k)))
-      .map((k) => `svg/${k}.svg`);
+    return ids.filter((i) => !exists.get(i)).flatMap((i) => [
+      ...Object.keys(SLOTS).map((slot) => imageKey(i, slot)).filter((k) => keys.has(k)).map((k) => `svg/${k}.svg`),
+      ...(scenes.has(i) ? [`scenes/${i}.js`] : []),
+    ]);
   }
 
   /** Image problems (rules broken) and warnings (files to tidy), for check(). */
@@ -570,6 +587,12 @@ export class FlashcardsTree {
     for (const [key, files] of [...generators].sort(([a], [b]) => byKey(a, b))) {
       if (files.length > 1) problems.push(`image ${key} has several generators: ${files.map((f) => path.relative(this.toolsDir, f)).join(', ')}`);
       if (this.imageDir && !keys.has(key)) warnings.push(`generator for image ${key} has no image: run node svg-tools/build.mjs ${key}`);
+    }
+    for (const id of [...sceneIds(this.sceneDir)].sort((a, b) => a - b)) {
+      for (const p of sceneProblems(this.readScene(id).source)) problems.push(`scene scenes/${id}.js: ${p}`);
+      if (!exists.get(id)) warnings.push(`scene scenes/${id}.js belongs to no card (card deleted): delete it`);
+      if (keys.has(imageKey(id))) problems.push(`card ${id} has both an image (svg/${id}.svg) and a 3D scene (scenes/${id}.js): keep one`);
+      if (noImage.has(id)) problems.push(`card ${id} has a 3D scene but is marked "no image": unmark it (unmark_no_image) or delete the scene`);
     }
     return { problems, warnings };
   }
@@ -1036,6 +1059,7 @@ export class FlashcardsTree {
     };
     if (deck) {
       const keys = imageKeys(this.imageDir);
+      const scenes = sceneIds(this.sceneDir);
       const noImage = this._noImage();
       const cardIds = this.cardsOf(id).map((c) => c.id);
       const cites = this._citations(cardIds);
@@ -1046,6 +1070,7 @@ export class FlashcardsTree {
         ...(keys.has(imageKey(c.id, 'question')) ? { question_image: `svg/${imageKey(c.id, 'question')}.svg` } : {}),
         ...(keys.has(imageKey(c.id, 'answer')) ? { answer_image: `svg/${imageKey(c.id, 'answer')}.svg` } : {}),
         ...(keys.has(imageKey(c.id)) ? { image: `svg/${c.id}.svg` } : {}),
+        ...(scenes.has(c.id) ? { scene: `scenes/${c.id}.js`, scene_title: this.readScene(c.id).title } : {}),
         ...(noImage.has(c.id) ? { no_image: noImage.get(c.id) || true } : {}),
         ...(cites.has(c.id) ? { citations: cites.get(c.id) } : {}),
         ...(checks.has(c.id) ? { fact_check: {
@@ -1065,6 +1090,7 @@ export class FlashcardsTree {
             ...(c.question_image ? { question_image: c.question_image } : {}),
             ...(c.answer_image ? { answer_image: c.answer_image } : {}),
             ...(c.image ? { image: c.image } : {}),
+            ...(c.scene ? { scene: c.scene } : {}),
           })),
       });
     } else {

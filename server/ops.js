@@ -9,9 +9,8 @@ import {
   MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE, SOURCE_KINDS, STANCES, VERDICTS,
 } from './db.js';
 import { dumpedIds, editClose, editDump, editStart, editStatus } from './edit-session.js';
-import { closeBrowser, openPage, readPage } from './browser.js';
+import { openPage, readPage } from './browser.js';
 import { exportSite } from './export.js';
-import { publishSite } from './publish.js';
 
 const id = z.number().int().positive();
 const tags = z.array(z.string()).min(MIN_TAGS).max(MAX_TAGS);
@@ -208,7 +207,7 @@ export const ops = {
   // ---- illustrations (svg_images.md): images are files, svg/<card id>.svg, built by svg-tools/build.mjs
 
   image_candidates: {
-    description: 'Draw random cards that have no image (svg/<id>.svg) and are not marked "no image", ' +
+    description: 'Draw random cards that have no image (svg/<id>.svg) or 3D scene (scenes/<id>.js) and are not marked "no image", ' +
       'with their question, short answer, explanation and deck path, plus image counts over the tree. ' +
       'Mark those that need no image with mark_no_image, then illustrate the one that needs it most. ' +
       'With root_ids, draws only from the subtrees under those nodes (stats.scope counts them).',
@@ -381,7 +380,7 @@ export const ops = {
 
   read_page: {
     local: true,
-    description: 'Read a web page or PDF in a visible browser window (Docker, persistent cookies), for ' +
+    description: 'Read a web page or PDF in a visible browser window (started on the host with bin/browser start), for ' +
       'sources a plain fetch cannot read (robot checks, cookie gates, 403). With url: opens it, waits up to ' +
       'wait_seconds while the page looks like a robot check (the user passes it in the window), then returns ' +
       'its text. Without url: reads the page shown now (after open_page, once the user says it is ready). ' +
@@ -401,13 +400,6 @@ export const ops = {
       'passes any robot check or navigates, says the page is ready, then read_page without url reads it.',
     input: { url: z.string().url() },
     run: (fc, a) => openPage(a.url),
-  },
-
-  close_browser: {
-    local: true,
-    description: 'Close the browser window (stops its container); cookies stay in work/browser-profile.',
-    input: {},
-    run: () => closeBrowser(),
   },
 
   // ---- restructuring helpers: structure and links only
@@ -515,7 +507,7 @@ export const ops = {
     run: (fc) => fc.check(),
   },
 
-  // ---- publishing
+  // ---- the static site (bin/publish publishes it)
 
   export_site: {
     local: true,
@@ -524,18 +516,6 @@ export const ops = {
     run: (fc, a) => exportSite(fc, a.dir),
   },
 
-  publish: {
-    local: true,
-    description: 'Publish the site to GitHub Pages: refuses if data/flashcards.db has uncommitted ' +
-      'changes; exports into a temporary folder, commits it as a single orphan commit and force-pushes ' +
-      'it to the gh-pages branch of the remote, then deletes the temporary folder.',
-    input: {
-      remote: z.string().default('origin'),
-      branch: z.string().default('gh-pages'),
-      dry_run: z.boolean().default(false).describe('export and commit in the temporary folder, but do not push'),
-    },
-    run: (fc, a) => publishSite(fc, { remote: a.remote ?? 'origin', branch: a.branch ?? 'gh-pages', dryRun: a.dry_run ?? false }),
-  },
 };
 
 /** Validate args against an op's schema, then run it. */

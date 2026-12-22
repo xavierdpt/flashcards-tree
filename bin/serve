@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# The viewer on http://127.0.0.1:3001 (PORT to change). Build it first: bin/run npm run build
+export PORT=${PORT:-3001}
+export FC_PORTS="127.0.0.1:$PORT:$PORT"
+echo "viewer: http://127.0.0.1:$PORT"
+exec "$(dirname "${BASH_SOURCE[0]}")/node" server/index.js

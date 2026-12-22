@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Text form of a database for git diffs (README.md, "Readable diffs"). The file git gives is in
+# /tmp, which the container does not see: it goes through stdin.
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+exec "$here/node" "$here/fc-dump.js" - < "$1"

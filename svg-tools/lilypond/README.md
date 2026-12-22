@@ -1,5 +1,5 @@
 LilyPond generators (svg_images.md): `generators/<key>.ly`, music notation engraved by
-[LilyPond](https://lilypond.org) (2.24, installed on the host; no Docker image). The key is the
+[LilyPond](https://lilypond.org) (2.24, in the project's Docker image). The key is the
 card id with the slot suffix, usually `<card id>-a` for an answer image (`-q` for a question,
 nothing for an explanation).
 
@@ -34,7 +34,7 @@ A generator is a plain LilyPond file:
   (`--width 300`, and `--width 750` for the zoomed view) for crowding.
 - `render.mjs` runs LilyPond with the SVG backend and turns its page into a card image: the
   320-unit canvas, the `<title>`, the palette's text colour, no point-and-click links.
-  `node svg-tools/build.mjs <key>` runs it and checks the result; `node svg-tools/preview.mjs
+  `bin/node svg-tools/build.mjs <key>` runs it and checks the result; `bin/node svg-tools/preview.mjs
   <key>` renders it at a phone's width.
 - Prefer `\relative` or `\fixed` input, and check the octaves in the preview: a wrong octave mark
   moves a whole passage.

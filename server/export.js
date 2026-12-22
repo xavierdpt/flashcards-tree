@@ -17,6 +17,8 @@
 //   .nojekyll                 GitHub Pages serves the files as they are
 //   svg/<card id>[-q|-a].svg  card images (svg/ of the project, see svg_images.md), shown
 //                             with <img> under the explanation; ?v=<content hash> busts caches
+//   scenes/<card id>.js       3D scenes (three_scenes.md), run by assets/scene-view.js with
+//                             assets/three.js, both loaded only when a scene is on screen
 // Plain browsing: categories list their children. A deck page shows one card at a time with
 // Previous / Next (also the arrow keys; Next on the last card goes back to the first): first
 // the question, one click reveals the short answer, another the explanation. The cards are
@@ -30,6 +32,7 @@ import { hasMath, renderMarkdown } from '../shared/render.js';
 import { LABELS, labels } from '../shared/labels.js';
 import { MATHJAX_URL, mathjaxConfig } from '../shared/mathjax-config.js';
 import { imageKey, SLOTS } from '../shared/svg-image.js';
+import { threeBundle } from '../shared/scene.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -84,6 +87,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   const date = now.toISOString().slice(0, 10);
   let cardTotal = 0;
   let imageTotal = 0;
+  let sceneTotal = 0;
   // bibliographic references (references.md): only the sources some card cites
   const sources = fc.findSources('', Number.MAX_SAFE_INTEGER, { includeCards: true }).filter((s) => s.cards.length);
   const refs = sources.length > 0;
@@ -151,6 +155,12 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
           imageTotal += 1;
           images[slot] = { src: `svg/${name}?v=${image.version}`, alt: image.title };
         }
+        const scene = fc.readScene(c.id);
+        if (scene) {
+          fs.mkdirSync(path.join(target, 'scenes'), { recursive: true });
+          fs.writeFileSync(path.join(target, 'scenes', `${c.id}.js`), scene.source);
+          sceneTotal += 1;
+        }
         return {
           id: c.id,
           question: renderMarkdown(c.question),
@@ -159,6 +169,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
           question_image: images.question ?? null,
           answer_image: images.answer ?? null,
           image: images.explanation ?? null,
+          ...(scene ? { scene: { src: `scenes/${c.id}.js?v=${scene.version}`, title: scene.title } } : {}),
           ...(refsOf.has(c.id) ? {
             references: refsOf.get(c.id).sort((a, b) => stanceOrder[a.stance] - stanceOrder[b.stance]),
           } : {}),
@@ -228,8 +239,12 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   for (const f of ['style.css', 'card-view.js', 'deck.js', 'game-logic.js', 'game.js']) {
     fs.copyFileSync(path.join(HERE, 'site', f), path.join(target, 'assets', f));
   }
+  if (sceneTotal) {
+    fs.copyFileSync(path.join(HERE, '..', 'shared', 'scene-view.js'), path.join(target, 'assets', 'scene-view.js'));
+    fs.writeFileSync(path.join(target, 'assets', 'three.js'), threeBundle());
+  }
   fs.writeFileSync(path.join(target, 'assets', 'mathjax-config.js'), `window.MathJax = ${JSON.stringify(mathjaxConfig, null, 2)};\n`);
   fs.writeFileSync(path.join(target, 'assets', 'labels.js'), `window.FC_LABELS = ${JSON.stringify(LABELS, null, 2)};\n`);
   fs.writeFileSync(path.join(target, '.nojekyll'), '');
-  return { dir: target, pages: nodes.size + 1 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal };
+  return { dir: target, pages: nodes.size + 1 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
 }

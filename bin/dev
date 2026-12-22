@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# The viewer with hot reload, on http://127.0.0.1:5173
+unset PORT
+export FC_PORTS="127.0.0.1:5173:5173"
+exec "$(dirname "${BASH_SOURCE[0]}")/run" npm run dev

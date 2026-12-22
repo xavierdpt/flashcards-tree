@@ -115,6 +115,23 @@
     parent.appendChild(e);
   }
 
+  /** A 3D scene (three_scenes.md); its player and three.js are loaded only when it is on screen. */
+  function scene(parent, s, L) {
+    if (!s) return;
+    var box = el('div', 'card-scene');
+    parent.appendChild(box);
+    // import() in a script resolves against the script (assets/), the others against the page
+    import('./scene-view.js').then(function (player) {
+      player.mountScene(box, {
+        src: new URL(s.src, document.baseURI).href, three: new URL('assets/three.js', document.baseURI).href,
+        title: s.title, labels: L,
+      });
+    }).catch(function (err) {
+      if (window.console) console.error(err);
+      box.textContent = L.sceneUnsupported || '';
+    });
+  }
+
   function references(parent, refs, L) {
     if (!refs || !refs.length) return;
     var d = el('details', 'references');
@@ -147,7 +164,7 @@
     parent.appendChild(d);
   }
 
-  /** A <li class="card"> for `card` ({id, question, answer, explanation, question_image, answer_image, image}). */
+  /** A <li class="card"> for `card` ({id, question, answer, explanation, question_image, answer_image, image, scene}). */
   function render(card, lang) {
     var L = labels(lang);
     var li = el('li', 'card');
@@ -159,7 +176,7 @@
     var a = el('div', 'answer', card.answer);
     image(a, card.answer_image, 'card-image-inline', L);
     li.appendChild(a);
-    if (card.explanation || card.image || (card.references && card.references.length)) {
+    if (card.explanation || card.image || card.scene || (card.references && card.references.length)) {
       li.appendChild(button('explanation', L.showExplanation));
       var ex = el('div', 'explanation');
       var h = el('h3');
@@ -167,6 +184,7 @@
       ex.appendChild(h);
       if (card.explanation) ex.insertAdjacentHTML('beforeend', card.explanation);
       image(ex, card.image, null, L);
+      scene(ex, card.scene, L);
       references(ex, card.references, L);
       li.appendChild(ex);
     }

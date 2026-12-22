@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# The visible browser for reading sources (references.md): bin/browser start | stop
+# Runs on the host, because it starts a container. The browser runs in Docker (browser/: Google
+# Chrome as a plain process, pdftotext), shows its window on the host's X server, and is driven by
+# the ops open_page / read_page (server/browser.js) over the Docker network flashcards-tree.
+#   - the image flashcards-browser is built from browser/ when missing or when browser/ changed;
+#   - no port is published on the host; it has the host's hostname, which the X cookie is bound to;
+#   - mounts: /tmp/.X11-unix and the Xauthority file (the window), /dev/dri when present (the GPU: a
+#     browser without one looks automated), work/browser-profile-chrome (cookies, passed checks),
+#     work/pages (the text of every page read);
+#   - on a Wayland session, Chrome uses XWayland through DISPLAY.
+set -euo pipefail
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+IMAGE=flashcards-browser CONTAINER=fc-browser NETWORK=flashcards-tree PORT=39217
+
+case "${1:-}" in
+  stop) docker rm -f "$CONTAINER" >/dev/null 2>&1 || true; echo "browser closed"; exit 0 ;;
+  start) ;;
+  *) echo "usage: bin/browser start | stop" >&2; exit 2 ;;
+esac
+
+want=$(cd "$ROOT/browser" && cat Dockerfile package.json package-lock.json daemon.mjs | sha256sum | cut -c1-16)
+have=$(docker image inspect -f '{{ index .Config.Labels "fc.hash" }}' "$IMAGE" 2>/dev/null || true)
+healthy() { docker exec "$CONTAINER" node -e "fetch('http://127.0.0.1:$PORT/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" >/dev/null 2>&1; }
+if [ "$want" = "$have" ] && healthy; then echo "browser already running"; exit 0; fi
+[ "$want" = "$have" ] || docker build --label "fc.hash=$want" -t "$IMAGE" "$ROOT/browser" >&2
+docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
+
+[ -n "${DISPLAY:-}" ] || { echo "no DISPLAY: the browser window needs an X (or XWayland) session" >&2; exit 1; }
+xauth=${XAUTHORITY:-$HOME/.Xauthority}
+mkdir -p "$ROOT/work/browser-profile-chrome" "$ROOT/work/pages"
+# seccomp=unconfined: Chrome's own sandbox needs user namespaces, which Docker's default seccomp
+# profile blocks; running Chrome with --no-sandbox instead would weaken it and show a warning bar
+args=(-d --rm --name "$CONTAINER" --network "$NETWORK" --hostname "$(hostname)" --ipc host --shm-size 1g
+  --security-opt seccomp=unconfined --user "$(id -u):$(id -g)"
+  -e "DISPLAY=$DISPLAY" -e "FC_BROWSER_PORT=$PORT" -v /tmp/.X11-unix:/tmp/.X11-unix:ro
+  -v "$ROOT/work/browser-profile-chrome:/profile" -v "$ROOT/work/pages:/pages")
+[ -e "$xauth" ] && args+=(-v "$xauth:/tmp/.Xauthority:ro" -e XAUTHORITY=/tmp/.Xauthority)
+if [ -e /dev/dri ]; then
+  args+=(--device /dev/dri)
+  for g in $(stat -c %g /dev/dri/* | sort -u); do [ "$g" = 0 ] || args+=(--group-add "$g"); done
+fi
+[ -n "${FC_CHROME_NO_SANDBOX:-}" ] && args+=(-e FC_CHROME_NO_SANDBOX=1)
+docker run "${args[@]}" "$IMAGE" >/dev/null
+for _ in $(seq 40); do healthy && { echo "browser started"; exit 0; }; sleep 0.5; done
+echo "the browser container did not start:" >&2; docker logs --tail 30 "$CONTAINER" >&2 || true; exit 1

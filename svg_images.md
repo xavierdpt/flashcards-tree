@@ -11,6 +11,9 @@ name. Those are content, not illustrations, and follow their own workflow: see "
 answer images" below. Everything else in this document (tools, size, checks, life of an image)
 applies to all three **slots**.
 
+An illustration can also be an interactive **3D scene** instead of an SVG, when the idea needs
+several sides of an object or a movement in space: see `three_scenes.md`.
+
 **A separate task.** Images are made only when the user asks for illustrations, never while
 creating content. New cards and decks are always created without images. Writing, deepening,
 rebalancing or editing decks never makes an image, even for a card that obviously needs one. New
@@ -27,9 +30,9 @@ cards simply join the pool that `fc_image_candidates` draws from.
 | `svg-tools/shell/generators/<key>.sh` | ... made by combining tools (bash) | yes |
 | `svg-tools/lilypond/generators/<key>.ly` | ... music notation engraved with LilyPond (see `svg-tools/lilypond/README.md`) | yes |
 | `svg-tools/lilypond/` | `lib/card.ily` (shared page settings, `\pianoExample`), `render.mjs` (LilyPond SVG → card image) | yes |
-| `svg-tools/node/` | **one** Node project for all Node generators: `package.json`, lock file, `lib/` helpers | yes (not `node_modules/`) |
-| `svg-tools/python/` | **one** Python environment for all Python generators: `requirements.txt`, `setup.sh`, `lib/` | yes (not `.venv/`) |
-| `svg-tools/docker/` | one Dockerfile per ecosystem, to run generators with pinned runtime versions | yes |
+| `svg-tools/node/` | **one** Node project for all Node generators: `package.json`, `lib/` helpers | yes |
+| `svg-tools/python/` | **one** Python environment for all Python generators: `requirements.txt`, `lib/` | yes |
+| `docker/Dockerfile` | the project's image, where every generator runs, with the tools and packages installed | yes |
 | `svg-tools/build.mjs` | runs a generator, checks the SVG, writes `svg/<id>.svg` | yes |
 | `svg-tools/preview.mjs` | renders `svg/<id>.svg` to `work/svg-preview/<id>.png` so you can look at it | yes |
 | database table `card_no_image` | cards judged not to need an image, with a short reason | (in the database) |
@@ -57,10 +60,9 @@ never edited by hand: change the generator and build again.
    **only that one** image in this draw.
 4. **Choose the tools** (see "Choosing the tools") and write the generator
    `svg-tools/<ecosystem>/generators/<id>.<ext>`. It prints the SVG document on stdout.
-5. **Build**: `node svg-tools/build.mjs <id>` (`<id>-q`, `<id>-a` for the other slots), or add
-   `--docker` to run it in the pinned runtime.
+5. **Build**: `bin/node svg-tools/build.mjs <id>` (`<id>-q`, `<id>-a` for the other slots).
    The build refuses an SVG that breaks the rules below, and writes nothing then.
-6. **Look at it**: `node svg-tools/preview.mjs <id>`, then read `work/svg-preview/<id>.png` (the
+6. **Look at it**: `bin/node svg-tools/preview.mjs <id>`, then read `work/svg-preview/<id>.png` (the
    image at a phone's width). Check that it is correct, legible and uncluttered, and that it fits
    the card. Fix the generator and build again until it is right.
 7. `fc_check`: no problem and no warning about images.
@@ -209,23 +211,21 @@ with the library's own TeX engine when the library draws it.
 
 ## The tooling projects
 
-- **Node** (`svg-tools/node/`): one `package.json` and one `node_modules` for every Node
-  generator. MathJax (pinned to the version the site uses), D3, jsdom and resvg (for previews)
-  are installed. To add a dependency: `cd svg-tools/node && npm install --save-exact <pkg>`.
-  Commit `package.json` and `package-lock.json`.
-- **Python** (`svg-tools/python/`): one virtual environment, `.venv/`, for every Python
-  generator. Add the package with an exact version to `requirements.txt`, then run
-  `svg-tools/python/setup.sh`. Generators import the helpers with
+Every generator runs in the project's Docker image (`docker/Dockerfile`), which holds the tools and
+their packages. `bin/run` rebuilds it by itself when one of the files below changes.
+
+- **Node** (`svg-tools/node/`): one `package.json` for every Node generator, a workspace of the
+  project's. MathJax (pinned to the version the site uses), D3, jsdom and resvg (for previews)
+  are installed. To add a dependency:
+  `bin/run npm install --package-lock-only --save-exact -w svg-tools/node <pkg>`. Commit both
+  `package.json` files and `package-lock.json`.
+- **Python** (`svg-tools/python/`): one environment for every Python generator. Add the package
+  with an exact version to `requirements.txt`. Generators import the helpers with
   `sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lib"))`.
 - **Shell** (`svg-tools/shell/`): bash generators that combine tools and print the final SVG.
-- **LilyPond** (`svg-tools/lilypond/`): `.ly` files engraved by `render.mjs` with the LilyPond
-  installed on the host (2.24; no Docker image). Shared settings and helpers in `lib/card.ily`,
-  on the include path. Details in `svg-tools/lilypond/README.md`.
-- **Docker** (`--docker`): runs a Node or Python generator in `svg-tools/docker/<ecosystem>.Dockerfile`
-  (pinned Node / Python versions). The repository is mounted read-only. The image is built on
-  first use. After changing the dependencies, remove it (`docker rmi flashcards-svg-node` or
-  `flashcards-svg-python`) so that it is rebuilt. Use Docker when a tool needs a runtime the host
-  doesn't have, or to rebuild images reproducibly.
+- **LilyPond** (`svg-tools/lilypond/`): `.ly` files engraved by `render.mjs` with the image's
+  LilyPond (2.24). Shared settings and helpers in `lib/card.ily`, on the include path. Details in
+  `svg-tools/lilypond/README.md`.
 
 Generators run with their ecosystem folder as the working directory and get `CARD_ID`,
 `IMAGE_SLOT` (`explanation`, `question` or `answer`) and `SVG_TOOLS` in their environment. A generator reads nothing from the database: what it draws is
@@ -242,7 +242,7 @@ edited, check that its image still matches it.
 - **A "no image" verdict to revisit**: `fc_unmark_no_image` puts the cards back in the draws.
   `fc_mark_no_image` is refused for a card that has an image.
 - **Rebuild everything** (after changing a helper or a dependency):
-  `node svg-tools/build.mjs --all`, then look at the images that changed (`git status svg/`).
+  `bin/node svg-tools/build.mjs --all`, then look at the images that changed (`git status svg/`).
 - `fc_get_node` shows `image: "svg/<id>.svg"` or `no_image: <reason>`, and `question_image`,
   `answer_image`, on the cards concerned.
 
@@ -253,6 +253,6 @@ without a card or without a generator, and generators without an image.
 
 Images are files committed on main next to the database. The site export copies
 the images of `svg/` into the site and shows each one with `<img>` under its part of the card
-(question, short answer or explanation), with a `?v=<hash>` that changes when the image changes. `fc_publish` refuses while `svg/` has
+(question, short answer or explanation), with a `?v=<hash>` that changes when the image changes. `bin/publish` refuses while `svg/` has
 uncommitted changes. The usual "commit" (CLAUDE.md) includes the images and generators, like
 every pending change.

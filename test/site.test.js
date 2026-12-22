@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { FlashcardsTree } from '../server/db.js';
 import { exportSite } from '../server/export.js';
-import { publishSite } from '../server/publish.js';
 import { renderMarkdown } from '../shared/render.js';
 
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
@@ -99,45 +99,55 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   assert.equal(code(() => exportSite(new FlashcardsTree(':memory:'), path.join(dir, 'x'))), 'EMPTY_TREE');
 });
 
-test('publish: refuses uncommitted data, force-pushes a single orphan commit, removes the temporary folder', () => {
+test('bin/publish: refuses uncommitted data, force-pushes a single orphan commit, removes the temporary folder', () => {
   const base = tmp('fc-publish-');
   const remote = path.join(base, 'remote.git');
   const repo = path.join(base, 'repo');
   git(base, 'init', '-q', '--bare', remote);
-  fs.mkdirSync(repo);
+  for (const d of ['bin', 'svg', 'scenes']) fs.mkdirSync(path.join(repo, d), { recursive: true });
   git(repo, 'init', '-q');
   git(repo, 'config', 'user.name', 'Test');
   git(repo, 'config', 'user.email', 'test@example.invalid');
   git(repo, 'remote', 'add', 'origin', remote);
+  const bin = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin');
+  fs.copyFileSync(path.join(bin, 'publish'), path.join(repo, 'bin', 'publish'));
+  fs.writeFileSync(path.join(repo, 'bin', 'fc.js'), `import ${JSON.stringify(path.join(bin, 'fc.js'))};\n`);
   const dbFile = path.join(repo, 'data', 'flashcards.db');
+  const env = { ...process.env, FC_NODE: process.execPath, FC_DB: dbFile, FC_SVG_DIR: path.join(repo, 'svg'), FC_SCENE_DIR: path.join(repo, 'scenes') };
+  const publish = (...args) => {
+    const r = spawnSync('bash', [path.join(repo, 'bin', 'publish'), ...args], { env, encoding: 'utf8' });
+    return r.status === 0 ? 'ok' : r.stderr.trim().split('\n').pop();
+  };
   const fc = new FlashcardsTree(dbFile);
   sample(fc);
 
-  assert.equal(code(() => publishSite(fc)), 'DB_NOT_COMMITTED');
-  git(repo, 'add', 'data/flashcards.db');
+  assert.match(publish(), /^DB_NOT_COMMITTED/);
+  git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', 'db');
 
-  const before = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('flashcards-site-')));
-  const dry = publishSite(fc, { dryRun: true });
-  assert.equal(dry.published, false);
-  assert.equal(code(() => git(remote, 'rev-parse', 'gh-pages')).startsWith('Command failed'), true);
+  assert.equal(publish('--dry-run'), 'ok');
+  assert.throws(() => git(remote, 'rev-parse', '--verify', 'gh-pages'));
 
-  const r = publishSite(fc);
-  assert.equal(r.published, true);
-  assert.equal(r.source_commit, git(repo, 'rev-parse', 'HEAD'));
+  assert.equal(publish(), 'ok');
   assert.equal(git(remote, 'rev-list', '--count', 'gh-pages'), '1');
   assert.match(git(remote, 'ls-tree', '--name-only', 'gh-pages'), /index\.html/);
-  assert.match(git(remote, 'log', '-1', '--format=%s', 'gh-pages'), /^Publish flashcards from [0-9a-f]{12}$/);
+  assert.equal(git(remote, 'log', '-1', '--format=%s', 'gh-pages'), `Publish flashcards from ${git(repo, 'rev-parse', 'HEAD').slice(0, 12)}`);
 
   // changes not committed: refused
   fc.addCards(fc.findByTags(['calculus'])[0].id, [{ question: 'q', short_answer: 'a' }]);
-  assert.equal(code(() => publishSite(fc)), 'DB_UNCOMMITTED');
+  assert.match(publish(), /^DB_UNCOMMITTED/);
   git(repo, 'commit', '-q', '-am', 'more');
-  publishSite(fc);
+  for (const [dir, error] of [['svg', /^SVG_UNCOMMITTED/], ['scenes', /^SCENES_UNCOMMITTED/]]) {
+    const file = path.join(repo, dir, 'note.txt');
+    fs.writeFileSync(file, 'x');
+    assert.match(publish(), error);
+    fs.rmSync(file);
+  }
+  assert.equal(publish(), 'ok');
   assert.equal(git(remote, 'rev-list', '--count', 'gh-pages'), '1'); // still one orphan commit
-  const after = fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('flashcards-site-') && !before.has(f));
-  assert.deepEqual(after, []);
-  assert.equal(code(() => publishSite(fc, { remote: 'nope' })), 'GIT_FAILED');
+  assert.match(publish('--remote', 'nope'), /^GIT_FAILED/);
+  assert.match(publish('--branch', '-x'), /^INVALID_INPUT/);
+  assert.deepEqual(fs.readdirSync(path.join(repo, 'work')), []);
   fc.close();
   fs.rmSync(base, { recursive: true, force: true });
 });

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Run a command in the project's Docker image (docker/Dockerfile): bin/run npm test
+#   - the image is built on first use, and again when the files it is made from change (their hash
+#     is the image label fc.hash); otherwise nothing is built or downloaded;
+#   - the project is mounted at the same path as on the host, and is the only folder of the host
+#     the container sees; files are written as the current user;
+#   - the container has no access to Docker nor to the git credentials: bin/publish and bin/browser
+#     run on the host for that reason.
+# FC_PORTS="127.0.0.1:3001:3001 ..." publishes ports. The FC_* variables are passed on.
+set -euo pipefail
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+IMAGE=flashcards-tree
+NETWORK=flashcards-tree   # shared with the reading browser (bin/browser)
+
+want=$(cd "$ROOT" && cat docker/Dockerfile .dockerignore package.json package-lock.json \
+  svg-tools/node/package.json svg-tools/python/requirements.txt | sha256sum | cut -c1-16)
+have=$(docker image inspect -f '{{ index .Config.Labels "fc.hash" }}' "$IMAGE" 2>/dev/null || true)
+if [ "$want" != "$have" ]; then
+  echo "building the Docker image $IMAGE (a few minutes) ..." >&2
+  docker build --label "fc.hash=$want" -t "$IMAGE" -f "$ROOT/docker/Dockerfile" "$ROOT" >&2
+fi
+docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null 2>&1 || true
+
+here=$(pwd -P)
+case "$here/" in "$ROOT"/*) ;; *) here=$ROOT ;; esac
+args=(--rm --init -i --network "$NETWORK" --user "$(id -u):$(id -g)" -v "$ROOT:$ROOT" -w "$here" -e HOME=/tmp)
+[ -t 0 ] && [ -t 1 ] && args+=(-t)
+[ -r /etc/timezone ] && args+=(-e "TZ=$(cat /etc/timezone)")
+[ -n "${PORT:-}" ] && args+=(-e PORT)
+for v in $(compgen -e | grep '^FC_' || true); do args+=(-e "$v"); done
+for p in ${FC_PORTS:-}; do args+=(-p "$p"); done
+exec docker run "${args[@]}" "$IMAGE" "$@"

@@ -1,0 +1,73 @@
+# 3D scenes (three.js)
+
+A card's illustration (under its explanation) can be a **3D scene** instead of an SVG: the reader
+goes through its steps with buttons and drags to turn the object. A card has an image **or** a
+scene, never both, and `fc_check` reports a card with the two. Question and answer images are
+always SVG.
+
+Everything `svg_images.md` says about which cards to illustrate, one draw at a time, only when the
+user asks, applies to scenes too. **Prefer an SVG.** Make a scene only when the idea depends on
+seeing several sides of an object or on a movement in space (fabric folded or turned over, a
+knot, a mechanism), and a flat picture was or would be confusing.
+
+## Where things are
+
+| path | what |
+|---|---|
+| `scenes/<card id>.js` | the scene, written by hand (there is no generator) |
+| `shared/scene-view.js` | the player shared by all scenes, in the viewer and on the site: loading, steps, captions, turning |
+| `shared/scene.js` | the rules of the files, and the bundling of three.js |
+| `svg-tools/preview-scene.mjs` | renders every step to `work/svg-preview/<id>-scene.png` |
+
+## The file
+
+```js
+export const title = 'What the scene shows, in one sentence (the alternative text)';
+export const steps = [
+  { caption: 'Shown under the scene.', state: { az: 25, el: 15, fold: 0 } },
+  { caption: 'The next step.', state: { az: 200, el: 15, fold: 1 }, duration: 2000 },
+];
+export default function build({ THREE, text }) {
+  const object = new THREE.Group();
+  // ...
+  return {
+    object,
+    pose(state, { moving }) { /* put the object in this state */ },
+    view: { distance: 560, target: [0, 0, 0], fov: 26, ratio: 0.8 },
+  };
+}
+```
+
+- **`steps`**: `state` holds the camera angles in degrees (`az` around the object, `el` above it)
+  and any other numbers the scene needs. Every step gives the **same** keys. The player animates
+  every number from one step to the next (1.4 s, or the step's `duration` in ms).
+- **`pose`** draws one state, and must depend on that state only: the player calls it with
+  in-between values, forwards and backwards. `moving` is true during a transition.
+- **`text(string, { color, weight })`** returns `{ texture, aspect }`, to lay a label on a surface.
+- **`view.ratio`** is the height of the picture divided by its width.
+- `title` stays on one line. No `import`, no network access, no storage: the scene gets what it
+  uses from the player.
+
+Keep it like the other images: few elements, short labels readable at a phone's width (330 px),
+the same colours, captions of one or two lines in the card's language, five steps or so.
+
+## What the player does
+
+three.js is loaded once per page, the first time a scene comes on screen, so other cards cost
+nothing. A scene runs only while it is visible. With "reduce motion" set on the device, steps
+change without animation. Without WebGL, a message says that the scene is not supported: there
+is no fallback image, so the card's text must be enough on its own.
+
+## Workflow
+
+1. Write `scenes/<card id>.js`. If the card has an SVG, delete it and its generator.
+2. `bin/node svg-tools/preview-scene.mjs <card id>`, then look at
+   `work/svg-preview/<card id>-scene.png`: each step correct, labels readable, nothing cut off.
+3. `bin/run npm test` (every scene is built and posed at each step) and `fc_check`.
+4. Report the card, what each step shows, and that the user can try it in the viewer.
+
+When a card is deleted, delete its scene (`orphaned_images` lists it). Scenes are committed like
+images, and `bin/publish` refuses while `scenes/` has uncommitted changes.
+
+three.js is pinned in `package.json`. It has no minified build of its own, so `shared/scene.js`
+bundles one with esbuild. After updating it, preview every scene.

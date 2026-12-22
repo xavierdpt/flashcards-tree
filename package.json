@@ -8,31 +8,35 @@
     "fc": "bin/fc.js"
   },
   "scripts": {
-    "dev": "concurrently -k -n api,web \"node --watch server/index.js\" \"vite\"",
+    "dev": "concurrently -k -n api,web \"node --watch server/index.js\" \"vite --host\"",
     "build": "vite build",
     "start": "node server/index.js",
     "mcp": "node mcp/server.js",
     "check": "node bin/fc.js check",
     "export": "node bin/fc.js export_site",
-    "publish-site": "node bin/fc.js publish",
     "test": "node --test test/"
   },
   "engines": {
-    "node": ">=18.18"
+    "node": ">=26"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "better-sqlite3": "^11.10.0",
+    "better-sqlite3": "^13.2.0",
     "dompurify": "^3.4.17",
+    "esbuild": "0.21.5",
     "express": "^5.3.0",
     "marked": "^18.1.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "three": "0.188.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.7.0",
     "concurrently": "^10.0.7",
     "vite": "^5.4.21"
-  }
+  },
+  "workspaces": [
+    "svg-tools/node"
+  ]
 }

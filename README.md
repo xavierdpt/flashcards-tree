@@ -25,12 +25,14 @@ Adapted from [knowledge-tree-base](https://github.com/xavierdpt/knowledge-tree-b
 
 ## First steps
 
-Requires Node.js 18.18 or later and git.
+Requires Docker and git, on Linux. Node.js is not needed on the host.
 
 ```sh
-npm install
-npm run build && npm start  # the viewer on http://127.0.0.1:3001
+bin/run npm run build   # the first command builds the Docker image: a few minutes
+bin/serve               # the viewer on http://127.0.0.1:3001
 ```
+
+Build the image before starting Claude Code, whose MCP server would otherwise wait for it.
 
 Then start Claude Code in this folder and approve the `flashcards-tree` MCP server when asked.
 Ask Claude things like:
@@ -48,14 +50,32 @@ how cards are written. The tree starts empty: the first category Claude creates 
 ## Commands
 
 ```sh
-npm run dev                 # API on :3001 + Vite on :5173 (proxies /api), with hot reload
-npm run build && npm start  # API + built UI on http://127.0.0.1:3001 (HOST, PORT to change)
-npm test                    # tests (in-memory or temporary databases and git repositories)
-npm run check               # verify the rules on data/flashcards.db
-npm run export -- --dir <folder>   # generate the static site into a new folder
-npm run publish-site        # publish the site to the gh-pages branch (see below)
-node bin/fc.js help         # the command-line tool: the same operations as the MCP tools
+bin/dev                     # viewer with hot reload on http://127.0.0.1:5173
+bin/run npm run build       # build the viewer
+bin/serve                   # API + built viewer on http://127.0.0.1:3001 (PORT to change)
+bin/run npm test            # tests (in-memory or temporary databases and git repositories)
+bin/fc check                # verify the rules on data/flashcards.db
+bin/fc export_site --dir work/site   # generate the static site into a new folder
+bin/publish                 # publish the site to the gh-pages branch (see below)
+bin/browser start           # the browser for reading sources (references.md); bin/browser stop
+bin/fc help                 # the command-line tool: the same operations as the MCP tools
 ```
+
+## Docker
+
+Everything runs on the latest Node.js in one image, `flashcards-tree` (`docker/Dockerfile`), with
+the npm packages, LilyPond, Python and Chromium installed. `bin/run <command>` runs a command in
+it, and `bin/node`, `bin/fc`, `bin/serve`, `bin/dev` and the MCP server go through it.
+
+- **No `node_modules` on the host.** The packages are in the image, in `/node_modules`; the project
+  is mounted at its own path, and Node finds them by looking in the parent folders up to `/`.
+  Nothing is downloaded when a container starts.
+- **Rebuilt when needed.** `bin/run` compares a hash of the Dockerfile and the package files with
+  the image's label, and rebuilds the image when they differ. To change a package without npm on
+  the host: `bin/run npm install --package-lock-only <pkg>`; the next command rebuilds the image.
+- **Limited access.** The container sees only the project folder, and has neither Docker nor the
+  git credentials. The two tasks that need them are scripts that run on the host: `bin/publish`
+  (git push) and `bin/browser` (starts the reading browser, in a container of its own).
 
 ## Stack and layout
 
@@ -63,25 +83,21 @@ node bin/fc.js help         # the command-line tool: the same operations as the 
 |---|---|---|
 | frontend (read-only viewer) | React 18, built with Vite 5, MathJax 4 (CDN) | `client/` (`index.html`, `src/App.jsx`, `src/styles.css`, `src/api.js`) |
 | rendering shared by viewer and site | `marked`, with maths protected and marked for MathJax | `shared/render.js`, `shared/mathjax-config.js`, `shared/labels.js` |
-| backend | Node.js (v18) + Express 5 | `server/index.js` (HTTP), `server/ops.js` (operations) |
-| database | SQLite via `better-sqlite3` 11 (FTS5 for full-text) | `server/db.js` (schema + rules), file `data/flashcards.db` |
+| backend | Node.js 26 + Express 5 | `server/index.js` (HTTP), `server/ops.js` (operations) |
+| database | SQLite via `better-sqlite3` 13 (FTS5 for full-text) | `server/db.js` (schema + rules), file `data/flashcards.db` |
 | editing sessions | files on disk | `server/edit-session.js`, `server/deck-file.js`, folder `data/edit/` |
 | static site | generated HTML + JSON data + CSS + small scripts (deck pages, game) | `server/export.js`, `server/site/` (`style.css`, `card-view.js`, `deck.js`, `game-logic.js`, `game.js`) |
-| publishing | git (temporary repository, force-push) | `server/publish.js` |
+| publishing | git (temporary repository, force-push), on the host | `bin/publish` |
+| runtime | Docker | `docker/Dockerfile`, `bin/run` |
 | MCP server | `@modelcontextprotocol/sdk`, stdio | `mcp/server.js`, registered in `.mcp.json` as `flashcards-tree` |
-| CLI | same operations as the MCP tools | `bin/fc.js`; `bin/fc-dump.js` for diffs |
+| CLI | same operations as the MCP tools | `bin/fc` (`bin/fc.js`); `bin/fc-dump` for diffs |
 | tests | `node --test` | `test/` |
-| card images | SVG files, at most one per card for its question, its answer and its explanation, built by generators (Node: MathJax, D3; Python; shell; LilyPond for music; optional Docker) | `svg/<card id>[-q\|-a].svg`, `svg-tools/`, `shared/svg-image.js`; see `svg_images.md` |
-
-The code runs on Node 18: keep `better-sqlite3@11` (v12+ needs Node 20/22) and `vite@5`.
+| card images | SVG files, at most one per card for its question, its answer and its explanation, built by generators (Node: MathJax, D3; Python; shell; LilyPond for music) | `svg/<card id>[-q\|-a].svg`, `svg-tools/`, `shared/svg-image.js`; see `svg_images.md` |
+| 3D scenes | three.js, bundled with esbuild and loaded only when a scene is shown | `scenes/<card id>.js`, `shared/scene.js`, `shared/scene-view.js`; see `three_scenes.md` |
 
 Environment variables: `FC_DB` (database file), `FC_EDIT_DIR` (editing-session folder),
 `FC_SNAPSHOT_DIR` (snapshot folder), `FC_SVG_DIR` and `FC_SVG_TOOLS_DIR` (card images and their
-generators), `HOST` and `PORT` (web server).
-
-The image generators have their own dependencies, outside the app's: `cd svg-tools/node && npm
-install` for the Node ones, `svg-tools/python/setup.sh` for the Python ones; the LilyPond ones need `lilypond` 2.24 on the host
-(see `svg_images.md`).
+generators), `FC_SCENE_DIR` (3D scenes), `PORT` (web server). Paths must be inside the project.
 
 ## The database is versioned
 
@@ -95,7 +111,7 @@ is; `data/*.db-journal`, `data/edit/` and `data/snapshots/` are ignored.
 database as text (every node and card, in tree order), enable the driver in your local git config:
 
 ```sh
-git config diff.fcdump.textconv "node bin/fc-dump.js"
+git config diff.fcdump.textconv bin/fc-dump
 ```
 
 `git diff`, `git log -p` and `git show` then show the cards that changed.
@@ -123,10 +139,9 @@ card that has not been asked in this game, and the game master marks the answer 
 another draw at no cost. The game ends after the last round, or at the last complete round once
 the questions run out. It is saved in the browser (`localStorage`), so reloading resumes it.
 
-Publishing, from Claude (`fc_publish`) or
-`npm run publish-site`:
+Publishing, with `bin/publish` (`--dry-run` to stop before the push):
 
-1. refuses unless `data/flashcards.db` is committed with no pending change;
+1. refuses unless `data/flashcards.db`, `svg/` and `scenes/` are committed with no pending change;
 2. exports the site into a new temporary folder;
 3. commits it there as a single orphan commit;
 4. force-pushes it to the `gh-pages` branch of `origin` (one commit, no history);

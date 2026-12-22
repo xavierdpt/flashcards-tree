@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Publish the site to GitHub Pages: bin/publish [--dry-run] [--remote origin] [--branch gh-pages]
+# Runs on the host, with the user's git login; only the export runs in Docker.
+#   1. refuse unless the database, svg/ and scenes/ are committed with no pending change, so that
+#      the published site always matches a commit of the main branch
+#   2. export the site into a new temporary folder (in work/, which the container sees)
+#   3. make it a fresh git repository with a single orphan commit
+#   4. force-push that commit to the branch (one commit, no history)
+#   5. delete the temporary folder, whatever happened
+set -euo pipefail
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+cd "$ROOT"
+export GIT_TERMINAL_PROMPT=0   # fail instead of waiting for a password
+die() { echo "$1: $2" >&2; exit 1; }
+
+remote=origin branch=gh-pages dry=false
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) dry=true; shift ;;
+    --remote) remote=${2:?}; shift 2 ;;
+    --branch) branch=${2:?}; shift 2 ;;
+    *) die INVALID_INPUT "unknown option $1" ;;
+  esac
+done
+[[ $branch =~ ^[A-Za-z0-9_][A-Za-z0-9._/-]*$ ]] || die INVALID_INPUT "bad branch name \"$branch\""
+
+DB=data/flashcards.db
+git ls-files --error-unmatch -- "$DB" >/dev/null 2>&1 || die DB_NOT_COMMITTED "$DB is not committed yet: commit it on the main branch, then publish"
+clean() { [ -z "$(git status --porcelain --untracked-files=all -- "$1")" ] || die "$2" "$1 has uncommitted changes: commit it first, so that the published site matches a commit"; }
+clean "$DB" DB_UNCOMMITTED
+clean svg SVG_UNCOMMITTED
+clean scenes SCENES_UNCOMMITTED
+head=$(git rev-parse HEAD)
+url=$(git remote get-url "$remote") || die GIT_FAILED "no remote \"$remote\""
+identity=()
+for k in user.name user.email; do v=$(git config "$k" || true); [ -z "$v" ] || identity+=(-c "$k=$v"); done
+
+mkdir -p work
+tmp=$(mktemp -d "$ROOT/work/publish-XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+"${FC_NODE:-bin/node}" bin/fc.js export_site --dir "$tmp/site"
+cd "$tmp/site"
+[ ! -e .git ] || die GIT_FAILED "the exported site holds a .git"
+git init -q
+git checkout -q --orphan "$branch"
+git add -A
+git "${identity[@]}" commit -q -m "Publish flashcards from ${head:0:12}"
+if $dry; then echo "dry run: not pushed (site of ${head:0:12})"; exit 0; fi
+git push -q --force "$url" "HEAD:refs/heads/$branch"
+echo "published ${head:0:12} to $remote $branch (site commit $(git rev-parse --short=12 HEAD))"

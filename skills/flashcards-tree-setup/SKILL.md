@@ -1,6 +1,6 @@
 ---
 name: flashcards-tree-setup
-description: Install the Flashcards Tree project (tree of flashcard decks in SQLite, with MCP tools, a CLI, a read-only web viewer and a GitHub Pages export) from GitHub. Clones the repository, installs dependencies, checks the database, runs the tests and builds the viewer. Use when the user asks to install, set up, clone or get started with the flashcards tree / flashcards-tree.
+description: Install the Flashcards Tree project (tree of flashcard decks in SQLite, with MCP tools, a CLI, a read-only web viewer and a GitHub Pages export) from GitHub. Clones the repository, builds its Docker image, checks the database, runs the tests and builds the viewer. Use when the user asks to install, set up, clone or get started with the flashcards tree / flashcards-tree.
 ---
 
 # Flashcards Tree: install and initial setup
@@ -14,12 +14,11 @@ work around a failure by editing project files.
 
 ```sh
 git --version
-node --version   # must be >= 18.18
-npm --version
+docker version   # client and server: the daemon must be running and usable without sudo
 ```
 
-If Node.js is missing or older than 18.18, stop and tell the user: the project needs Node 18.18 or
-later (it pins `better-sqlite3@11` and `vite@5` to stay compatible with Node 18).
+If Docker is missing or refuses the user, stop and tell them: the project runs in Docker. Node.js
+is not needed on the host.
 
 ## 2. Clone
 
@@ -36,31 +35,30 @@ cd <folder>
 
 Run every following command from `<folder>`.
 
-## 3. Install the dependencies
+## 3. Build the Docker image
 
 ```sh
-npm install
+bin/node --version
 ```
 
-`better-sqlite3` is a native module: it downloads a prebuilt binary, or compiles one (needs
-Python 3, `make` and a C++ compiler). If the install fails on it, report the error and the missing
-build tools to the user.
+The first command builds the image `flashcards-tree`, with every package in it: a few minutes and
+about 2 GB. Later commands reuse it. If the build fails, report the error.
 
 ## 4. Verify
 
 ```sh
-npm run check     # must return "problems": [] (warnings are fine)
-npm test          # quick: rules, editing sessions, site export and publishing, on temporary data
+bin/fc check       # must return "problems": [] (warnings are fine)
+bin/run npm test   # quick: rules, editing sessions, site export and publishing, on temporary data
 ```
 
 The database `data/flashcards.db` is versioned in the repository: a fresh clone has the flashcards
-published so far. If the file is not there yet, `npm run check` creates an empty one; the first
+published so far. If the file is not there yet, `bin/fc check` creates an empty one; the first
 category Claude creates becomes the root. Never delete the database to start over.
 
 ## 5. Readable diffs of the database (optional, recommended)
 
 ```sh
-git config diff.fcdump.textconv "node bin/fc-dump.js"
+git config diff.fcdump.textconv bin/fc-dump
 ```
 
 This makes `git diff` show the cards that changed instead of "binary files differ". It only
@@ -69,19 +67,19 @@ changes the local git config of the clone.
 ## 6. Build the viewer
 
 ```sh
-npm run build
+bin/run npm run build
 ```
 
-Don't start the server unless the user asks. To start it, run `npm start` in the background:
-the read-only viewer is then on `http://127.0.0.1:3001` (`HOST` and `PORT` change it).
+Don't start the server unless the user asks. To start it, run `bin/serve` in the background:
+the read-only viewer is then on `http://127.0.0.1:3001` (`PORT` changes it).
 
 ## 7. Report and hand over
 
 Tell the user, briefly:
 
 - where the project was cloned;
-- the result of `npm run check` (and `npm test`);
-- how to open the viewer: `npm start`, then `http://127.0.0.1:3001` (or `npm run dev` for hot
+- the result of `bin/fc check` (and the tests);
+- how to open the viewer: `bin/serve`, then `http://127.0.0.1:3001` (or `bin/dev` for hot
   reload on `:5173`), with its Refresh button to see changes made from Claude;
 - **to use the tree, start Claude Code inside the cloned folder** (`cd <folder> && claude`) and
   approve the `flashcards-tree` MCP server when asked: it is declared in the project's `.mcp.json`,
@@ -91,5 +89,5 @@ Tell the user, briefly:
   under ...", "Publish the flashcards.";
 - publishing needs GitHub Pages set once in the repository settings: **Pages → Source: Deploy from
   a branch → `gh-pages`, `/ (root)`**;
-- without the MCP server, `node bin/fc.js help` gives the same operations on the command line;
+- without the MCP server, `bin/fc help` gives the same operations on the command line;
 - `data/flashcards.db` is committed on main: commit it after changes, then publish.

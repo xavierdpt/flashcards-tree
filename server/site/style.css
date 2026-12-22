@@ -165,3 +165,16 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .citations li { border-top: 1px solid var(--bg); padding-top: 8px; }
 .cited-question p { margin: 0.2em 0; font-weight: 600; }
 .citations .deck-path { font-size: 0.8rem; color: var(--grey); }
+
+/* 3D scenes (three_scenes.md, shared/scene-view.js) */
+.card-scene { max-width: 540px; margin: 12px auto 4px; }
+.scene-stage { min-height: 120px; display: flex; align-items: center; justify-content: center; }
+.scene-canvas { display: block; touch-action: pan-y; cursor: grab; }
+.scene-canvas:active { cursor: grabbing; }
+.scene-message { color: var(--grey); text-align: center; }
+.scene-caption { min-height: 3em; margin: 4px 0 8px; text-align: center; }
+.scene-controls { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.scene-controls[hidden], .scene-message[hidden] { display: none; }
+.scene-button { padding: 6px 14px; border: 1px solid var(--primary); border-radius: 6px; background: #fff; color: var(--primary-dark, #1565c0); font: inherit; cursor: pointer; }
+.scene-button:disabled { opacity: 0.35; cursor: default; }
+.scene-count { color: var(--grey); font-variant-numeric: tabular-nums; }

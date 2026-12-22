@@ -123,11 +123,11 @@ Systematic Reviews, *Vitamin C for preventing and treating the common cold*, 201
 
 ## Reading a source in the browser
 
-`fc_read_page`, `fc_open_page` and `fc_close_browser` drive one Google Chrome window that runs in
+`fc_read_page` and `fc_open_page` drive one Google Chrome window that runs in
 Docker (`browser/`, image `flashcards-browser`, container `fc-browser`) and shows on the user's X
-session (the X11 socket and the Xauthority file are mounted; on Wayland through XWayland). The
-first call builds the image (a few minutes) and starts the container; the window then stays open
-between calls. Its profile is kept in `work/browser-profile-chrome/`, so cookies and robot checks
+session (the X11 socket and the Xauthority file are mounted; on Wayland through XWayland). Start
+it first, on the host: `bin/browser start` (the first time, it builds the image, which takes a few
+minutes). The tools refuse with `BROWSER_NOT_RUNNING` until then. The window stays open between calls. Its profile is kept in `work/browser-profile-chrome/`, so cookies and robot checks
 passed once are remembered.
 
 Robot checks such as Cloudflare's score the whole browser, and an automated one fails them (the
@@ -157,8 +157,8 @@ that may be incomplete.
 
 The text of every page read is saved in `work/pages/` (git-ignored): `grep` it for the passages
 you need rather than reading it whole. Long pages come in parts (`offset`, `next_offset`). PDFs
-are fetched with the browser's cookies and converted to text. `fc_close_browser` stops the
-container when the work is done.
+are fetched with the browser's cookies and converted to text. `bin/browser stop` closes
+it when the work is done.
 
 ## Stances and justifications
 
@@ -223,7 +223,6 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 | `fc_reset_fact_check` | `ids[]` | drops verdicts (citations stay) |
 | `fc_read_page` | `url?`, `wait_seconds`=180, `offset`=0, `limit`=20000 | text of a page read in the visible browser; without url, the page shown |
 | `fc_open_page` | `url` | opens the page in the window and returns at once |
-| `fc_close_browser` | — | stops the browser container |
 
 `fc_get_node` shows each card's `citations`, `fact_check` and `no_source`.
 

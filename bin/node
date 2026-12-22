@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Node.js of the project's Docker image: bin/node svg-tools/build.mjs 78
+exec "$(dirname "${BASH_SOURCE[0]}")/run" node "$@"

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FlashcardsTree } from './db.js';
 import { ops, runOp } from './ops.js';
+import { threeBundle } from '../shared/scene.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3001);
@@ -41,10 +42,14 @@ app.post('/api/ops/:name', async (req, res) => {
 // Card illustrations (svg_images.md), shown with <img>; never cached, so a rebuilt image shows at once.
 if (fc.imageDir) app.use('/svg', express.static(fc.imageDir, { cacheControl: false, etag: true, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
+// 3D scenes (three_scenes.md): the scene modules, and three.js for them
+if (fc.sceneDir) app.use('/scenes', express.static(fc.sceneDir, { cacheControl: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+app.get('/three/three.js', (req, res) => res.type('text/javascript').set('Cache-Control', 'no-cache').send(threeBundle()));
+
 const dist = path.join(ROOT, 'dist');
 if (fs.existsSync(dist)) {
   app.use(express.static(dist));
-  app.get(/^\/(?!api\/|svg\/).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+  app.get(/^\/(?!api\/|svg\/|scenes\/|three\/).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
 app.listen(PORT, HOST, () => console.log(`flashcards-tree viewer on http://${HOST}:${PORT}`));

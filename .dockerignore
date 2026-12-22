@@ -1,0 +1,6 @@
+# The image (docker/Dockerfile) needs only the package files.
+*
+!package.json
+!package-lock.json
+!svg-tools/node/package.json
+!svg-tools/python/requirements.txt

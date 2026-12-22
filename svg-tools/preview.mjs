@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Render card images to PNG, to look at them before committing (svg_images.md):
 //
-//   node svg-tools/preview.mjs <key> [...] [--width 300] [--scale 2]     (key: 12, 12-q, 12-a)
+//   bin/node svg-tools/preview.mjs <key> [...] [--width 300] [--scale 2]     (key: 12, 12-q, 12-a)
 //
 // Writes work/svg-preview/<key>.png: the image at the width it gets on a phone (300 CSS px by
 // default, the content width of a card on a 390 px screen) and pixel density (2x).
@@ -27,7 +27,7 @@ const width = opt('width', 300);
 const scale = opt('scale', 2);
 const ids = argv;
 if (!ids.length || ids.some((k) => !/^[1-9]\d*(-q|-a)?$/.test(k))) {
-  console.error('usage: node svg-tools/preview.mjs <card id>[-q|-a] [...] [--width 300] [--scale 2]');
+  console.error('usage: bin/node svg-tools/preview.mjs <card id>[-q|-a] [...] [--width 300] [--scale 2]');
   process.exit(2);
 }
 const outDir = path.join(ROOT, 'work', 'svg-preview');
