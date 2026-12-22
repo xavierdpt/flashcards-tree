@@ -22,6 +22,8 @@ const card = z.object({
   short_answer: z.string().describe(`at most ${MAX_ANSWER} characters, Markdown + $maths$`),
   explanation: z.string().default('').describe(`at most ${MAX_EXPLANATION} characters, Markdown + $maths$ / $$display$$`),
   question_text: questionText,
+  to_check: z.string().max(300).optional().describe('only when the card needs fact-checking (references.md, "Marking cards to be ' +
+    'fact-checked"): in a few words, what needs checking; the site then labels the card "To be fact-checked"'),
 });
 
 function refuseIfDumped(fc, ids, what) {
@@ -65,7 +67,7 @@ export const ops = {
   get_node: {
     description: 'Read one node: kind, language, description, breadcrumb path, links; for a ' +
       'category its children and free child slots, for a deck its tags and cards (with their images, ' +
-      'citations, fact-check verdict and "no image" / "no source" marks).',
+      'citations, fact-check verdict and "no image" / "no source" / "to be fact-checked" marks).',
     input: { id, include_content: z.boolean().default(true).describe('false: no description, card questions only') },
     run: (fc, a) => fc.getNode(a.id, { includeContent: a.include_content ?? true }),
   },
@@ -166,7 +168,7 @@ export const ops = {
   add_cards: {
     write: true,
     description: `Append cards to a deck (max ${MAX_CARDS} per deck, target ${TARGET_CARDS}). Each card: ` +
-      `question (≤ ${MAX_QUESTION}), short_answer (≤ ${MAX_ANSWER}), explanation (≤ ${MAX_EXPLANATION}, optional).`,
+      `question (≤ ${MAX_QUESTION}), short_answer (≤ ${MAX_ANSWER}), explanation (≤ ${MAX_EXPLANATION}, optional), to_check (when it needs fact-checking: why).`,
     input: { deck_id: id, cards: z.array(card).min(1).max(MAX_CARDS) },
     run: (fc, a) => { refuseIfDumped(fc, [a.deck_id], 'adding cards'); return fc.addCards(a.deck_id, a.cards); },
   },
@@ -246,18 +248,40 @@ export const ops = {
     description: 'Draw random cards that are neither fact-checked nor marked "no source", with their ' +
       'question, short answer, explanation, deck path and any citations already recorded, plus counts over ' +
       'the tree. Mark those that need no fact-checking with mark_no_source, then fact-check at most 5. ' +
+      'Mark those that need it and are not checked now with mark_to_check. ' +
       'With root_ids, draws only from the subtrees under those nodes (stats.scope counts them).',
     input: {
       count: z.number().int().min(1).max(50).default(15),
       root_ids: z.array(id).optional().describe('draw only from the subtrees rooted at these nodes (categories or decks)'),
+      to_check: z.boolean().default(false).describe('draw only cards marked "to be fact-checked"'),
     },
-    run: (fc, a) => fc.sourceCandidates(a.count ?? 15, { rootIds: a.root_ids ?? null }),
+    run: (fc, a) => fc.sourceCandidates(a.count ?? 15, { rootIds: a.root_ids ?? null, toCheck: a.to_check ?? false }),
+  },
+
+  mark_to_check: {
+    write: true,
+    description: 'Mark cards "to be fact-checked": the site labels them until a fact check is recorded. Decided card ' +
+      'by card, from its content (references.md, "Which cards need fact-checking"). Replaces a "no source" mark; ' +
+      'refused (ALREADY_CHECKED) for a fact-checked card. Marking a card again replaces its reason.',
+    input: {
+      ids: z.array(id).min(1).describe('card ids'),
+      reason: z.string().max(300).default('').describe('optional, short: what needs checking (shared by all ids; not shown on the site)'),
+    },
+    run: (fc, a) => fc.markToCheck(a.ids, a.reason ?? ''),
+  },
+
+  unmark_to_check: {
+    write: true,
+    description: 'Remove "to be fact-checked" marks given by mistake: the cards are unreviewed again. (Recording a ' +
+      'fact check or marking "no source" removes the mark by itself.)',
+    input: { ids: z.array(id).min(1).describe('card ids') },
+    run: (fc, a) => fc.unmarkToCheck(a.ids),
   },
 
   mark_no_source: {
     write: true,
     description: 'Record that cards need no fact-checking (definitions, maths, vocabulary...), so that ' +
-      'source_candidates no longer draws them. Refused for a card with citations or a fact check. ' +
+      'source_candidates no longer draws them. Replaces a "to be fact-checked" mark. Refused for a card with citations or a fact check. ' +
       'Marking a card again replaces its reason.',
     input: {
       ids: z.array(id).min(1).describe('card ids'),
@@ -375,7 +399,7 @@ export const ops = {
 
   reset_fact_check: {
     write: true,
-    description: 'Drop the fact-check verdicts of cards (their citations stay): they become candidates again.',
+    description: 'Drop the fact-check verdicts of cards (their citations stay): they are marked "to be fact-checked" and become candidates again.',
     input: { ids: z.array(id).min(1).describe('card ids') },
     run: (fc, a) => fc.resetFactCheck(a.ids),
   },

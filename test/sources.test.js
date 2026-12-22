@@ -118,7 +118,7 @@ test('candidates leave out "no source" and fact-checked cards; marks exclude cit
   const c = fc.sourceCandidates(50);
   assert.deepEqual(c.cards.map((x) => x.id).sort((a, b) => a - b), [ids[2], ids[3]]);
   assert.equal(c.cards.find((x) => x.id === ids[2]).citations.length, 1);
-  assert.deepEqual(c.stats, { cards: 4, checked: 1, no_source: 1, in_progress: 1, unreviewed: 1, sources: 1, citations: 2 });
+  assert.deepEqual(c.stats, { cards: 4, checked: 1, no_source: 1, in_progress: 1, to_check: 0, unreviewed: 1, sources: 1, citations: 2 });
   assert.ok(fc.check().warnings.some((w) => w.includes(`card ${ids[2]} has citations but no fact-check verdict`)));
   assert.deepEqual(fc.unmarkNoSource([ids[0], ids[3]]), { unmarked: [ids[0]], not_marked: [ids[3]], stats: fc.sourceStats() });
   assert.equal(fc.getNode(fc._card(ids[0]).deck_id).cards[0].no_source, undefined);
@@ -193,10 +193,77 @@ test('candidates can be drawn from some subtrees only', () => {
   fc.markNoSource([otherIds[0]], 'definition');
   const c = fc.sourceCandidates(50, { rootIds: [cat] });
   assert.deepEqual(c.cards.map((x) => x.id), [otherIds[1]]);
-  assert.deepEqual(c.stats.scope, { root_ids: [cat], cards: 2, checked: 0, no_source: 1, in_progress: 0, unreviewed: 1 });
+  assert.deepEqual(c.stats.scope, { root_ids: [cat], cards: 2, checked: 0, no_source: 1, in_progress: 0, to_check: 0, unreviewed: 1 });
   assert.equal(c.stats.cards, 6);
   const d = fc.sourceCandidates(50, { rootIds: [fc._card(ids[0]).deck_id, other] });
   assert.equal(d.cards.length, 5);
   assert.equal(fc.sourceCandidates(50).stats.scope, undefined);
   assert.equal(code(() => fc.sourceCandidates(5, { rootIds: [9999] })), 'NOT_FOUND');
+});
+
+test('"to be fact-checked" marks: exclusive with "no source" and verdicts, drawn on request', async () => {
+  const { fc, deck, ids, src } = setup();
+  const s = src();
+  const card = (i) => fc.getNode(deck).cards[i];
+  fc.markNoSource([ids[0]], 'definition');
+  await runOp(fc, 'mark_to_check', { ids: [ids[0], ids[1]], reason: 'health claim' });
+  assert.equal(card(0).to_check, 'health claim');
+  assert.equal(card(0).no_source, undefined);
+  assert.equal(fc.sourceStats().to_check, 2);
+  assert.equal(fc.sourceStats().unreviewed, 2);
+  const drawn = await runOp(fc, 'source_candidates', { count: 10, to_check: true });
+  assert.deepEqual(drawn.cards.map((c) => c.id).sort((a, b) => a - b), [ids[0], ids[1]]);
+  assert.equal(drawn.cards[0].to_check, 'health claim');
+  assert.equal(fc.sourceCandidates(10).cards.length, 4);
+
+  fc.markNoSource([ids[0]]);
+  assert.equal(card(0).to_check, undefined);
+
+  // citing keeps the mark, the verdict removes it, a reset puts it back
+  fc.cite({ cardId: ids[1], sourceId: s, stance: 'supports', justification: 'x' });
+  assert.equal(card(1).to_check, 'health claim');
+  assert.deepEqual([fc.sourceStats().in_progress, fc.sourceStats().to_check, fc.sourceStats().unreviewed], [1, 0, 2]);
+  fc.recordFactCheck({ cardId: ids[1], verdict: 'confirmed', summary: 's' });
+  assert.equal(card(1).to_check, undefined);
+  assert.equal(code(() => fc.markToCheck([ids[1]])), 'ALREADY_CHECKED');
+  assert.deepEqual(fc.check().problems, []);
+  fc.resetFactCheck([ids[1], ids[2]]);
+  assert.ok(card(1).to_check);
+  assert.equal(card(2).to_check, undefined); // it was not checked
+  const r = await runOp(fc, 'unmark_to_check', { ids: [ids[1], ids[2]] });
+  assert.deepEqual([r.unmarked, r.not_marked], [[ids[1]], [ids[2]]]);
+  assert.equal(code(() => fc.markToCheck([9999])), 'NOT_FOUND');
+});
+
+test('site: cards to be fact-checked, or edited since their check, are flagged and counted', () => {
+  const { fc, deck, ids, src } = setup();
+  const s = src();
+  const out = () => {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fc-check-')), 'site');
+    exportSite(fc, dir);
+    return {
+      flags: JSON.parse(fs.readFileSync(path.join(dir, 'data', 'decks', `${deck}.json`), 'utf8')).cards.map((c) => c.to_check),
+      page: fs.readFileSync(path.join(dir, `${deck}-deck.html`), 'utf8'),
+    };
+  };
+  fc.cite({ cardId: ids[1], sourceId: s, stance: 'supports', justification: 'x' });
+  fc.recordFactCheck({ cardId: ids[1], verdict: 'confirmed', summary: 's' });
+  let r = out();
+  assert.deepEqual(r.flags, [undefined, undefined, undefined, undefined]);
+  assert.doesNotMatch(r.page, /to-check/);
+  fc.markToCheck([ids[0]]);
+  fc.updateCard(ids[1], { short_answer: 'changed' });
+  r = out();
+  assert.deepEqual(r.flags, [true, true, undefined, undefined]);
+  assert.match(r.page, /To be fact-checked<\/span> 2 \/ 4 cards/);
+});
+
+test('cards can be marked "to be fact-checked" as they are created', async () => {
+  const { fc, deck } = setup();
+  const n = await runOp(fc, 'create_node', { parent_id: fc.root().id, kind: 'deck', title: 'New', tags: ['n'],
+    cards: [{ question: 'A?', short_answer: 'a', to_check: 'effect size' }, { question: 'B?', short_answer: 'b' }] });
+  assert.deepEqual(n.cards.map((c) => c.to_check), ['effect size', undefined]);
+  await runOp(fc, 'add_cards', { deck_id: deck, cards: [{ question: 'C?', short_answer: 'c', to_check: 'dose' }] });
+  assert.equal(fc.getNode(deck).cards.at(-1).to_check, 'dose');
+  assert.equal(fc.sourceStats().to_check, 2);
 });

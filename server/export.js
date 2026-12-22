@@ -56,6 +56,9 @@ export function citeHtml(src) {
   return [src.venue ? esc(src.venue) : '', title, src.year ?? ''].filter((x) => x !== '').join(', ');
 }
 
+/** Whether the site labels a card "to be fact-checked": marked so, or edited since its fact check. */
+const needsCheck = (card) => Boolean(card.to_check || card.fact_check?.stale);
+
 function page({ lang, title, siteTitle, body, math, scripts = [], refs = false }) {
   return `<!doctype html>
 <html lang="${esc(lang)}">
@@ -181,6 +184,8 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       cardTotal += node.cards.length;
       if (!node.cards.length) parts.push(`<p class="muted">${esc(L.emptyDeck)}</p>`);
       else {
+        const n = node.cards.filter(needsCheck).length;
+        if (n) parts.push(`<p class="to-check-count"><span class="to-check">${esc(L.toCheck)}</span> ${n} / ${node.cards.length} ${esc(node.cards.length === 1 ? L.card : L.cards)}</p>`);
         parts.push(`<div class="deck-nav" hidden>
 <button type="button" class="nav prev" data-prev>← ${esc(L.previous)}</button>
 <span class="position" data-position aria-live="polite"></span>
@@ -217,6 +222,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
           answer_image: images.answer ?? null,
           image: images.explanation ?? null,
           ...(scene ? { scene: { src: `scenes/${c.id}.js?v=${scene.version}`, title: scene.title } } : {}),
+          ...(needsCheck(c) ? { to_check: true } : {}),
           ...(refsOf.has(c.id) ? {
             references: refsOf.get(c.id).sort((a, b) => stanceOrder[a.stance] - stanceOrder[b.stance]),
           } : {}),

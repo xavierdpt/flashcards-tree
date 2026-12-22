@@ -10,6 +10,8 @@
 //   - the references of the card (references.md), when it has some, close the explanation: a
 //     folded list of the sources with their stance and justification, each linking to the source
 //     and to its entry on references.html;
+//   - a card marked "to be fact-checked" (references.md, to_check) says so above its question, from
+//     the start;
 //   - window.FcCards.labels(lang): the interface words (assets/labels.js, from shared/labels.js);
 //   - window.FcCards.typeset(element): MathJax on the maths of the element, once MathJax is ready
 //     (before that, MathJax typesets the whole page when it starts).
@@ -164,11 +166,19 @@
     parent.appendChild(d);
   }
 
-  /** A <li class="card"> for `card` ({id, question, answer, explanation, question_image, answer_image, image, scene}). */
+  /** A <li class="card"> for `card` ({id, question, answer, explanation, question_image, answer_image, image, scene, to_check}). */
   function render(card, lang) {
     var L = labels(lang);
     var li = el('li', 'card');
     li.id = 'card-' + card.id;
+    if (card.to_check) {
+      var note = el('p', 'to-check-note');
+      var label = el('span', 'to-check');
+      label.textContent = L.toCheck;
+      note.appendChild(label);
+      note.appendChild(document.createTextNode(' ' + L.toCheckNote));
+      li.appendChild(note);
+    }
     var q = el('div', 'question', card.question);
     image(q, card.question_image, 'card-image-inline', L);
     li.appendChild(q);

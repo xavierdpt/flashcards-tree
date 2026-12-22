@@ -154,6 +154,14 @@ CREATE TABLE IF NOT EXISTS card_no_source (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Cards judged to need fact-checking and not checked yet: labelled "to be fact-checked" on the
+-- site. A card has at most one of: this mark, a "no source" mark, a verdict.
+CREATE TABLE IF NOT EXISTS card_to_check (
+  card_id    INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+  reason     TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- The verdict of a card's fact check; card_hash is the card's text when it was checked, so that
 -- check() can tell a card edited since.
 CREATE TABLE IF NOT EXISTS card_fact_check (
@@ -663,6 +671,10 @@ export class FlashcardsTree {
     return new Map(this.db.prepare('SELECT card_id, reason FROM card_no_source').all().map((r) => [r.card_id, r.reason]));
   }
 
+  _toCheck() {
+    return new Map(this.db.prepare('SELECT card_id, reason FROM card_to_check').all().map((r) => [r.card_id, r.reason]));
+  }
+
   /** Deck ids of the subtrees rooted at `rootIds` (a deck counts as its own subtree). */
   _decksUnder(rootIds) {
     const decks = new Set();
@@ -685,9 +697,12 @@ export class FlashcardsTree {
     const noSource = one(`SELECT count(*) FROM card_no_source WHERE ${scope}`);
     const inProgress = one(`SELECT count(DISTINCT card_id) FROM card_sources
       WHERE card_id NOT IN (SELECT card_id FROM card_fact_check) AND ${scope}`);
+    // a marked card that already has citations counts as in progress
+    const toCheck = one(`SELECT count(*) FROM card_to_check
+      WHERE card_id NOT IN (SELECT card_id FROM card_sources) AND ${scope}`);
     return {
-      cards, checked, no_source: noSource, in_progress: inProgress,
-      unreviewed: cards - checked - noSource - inProgress,
+      cards, checked, no_source: noSource, in_progress: inProgress, to_check: toCheck,
+      unreviewed: cards - checked - noSource - inProgress - toCheck,
       ...(deckIds ? {} : {
         sources: one('SELECT count(*) FROM sources'),
         citations: one('SELECT count(*) FROM card_sources'),
@@ -698,28 +713,63 @@ export class FlashcardsTree {
   /**
    * `count` random cards neither fact-checked nor marked "no source", with their text and deck path.
    * `rootIds`: draw only from the subtrees rooted at these nodes; `stats` then adds `scope`, the
-   * counts over those subtrees.
+   * counts over those subtrees. `toCheck`: draw only cards marked "to be fact-checked".
    */
-  sourceCandidates(count = 15, { rootIds = null } = {}) {
+  sourceCandidates(count = 15, { rootIds = null, toCheck = false } = {}) {
     const decks = rootIds?.length ? this._decksUnder(rootIds) : null;
     const rows = this.db.prepare(`
       SELECT c.id, c.deck_id, n.lang, c.question, c.short_answer, c.explanation
       FROM cards c JOIN nodes n ON n.id = c.deck_id
       WHERE c.id NOT IN (SELECT card_id FROM card_no_source) AND c.id NOT IN (SELECT card_id FROM card_fact_check)
+        ${toCheck ? 'AND c.id IN (SELECT card_id FROM card_to_check)' : ''}
         ${decks ? 'AND c.deck_id IN (SELECT value FROM json_each(?))' : ''}
       ORDER BY random() LIMIT ?`).all(...(decks ? [JSON.stringify(decks)] : []), count);
     const cites = this._citations(rows.map((r) => r.id));
+    const marks = this._toCheck();
     return {
       stats: { ...this.sourceStats(), ...(decks ? { scope: { root_ids: rootIds, ...this.sourceStats(decks) } } : {}) },
       cards: rows.map((r) => ({
         ...r,
         deck: this.path(r.deck_id).map((p) => p.title).join(' > '),
+        ...(marks.has(r.id) ? { to_check: marks.get(r.id) || true } : {}),
         ...(cites.has(r.id) ? { citations: cites.get(r.id) } : {}),
       })),
     };
   }
 
-  /** Record that cards need no fact-checking (they leave the candidates). */
+  /** Mark cards "to be fact-checked" (labelled on the site); replaces a "no source" mark. */
+  markToCheck(ids, reason = '') {
+    return this.tx(() => {
+      if (new Set(ids).size !== ids.length) throw new FcError('INVALID_INPUT', 'a card is listed twice');
+      ids.forEach((i) => this._card(i));
+      const checked = ids.filter((i) => this.db.prepare('SELECT 1 FROM card_fact_check WHERE card_id = ?').get(i));
+      if (checked.length) {
+        throw new FcError('ALREADY_CHECKED', `card(s) ${checked.join(', ')} are fact-checked: ` +
+          'reset their fact check instead (reset_fact_check), which marks them');
+      }
+      const r = String(reason).trim();
+      this._setToCheck(ids, r);
+      return { marked: ids, reason: r, stats: this.sourceStats() };
+    });
+  }
+
+  _setToCheck(ids, reason) {
+    const del = this.db.prepare('DELETE FROM card_no_source WHERE card_id = ?');
+    const up = this.db.prepare(`INSERT INTO card_to_check(card_id, reason) VALUES (?, ?)
+      ON CONFLICT(card_id) DO UPDATE SET reason = excluded.reason, created_at = datetime('now')`);
+    for (const i of ids) { del.run(i); up.run(i, reason); }
+  }
+
+  /** Remove "to be fact-checked" marks: the cards are unreviewed again. */
+  unmarkToCheck(ids) {
+    return this.tx(() => {
+      const del = this.db.prepare('DELETE FROM card_to_check WHERE card_id = ?');
+      const unmarked = ids.filter((i) => del.run(i).changes > 0);
+      return { unmarked, not_marked: ids.filter((i) => !unmarked.includes(i)), stats: this.sourceStats() };
+    });
+  }
+
+  /** Record that cards need no fact-checking (they leave the candidates); replaces a "to be fact-checked" mark. */
   markNoSource(ids, reason = '') {
     return this.tx(() => {
       if (new Set(ids).size !== ids.length) throw new FcError('INVALID_INPUT', 'a card is listed twice');
@@ -732,7 +782,8 @@ export class FlashcardsTree {
       }
       const up = this.db.prepare(`INSERT INTO card_no_source(card_id, reason) VALUES (?, ?)
         ON CONFLICT(card_id) DO UPDATE SET reason = excluded.reason, created_at = datetime('now')`);
-      for (const i of ids) up.run(i, String(reason).trim());
+      const del = this.db.prepare('DELETE FROM card_to_check WHERE card_id = ?');
+      for (const i of ids) { del.run(i); up.run(i, String(reason).trim()); }
       return { marked: ids, reason: String(reason).trim(), stats: this.sourceStats() };
     });
   }
@@ -901,16 +952,18 @@ export class FlashcardsTree {
       this.db.prepare(`INSERT INTO card_fact_check(card_id, verdict, summary, card_hash) VALUES (?, ?, ?, ?)
         ON CONFLICT(card_id) DO UPDATE SET verdict = excluded.verdict, summary = excluded.summary,
         card_hash = excluded.card_hash, checked_at = datetime('now')`).run(cardId, verdict, s, cardHash(card));
+      this.db.prepare('DELETE FROM card_to_check WHERE card_id = ?').run(cardId);
       const { card_hash: _, ...fc } = this.db.prepare('SELECT * FROM card_fact_check WHERE card_id = ?').get(cardId);
       return { ...fc, citations: cites, stats: this.sourceStats() };
     });
   }
 
-  /** Drop fact-check verdicts (citations stay): the cards become candidates again. */
+  /** Drop fact-check verdicts (citations stay): the cards are marked "to be fact-checked" again. */
   resetFactCheck(ids) {
     return this.tx(() => {
       const del = this.db.prepare('DELETE FROM card_fact_check WHERE card_id = ?');
       const reset = ids.filter((i) => del.run(i).changes > 0);
+      this._setToCheck(reset, 'fact check reset');
       return { reset, not_checked: ids.filter((i) => !reset.includes(i)), stats: this.sourceStats() };
     });
   }
@@ -931,6 +984,10 @@ export class FlashcardsTree {
     for (const r of all(`SELECT card_id FROM card_no_source WHERE card_id IN (SELECT card_id FROM card_sources)
       OR card_id IN (SELECT card_id FROM card_fact_check)`)) {
       problems.push(`card ${r.card_id} is marked "no source" but has citations or a fact check`);
+    }
+    for (const r of all(`SELECT card_id FROM card_to_check WHERE card_id IN (SELECT card_id FROM card_no_source)
+      OR card_id IN (SELECT card_id FROM card_fact_check)`)) {
+      problems.push(`card ${r.card_id} is marked "to be fact-checked" but has a "no source" mark or a fact check`);
     }
     for (const r of all(`SELECT f.card_id, f.card_hash, c.question, c.short_answer, c.explanation
       FROM card_fact_check f JOIN cards c ON c.id = f.card_id`)) {
@@ -1099,6 +1156,7 @@ export class FlashcardsTree {
       const cites = this._citations(cardIds);
       const checks = this._factChecks();
       const noSource = this._noSource();
+      const toCheck = this._toCheck();
       const cards = this.cardsOf(id).map(({ question_text: text, question_text_custom: custom, ...c }) => ({
         ...c,
         ...(custom ? { question_text: text } : {}), // the automatic version says nothing more
@@ -1113,6 +1171,7 @@ export class FlashcardsTree {
           ...(checks.get(c.id).card_hash !== cardHash(c) ? { stale: true } : {}),
         } } : {}),
         ...(noSource.has(c.id) ? { no_source: noSource.get(c.id) || true } : {}),
+        ...(toCheck.has(c.id) ? { to_check: toCheck.get(c.id) || true } : {}),
       }));
       Object.assign(node, {
         card_count: cards.length,
@@ -1628,7 +1687,7 @@ export class FlashcardsTree {
       .forEach((cid, i) => set.run(i, cid));
   }
 
-  /** Append cards to a deck: [{question, short_answer, explanation?}]. */
+  /** Append cards to a deck: [{question, short_answer, explanation?, to_check?}] (to_check: why the card needs fact-checking). */
   addCards(deckId, cards) {
     return this.tx(() => {
       this._deck(deckId);
@@ -1641,6 +1700,10 @@ export class FlashcardsTree {
       let pos = this._nextCardPosition(deckId);
       const ids = cards.map((c) => Number(ins.run(deckId, pos++, c.question, c.short_answer, c.explanation ?? '').lastInsertRowid));
       ids.forEach((id, i) => this.setQuestionText(id, cards[i].question_text));
+      ids.forEach((id, i) => {
+        const reason = String(cards[i].to_check ?? '').trim();
+        if (reason) this._setToCheck([id], reason);
+      });
       return { deck_id: deckId, added: ids, card_count: this.cardCount(deckId) };
     });
   }

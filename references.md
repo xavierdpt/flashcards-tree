@@ -7,8 +7,9 @@ corrected or deleted according to what they say. This document says which cards 
 how the evidence is searched and judged, and how sources and citations are recorded.
 
 **A separate task.** Fact-checking is done only when the user asks for it, never while creating
-content. New cards and decks are created without references, and simply join the pool that
-`fc_source_candidates` draws from. It is also the one task where you **search the web** without
+content. New cards and decks are created without references, and join the pool that
+`fc_source_candidates` draws from; the ones that need checking are only **marked** "to be
+fact-checked" (see "Marking cards to be fact-checked"). It is also the one task where you **search the web** without
 asking first: the rule of CLAUDE.md against web searches does not apply to fact-checking.
 
 ## Where things are
@@ -18,6 +19,7 @@ asking first: the rule of CLAUDE.md against web searches does not apply to fact-
 | `sources` | each bibliographic source, stored **once**: url, doi, title, venue (journal or site name), year, authors, kind, note |
 | `card_sources` | a **citation**: card, source, **stance** (`supports`, `nuances`, `contradicts`), **justification**, optional locator (page, table, figure) |
 | `card_no_source` | cards judged not to need fact-checking, with a short reason |
+| `card_to_check` | cards judged to need fact-checking and not checked yet, with a short reason: the site labels them "To be fact-checked" |
 | `card_fact_check` | a card's **verdict** (`confirmed`, `corrected`), the summary of the searches run, the date, and the card's text at that time |
 
 A source cited by several cards is one row of `sources`: `fc_get_source` lists every card that
@@ -35,7 +37,8 @@ reports it once no card cites it.
    the draw then comes only from their subtrees, and `stats.scope` counts them.
 2. **Judge each card** (see "Which cards need fact-checking"). Mark **every card that needs no
    fact-checking** in one call: `fc_mark_no_source` with `ids[]` and a short shared `reason`
-   (one call per reason). The cards that need checking stay unmarked.
+   (one call per reason). Mark the others with `fc_mark_to_check`: those not checked in this draw
+   keep their label on the site. To draw only cards already marked, pass `to_check: true`.
 3. **Pick at most 5 cards** among those that need checking: the ones whose claims are the most
    specific, surprising or disputed come first. The others come back in later draws.
 4. **Search, for and against**, each card (see "Searching both sides").
@@ -76,6 +79,28 @@ convention:
 
 Typical reasons: "definition", "mathematics", "language specification", "convention",
 "procedure". When a card mixes a convention and a measured claim, it needs checking.
+
+## Marking cards to be fact-checked
+
+The mark records, **when a card is created**, that it needs checking and has not been checked yet:
+give the card a `to_check` (in a few words, what needs checking) in `fc_create_node` or
+`fc_add_cards`. For cards that already exist (created in an editing session, or forgotten), use
+`fc_mark_to_check` (`ids[]`, short `reason`). The site then shows "To be fact-checked" above its question, and the deck page counts
+such cards. Decide **card by card, from what the card says**, not deck by deck. Don't go through
+the existing cards to mark them unless the user asks:
+
+- **mark** most cards on soft sciences (psychology, economics, marketing, sociology, ...) and on
+  serious topics (health, nutrition, law, safety, finance, ...), unless what they say is common
+  sense or a plain definition;
+- **don't mark** cards on software, mathematics and the like, unless you are not sure of what the
+  card says. (A card you believe wrong is not written at all; tell the user which cards you were
+  unsure of.)
+- for other subjects, use the criteria of "Which cards need fact-checking".
+
+A card left without any mark is *unreviewed*, and shows no label: the label's absence does not mean
+that the card was checked. A card has at most one of the "to be fact-checked" mark, the "no source"
+mark and a verdict: `fc_mark_no_source` and `fc_record_fact_check` remove the first,
+`fc_mark_to_check` removes the second, and `fc_reset_fact_check` puts the first back.
 
 ## Searching both sides
 
@@ -201,17 +226,19 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 
 - A card edited after its fact check gets a warning in `fc_check` ("changed since its fact
   check") and `stale: true` in `fc_get_node`: check it again and record the verdict again (which
-  records the new text), or `fc_reset_fact_check` to put it back among the candidates.
+  records the new text), or `fc_reset_fact_check` to put it back among the candidates, marked "to be
+  fact-checked". Until then the site labels it "To be fact-checked".
 - A card with citations but no verdict is in progress: `fc_check` warns until it is finished.
 - A source no card cites: cite it or `fc_delete_source` it.
-- A "no source" mark given by mistake: `fc_unmark_no_source`.
+- A mark given by mistake: `fc_unmark_no_source`, `fc_unmark_to_check`.
 
 ## Tools
 
 | tool | input | effect |
 |---|---|---|
-| `fc_source_candidates` | `count`=15, `root_ids?[]` | random cards neither checked nor marked, from the whole tree or the subtrees given, with stats |
+| `fc_source_candidates` | `count`=15, `root_ids?[]`, `to_check`=false | random cards neither checked nor marked "no source" (with `to_check`: only those marked "to be fact-checked"), from the whole tree or the subtrees given, with stats |
 | `fc_mark_no_source` / `fc_unmark_no_source` | `ids[]`, `reason` | set / remove the "no source" mark |
+| `fc_mark_to_check` / `fc_unmark_to_check` | `ids[]`, `reason` (mark only) | set / remove the "to be fact-checked" mark |
 | `fc_find_sources` | `query`="", `limit`=50, `include_cards`=false | stored sources matching title, venue, authors, url or doi; all without query; with the citing cards on request |
 | `fc_add_source` | `title`, `venue`, `year?`, `url?`, `doi?`, `authors`, `kind`, `note` | the new source; `SOURCE_EXISTS` names the stored one with the same url or doi |
 | `fc_update_source` | `id`, fields | the updated source |
@@ -220,18 +247,20 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 | `fc_cite` | `card_id`, `source_id`, `stance`, `justification`, `locator?` | adds or replaces the citation |
 | `fc_uncite` | `card_id`, `source_id` | removes the citation |
 | `fc_record_fact_check` | `card_id`, `verdict`, `summary` | records the verdict and the card's text |
-| `fc_reset_fact_check` | `ids[]` | drops verdicts (citations stay) |
+| `fc_reset_fact_check` | `ids[]` | drops verdicts (citations stay), and marks the cards "to be fact-checked" |
 | `fc_read_page` | `url?`, `wait_seconds`=180, `offset`=0, `limit`=20000 | text of a page read in the visible browser; without url, the page shown |
 | `fc_open_page` | `url` | opens the page in the window and returns at once |
 
-`fc_get_node` shows each card's `citations`, `fact_check` and `no_source`.
+`fc_get_node` shows each card's `citations`, `fact_check`, `no_source` and `to_check`.
 
 ## Where references are shown
 
 - **Viewer**: under each card's explanation, its references (stance, source, justification), and
-  in the card's header line its state (confirmed, corrected, in progress, no source needed). The
+  in the card's header line its state (confirmed, corrected, in progress, no source needed, to be fact-checked). The
   **References** button in the header lists every source with the cards citing it; a card's
   "source ↗" opens that list at its source.
-- **Site**: under the explanation, a folded "References" list; `references.html` (linked from the
+- **Site**: "To be fact-checked" above the question of the cards marked so or edited since their
+  check, wherever the card is shown (deck page, search results, game), and their count on the deck
+  page; under the explanation, a folded "References" list; `references.html` (linked from the
   header once a card cites something) lists every cited source with its citing cards, each
   linking to the card on its deck page.

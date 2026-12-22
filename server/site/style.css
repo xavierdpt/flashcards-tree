@@ -184,6 +184,11 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .cited-question p { margin: 0.2em 0; font-weight: 600; }
 .citations .deck-path { font-size: 0.8rem; color: var(--grey); }
 
+/* cards to be fact-checked (references.md): above the question, and counted on the deck page */
+.to-check { display: inline-block; background: #ffe0b2; color: #8a3c00; border-radius: 10px; padding: 0 8px; font-size: 0.75rem; font-weight: 700; }
+.to-check-note { margin: 0 0 6px; font-size: 0.8rem; color: var(--grey); }
+.to-check-count { margin: 0 0 12px; font-size: 0.9rem; }
+
 /* 3D scenes (three_scenes.md, shared/scene-view.js) */
 .card-scene { max-width: 540px; margin: 12px auto 4px; }
 .scene-stage { min-height: 120px; display: flex; align-items: center; justify-content: center; }

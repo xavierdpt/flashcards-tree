@@ -157,6 +157,15 @@ verdicts and the tools: **`references.md`**. Read it before fact-checking.
 Fact-checking is a **separate task**, done only when the user asks for it. Cards are always
 created without references.
 
+**Marking cards "to be fact-checked"** is part of creating them: for each new card, decide from
+its content whether it needs fact-checking, and if so give it a `to_check` (in a few words, what
+needs checking) in `fc_create_node` or `fc_add_cards`; for cards created in an editing session, call
+`fc_mark_to_check` with their ids after closing it. The site labels these cards until they are
+checked. Most cards on soft sciences and on serious topics (health, law, ...) are marked, unless
+they state common sense; cards on software are not, unless you are unsure of them. The criteria are
+in `references.md`, "Marking cards to be fact-checked". Existing cards are not reviewed for this
+unless the user asks.
+
 ## Reporting what you changed
 
 After any change to the tree, list **every node you created, edited, moved, split or retired**,
@@ -190,7 +199,9 @@ list of `{id, title}`; `fc_find_nodes_by_tags` and `fc_search_text` give it alre
    - a subtopic of an existing deck's theme (more detail on something the deck covers) → it belongs
      one level below that deck: deepen the deck first (see "Deepening a deck"), then create the new
      deck under the category it becomes.
-4. **Respect the limits before writing**:
+4. **Decide which new cards need fact-checking**, card by card, and give those a `to_check` when
+   you create them (see "Bibliographic references and fact-checking").
+5. **Respect the limits before writing**:
    - a card field over its limit → shorten it; an explanation that needs more than 2000 characters
      is usually two cards, or a fact to split into simpler questions;
    - the target category has 5 children (`free_child_slots` is 0 in `fc_get_node`) → **split it
@@ -198,10 +209,10 @@ list of `{id, title}`; `fc_find_nodes_by_tags` and `fc_search_text` give it alre
    - more than 10 cards for one theme → two decks on narrower themes, each near 10 cards; when
      those narrower themes are parts of the theme rather than neighbours of it, deepen instead
      (an overview deck plus detailed decks, under a category named after the theme).
-5. **Link** the new deck to related, non-ancestor nodes found in step 2 (`links` on create, or
+6. **Link** the new deck to related, non-ancestor nodes found in step 2 (`links` on create, or
    `fc_add_link`), with a short `note` saying why (e.g. a deck that uses a result taught in another
    deck).
-6. Run `fc_check` at the end; `problems` must be empty, and `warnings` should list no deck you
+7. Run `fc_check` at the end; `problems` must be empty, and `warnings` should list no deck you
    touched.
 
 ## Editing several cards or decks: the editing session
@@ -400,15 +411,15 @@ permission prompt; the others ask.
 | `fc_list_tags` | `prefix?` | `[{tag, count}]`, most used first: the tag vocabulary of the decks |
 | `fc_find_nodes_by_tags` | `tags[]`, `min_match`=1, `partial`=false, `limit`=20 | deck summaries `{id, title, kind, lang, path, tags, card_count, score, matched_tags}`, best first |
 | `fc_search_text` | `query`, `limit`=20 | full-text hits on titles, descriptions and card fields, with `snippet`; card hits add `card_id`, `card_position` |
-| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, position, question, question_text?, short_answer, explanation, image?, scene?, no_image?}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
+| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, position, question, question_text?, short_answer, explanation, image?, scene?, no_image?, no_source?, to_check?}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
 | `fc_get_tree` | `root_id?`, `depth?` | nested outline `{id, title, kind, lang, child_count \| tags + card_count, children}` |
-| `fc_create_node` | `parent_id` (omit only for the root), `kind` (`category` \| `deck`), `title`, `description`, `tags[]` (decks), `lang?`, `cards[{question, short_answer, explanation, question_text?}]` (decks), `links[{to, note?}]` | the new node |
+| `fc_create_node` | `parent_id` (omit only for the root), `kind` (`category` \| `deck`), `title`, `description`, `tags[]` (decks), `lang?`, `cards[{question, short_answer, explanation, question_text?, to_check?}]` (decks), `links[{to, note?}]` | the new node |
 | `fc_update_node` | `id`, `title?`, `description?`, `tags?` (decks; replaces the set), `lang?` | the updated node |
 | `fc_split_node` | `id`, `groups[{title, description, lang?, children[ids]}]`, `parent?{title?, description?}` | `{node, groups}` |
 | `fc_move_node` | `id`, `new_parent_id` | the moved node (subtree follows) |
 | `fc_add_link` / `fc_remove_link` | `from_id`, `to_id`, `note`="" | the link / `{removed: true}` |
 | `fc_delete_node` | `id` (no children, no cards) | `{deleted: id}` (its links are deleted too) |
-| `fc_add_cards` | `deck_id`, `cards[{question, short_answer, explanation, question_text?}]` | `{deck_id, added[ids], card_count}`, appended at the end |
+| `fc_add_cards` | `deck_id`, `cards[{question, short_answer, explanation, question_text?, to_check?}]` | `{deck_id, added[ids], card_count}`, appended at the end |
 | `fc_update_card` | `id`, `question?`, `question_text?`, `short_answer?`, `explanation?` | `{deck_id, card}` |
 | `fc_delete_cards` | `ids[]` | `{deleted[], orphaned_images?[]}` (image files to delete, see `svg_images.md`) |
 | `fc_move_cards` | `ids[]`, `to`, `dry_run`=false | `{moved[], to, card_counts{deck: count}}`: appended to `to` in the order given |
@@ -416,7 +427,7 @@ permission prompt; the others ask.
 | `fc_image_candidates` | `count`=15, `root_ids?[]` | `{stats{cards, with_image, no_image, unreviewed, scope?}, cards[{id, deck_id, deck, lang, question, short_answer, explanation}]}`: random cards with no image or 3D scene and no "no image" verdict, from the whole tree or the subtrees given (`stats.scope` counts them) |
 | `fc_mark_no_image` | `ids[]`, `reason`="" | `{marked[], reason, stats}`; refused (`IMAGE_EXISTS`) for a card with an image |
 | `fc_unmark_no_image` | `ids[]` | `{unmarked[], not_marked[], stats}` |
-| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_cite`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser |
+| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_cite`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser |
 | `fc_retire_node` | `id`, `into`, `dry_run`=false | `{retired, into, children_moved[], links_moved_out[], links_moved_in[], links_dropped[{was, reason}]}` |
 | `fc_copy_links` | `from`, `to`, `direction`="out" \| "in", `ids?[]`, `move`=false, `dry_run`=false | `{copied[], skipped[{from_id, to_id, reason}], moved}` |
 | `fc_snapshot` | `label` | `{file, nodes, cards, links, created_at}`: copy in `data/snapshots/<label>.db`; never overwrites |

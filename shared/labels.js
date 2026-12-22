@@ -17,6 +17,7 @@ export const LABELS = {
     references: 'References', supports: 'supports', nuances: 'nuances', contradicts: 'contradicts',
     citedBy: 'Cited by', allCitations: 'All the cards citing this source',
     referencesIntro: 'The sources the cards are checked against. Each citation says whether the source supports, nuances or contradicts the card, and why.',
+    toCheck: 'To be fact-checked', toCheckNote: 'Not yet verified against published sources.',
   },
   fr: {
     showAnswer: 'Voir la réponse', showExplanation: 'Voir l’explication', explanation: 'Explication',
@@ -34,6 +35,7 @@ export const LABELS = {
     references: 'Références', supports: 'confirme', nuances: 'nuance', contradicts: 'contredit',
     citedBy: 'Cité par', allCitations: 'Toutes les cartes qui citent cette source',
     referencesIntro: 'Les sources avec lesquelles les cartes sont vérifiées. Chaque citation dit si la source confirme, nuance ou contredit la carte, et pourquoi.',
+    toCheck: 'À vérifier', toCheckNote: 'Pas encore vérifiée avec des sources publiées.',
   },
 };
 

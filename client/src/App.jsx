@@ -238,7 +238,8 @@ function CardReferences({ citations, onSource }) {
 /** Fact-checking state of a card, for its header line. */
 function factCheckLabel(card) {
   if (card.fact_check) return ` · ${card.fact_check.verdict}${card.fact_check.stale ? ' (changed since)' : ''}`;
-  if (card.citations?.length) return ' · fact check in progress';
+  if (card.citations?.length) return ` · fact check in progress${card.to_check ? ' (to be fact-checked)' : ''}`;
+  if (card.to_check) return ' · to be fact-checked';
   if (card.no_source) return ' · no source needed';
   return '';
 }
