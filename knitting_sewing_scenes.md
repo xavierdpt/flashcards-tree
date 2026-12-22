@@ -1,6 +1,6 @@
 # 3D scenes for the knitting and sewing cards: proposals
 
-Status: **9 scenes made (71, 73, 74, 76, 79, 3298, 3396, 3397, 3400), 24 to go.** 33 cards: 23 animated scenes and 10 static ones. Five of the
+Status: **11 scenes made (71, 73, 74, 76, 79, 3076, 3106, 3298, 3396, 3397, 3400), 22 to go.** 33 cards: 23 animated scenes and 10 static ones. Five of the
 animated scenes replace the SVG of a seam card (deck 15). The user picks which
 scenes to make, and in what order. The format, the player and the workflow are in `three_scenes.md`.
 
@@ -542,4 +542,6 @@ marked.
 | 3396 A dart makes a cone | made on 2026-12-22; to be reviewed by the user |
 | 3397 Moving a dart around its point | made on 2026-12-22; to be reviewed by the user |
 | 3400 Inserting a wedge | made on 2026-12-22; to be reviewed by the user |
+| 3076 Shortening jeans with the original hem | made on 2026-12-23; reviewed by the user |
+| 3106 A stitch seated on the needle | made on 2026-12-23; to be reviewed by the user |
 | 3298 The Y cut of a welt pocket | made on 2026-12-23; reviewed by the user |
