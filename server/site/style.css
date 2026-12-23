@@ -16,9 +16,9 @@ body { margin: 0; background: var(--bg); line-height: 1.55; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--text); border-bottom: 3px solid var(--primary); }
 header .game-link { background: var(--primary); color: var(--white); text-decoration: none; font-weight: 600; border-radius: 6px; padding: 5px 14px; }
 header .game-link:hover { background: var(--primary-dark); }
-header .header-links { display: flex; gap: 8px; }
-header .refs-link { color: var(--white); text-decoration: none; font-weight: 600; border: 1px solid var(--grey-light); border-radius: 6px; padding: 4px 12px; }
-header .refs-link:hover { border-color: var(--white); }
+header .header-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+header .page-link { color: var(--white); text-decoration: none; font-weight: 600; border: 1px solid var(--grey-light); border-radius: 6px; padding: 4px 12px; }
+header .page-link:hover { border-color: var(--white); }
 header .site { color: var(--white); font-weight: 700; text-decoration: none; font-size: 1.1rem; }
 main { max-width: 860px; margin: 0 auto; padding: 20px; }
 a { color: var(--primary); }
@@ -79,9 +79,13 @@ footer { margin-top: 30px; font-size: 0.8rem; }
 .js .question { font-size: 1.15rem; }
 button { font: inherit; cursor: pointer; border: none; border-radius: 6px; padding: 6px 14px; font-weight: 600; }
 .reveal { margin-top: 10px; background: var(--primary-light); color: var(--primary-dark); }
-.bookmark { display: none; float: right; margin: -6px -10px 0 8px; padding: 2px 8px; background: none; color: var(--grey); font-size: 1.4rem; line-height: 1.2; }
-.js .bookmark { display: block; }
-.bookmark:hover, .bookmark[aria-pressed="true"] { color: var(--primary); }
+.marks { display: none; float: right; margin: -6px -10px 0 8px; }
+.js .marks { display: flex; align-items: center; }
+.mark { padding: 2px 8px; background: none; color: var(--grey); font-size: 1.4rem; line-height: 1.2; }
+.mark svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.mark[aria-pressed="true"] svg { fill: currentColor; }
+.mark-bookmark:hover, .mark-bookmark[aria-pressed="true"] { color: var(--primary); }
+.mark-disagree:hover, .mark-disagree[aria-pressed="true"] { color: #c62828; }
 .deck-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
 .deck-nav[hidden] { display: none; }
 .nav { background: var(--primary); color: var(--white); min-width: 120px; }
@@ -93,6 +97,9 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .search { display: none; }
 .js .search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }
 .search [type="search"] { flex: 1 1 260px; min-width: 0; font: inherit; padding: 6px 10px; border: 1px solid var(--grey-light); border-radius: 6px; }
+.search-filters { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.search-here { margin: 0 0 14px; font-size: 0.9rem; }
+.search-scope { margin: 0 0 10px; }
 .search label { font-size: 0.9rem; cursor: pointer; }
 .search-loading { display: flex; flex-direction: column; gap: 4px; margin: 0 0 14px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .search-loading[hidden] { display: none; }

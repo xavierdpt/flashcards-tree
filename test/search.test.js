@@ -37,13 +37,26 @@ function site() {
   return { dir, json, index, root, craft, other, sewing, french, seam, hem };
 }
 
-test('search: pages have the form with the exact size of the index, which holds the questions only', () => {
+test('search: search.html has the form with the exact size of the index, which holds the questions only', () => {
   const s = site();
-  const page = fs.readFileSync(path.join(s.dir, `${s.craft}-crafts.html`), 'utf8');
-  assert.match(page, new RegExp(`data-node="${s.craft}" data-src="data/search.json\\?v=[0-9a-f]{10}" data-bytes="${s.json.length}"`));
-  assert.match(page, /assets\/search.js/);
-  assert.doesNotMatch(fs.readFileSync(path.join(s.dir, 'game.html'), 'utf8'), /search/);
+  const read = (f) => fs.readFileSync(path.join(s.dir, f), 'utf8');
+  const page = read('search.html');
+  assert.match(page, new RegExp(`data-root="${s.root}" data-src="data/search.json\\?v=[0-9a-f]{10}" data-bytes="${s.json.length}"`));
+  for (const f of ['labels.js', 'card-view.js', 'search.js']) assert.ok(page.includes(`src="assets/${f}"`), f);
+  assert.deepEqual([...page.matchAll(/data-filter="(\w+)"/g)].map((m) => m[1]), ['media', 'checked', 'bookmarked', 'disagreed']);
   assert.doesNotMatch(s.json.toString(), /secret/);
+});
+
+test('search: linked from every header, and from the other nodes for their subtree', () => {
+  const s = site();
+  const read = (f) => fs.readFileSync(path.join(s.dir, f), 'utf8');
+  for (const f of ['index.html', 'game.html', 'search.html', `${s.craft}-crafts.html`, `${s.sewing}-sewing.html`]) {
+    assert.match(read(f), /<header>.*href="search.html".*<\/header>/, f);
+  }
+  assert.match(read(`${s.craft}-crafts.html`), new RegExp(`href="search.html\\?in=${s.craft}">Search the cards of Crafts<`));
+  assert.match(read(`${s.french}-couture.html`), new RegExp(`href="search.html\\?in=${s.french}"`));
+  assert.doesNotMatch(read('index.html'), /\?in=/);
+  assert.doesNotMatch(read(`${s.craft}-crafts.html`), /search.js|<form/);
 });
 
 test('search: every word, markup, case and accents ignored, restricted to the subtree, media filter', () => {

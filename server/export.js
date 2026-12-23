@@ -5,9 +5,11 @@
 //   references.html           every cited source (references.md), by type of publisher, subject and
 //                             publisher, with the cards citing it, their stance and justification;
 //                             linked from the header and from the cards
+//   search.html               the card search, with its filters; linked from the header, and from every
+//                             other category and deck page for its subtree (?in=<id>)
 //   data/tree.json            the outline of the tree: every node, with its card count, no cards
 //   data/search.json          the search index: the outline and the question of every card, loaded by
-//                             the first search of a page
+//                             the first search
 //   data/decks/<id>.json      the cards of a deck, rendered to HTML: the only copy of the cards
 //                             on the site, loaded on demand by deck pages and the game
 //   assets/style.css          the knowledge-tree-base palette (server/site/style.css)
@@ -15,7 +17,7 @@
 //   assets/labels.js          shared/labels.js, the interface words by language
 //   assets/card-view.js       builds a card (question, reveals, answer, explanation) from its JSON
 //   assets/deck.js            deck pages: loads the deck's JSON, one card at a time
-//   assets/search.js          the card search of the category and deck pages
+//   assets/search.js          the card search (search.html)
 //   assets/references.js      references.html: the filter, and unfolding the source linked to
 //   assets/game-logic.js      the rules of the game, without the DOM (tested in test/game.test.js)
 //   assets/game.js            the game's screens
@@ -121,7 +123,7 @@ function page({ lang, title, siteTitle, body, math, scripts = [], refs = false }
 <link rel="stylesheet" href="assets/style.css">
 ${scripts.length ? `<script>document.documentElement.classList.add('js')</script>\n${scripts.map((f) => `<script defer src="assets/${f}"></script>\n`).join('')}` : ''}${math ? `<script src="assets/mathjax-config.js"></script>\n<script defer src="${MATHJAX_URL}"></script>\n` : ''}</head>
 <body>
-<header><a class="site" href="index.html">${esc(siteTitle)}</a><nav class="header-links">${refs ? `<a class="refs-link" href="references.html">${esc(labels(lang).references)}</a>` : ''}<a class="game-link" href="game.html">${esc(labels(lang).game)}</a></nav></header>
+<header><a class="site" href="index.html">${esc(siteTitle)}</a><nav class="header-links"><a class="page-link" href="search.html">${esc(labels(lang).search)}</a>${refs ? `<a class="page-link" href="references.html">${esc(labels(lang).references)}</a>` : ''}<a class="game-link" href="game.html">${esc(labels(lang).game)}</a></nav></header>
 <main>
 ${body}
 </main>
@@ -157,14 +159,18 @@ function searchIndex(fc, nodes, rootId, href) {
   };
 }
 
-/** The search form of a node's page; data-bytes is the size of the index, for the progress bar. */
-function searchForm(node, L, index) {
-  return `<form class="search" role="search" data-node="${node.id}" data-src="data/search.json?v=${index.version}" data-bytes="${index.bytes}" data-mathjax="${MATHJAX_URL}">
-<input type="search" aria-label="${esc(L.searchIn)} ${esc(node.title)}" placeholder="${esc(L.searchIn)} ${esc(node.title)}">
-<label><input type="checkbox" data-media> ${esc(L.searchMedia)}</label>
-<label><input type="checkbox" data-checked> ${esc(L.searchChecked)}</label>
-<label><input type="checkbox" data-bookmarked> ${esc(L.searchBookmarked)}</label>
+/** The body of search.html; data-bytes is the size of the index, for the progress bar. */
+function searchBody(root, L, index) {
+  const filter = (name, text) => `<label><input type="checkbox" data-filter="${name}"> ${esc(text)}</label>`;
+  return `<h1>${esc(L.search)}</h1>
+<p class="search-scope" hidden>${esc(L.searchWithin)} <a data-scope></a> · <a href="search.html" data-all>${esc(L.searchAll)}</a></p>
+<noscript><p class="muted">${esc(L.needsJs)}</p></noscript>
+<form class="search" role="search" data-root="${root.id}" data-src="data/search.json?v=${index.version}" data-bytes="${index.bytes}" data-mathjax="${MATHJAX_URL}">
+<input type="search" aria-label="${esc(L.searchQuestions)}" placeholder="${esc(L.searchQuestions)}">
 <button type="submit" class="btn primary">${esc(L.search)}</button>
+<div class="search-filters">
+${[filter('media', L.searchMedia), filter('checked', L.searchChecked), filter('bookmarked', L.searchBookmarked), filter('disagreed', L.searchDisagreed)].join('\n')}
+</div>
 </form>
 <div class="search-loading" hidden><progress max="1" value="0" aria-label="${esc(L.searchLoading)}"></progress><span class="muted">${esc(L.searchLoading)} <span data-percent></span></span></div>
 <p class="search-status muted" role="status"></p>
@@ -223,7 +229,9 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
     }
     if (node.description) parts.push(`<div class="description">${renderMarkdown(node.description)}</div>`);
 
-    parts.push(searchForm(node, L, search));
+    if (node.id !== root.id) {
+      parts.push(`<p class="search-here"><a href="search.html?in=${node.id}">${esc(L.searchIn)} ${esc(node.title)}</a></p>`);
+    }
 
     if (node.kind === 'category') {
       if (!node.children.length) parts.push(`<p class="muted">${esc(L.emptyCategory)}</p>`);
@@ -300,7 +308,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
 
     fs.writeFileSync(path.join(target, href(node.id)), page({
       lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: cardMath || texts.some(hasMath),
-      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'card-view.js', 'deck.js', 'search.js'] : ['labels.js', 'card-view.js', 'search.js'], refs,
+      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'card-view.js', 'deck.js'] : [], refs,
     }));
   }
 
@@ -326,6 +334,14 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       lang: root.lang, title: L.references, siteTitle: root.title, body, refs,
       scripts: ['labels.js', 'references.js'],
       math: sources.some((src) => src.cards.some((c) => hasMath(c.justification) || hasMath(c.question))),
+    }));
+  }
+
+  {
+    const L = labels(root.lang);
+    fs.writeFileSync(path.join(target, 'search.html'), page({
+      lang: root.lang, title: L.search, siteTitle: root.title, refs, scripts: ['labels.js', 'card-view.js', 'search.js'],
+      body: `${searchBody(root, L, search)}\n<footer class="muted">${esc(L.generated)} ${date}</footer>`,
     }));
   }
 
@@ -358,5 +374,5 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   fs.writeFileSync(path.join(target, 'assets', 'mathjax-config.js'), `window.MathJax = ${JSON.stringify(mathjaxConfig, null, 2)};\n`);
   fs.writeFileSync(path.join(target, 'assets', 'labels.js'), `window.FC_LABELS = ${JSON.stringify(LABELS, null, 2)};\n`);
   fs.writeFileSync(path.join(target, '.nojekyll'), '');
-  return { dir: target, pages: nodes.size + 1 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
+  return { dir: target, pages: nodes.size + 2 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
 }

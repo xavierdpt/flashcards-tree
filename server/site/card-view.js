@@ -14,6 +14,8 @@
 //     the start;
 //   - a star at the top right bookmarks the card: the ids of the bookmarked cards are kept in the
 //     browser (localStorage, "fc-bookmarks"), and the search can be limited to them (search.js);
+//   - beside it, a thumb down marks the card as one the reader disagrees with, kept the same way
+//     ("fc-disagreements"), with its own filter in the search;
 //   - window.FcCards.labels(lang): the interface words (assets/labels.js, from shared/labels.js);
 //   - window.FcCards.typeset(element): MathJax on the maths of the element, once MathJax is ready
 //     (before that, MathJax typesets the whole page when it starts).
@@ -171,52 +173,61 @@
     parent.appendChild(d);
   }
 
-  // ---- bookmarks: a JSON array of card ids in localStorage, read again at each use, so that
-  // several tabs do not overwrite each other ----
-  var KEY_BOOKMARKS = 'fc-bookmarks';
+  // ---- marks: the cards bookmarked, and those the reader disagrees with. Each kind is a JSON array
+  // of card ids in localStorage, read again at each use, so that several tabs do not overwrite each
+  // other. The label of a button is the interface word named after its kind. ----
+  var THUMB_DOWN = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">' +
+    '<path d="M7 3.5h9.5v11L12 21.5c-1.6 0-2.4-1-2.1-2.5l.8-4H4.6c-1.3 0-2.2-1.2-1.9-2.4l1.8-7.4c.3-1 1.2-1.7 2.5-1.7zM19 3.5h2.5v11H19z"/></svg>';
+  var MARKS = {
+    bookmark: { key: 'fc-bookmarks', off: '☆', on: '★' },
+    disagree: { key: 'fc-disagreements', off: THUMB_DOWN, on: THUMB_DOWN }, // filled by the style sheet when on
+  };
 
-  /** The ids of the bookmarked cards, oldest bookmark first. */
-  function bookmarks() {
+  /** The ids of the cards with a mark, oldest mark first. */
+  function marked(kind) {
     try {
-      var ids = JSON.parse(localStorage.getItem(KEY_BOOKMARKS) || '[]');
+      var ids = JSON.parse(localStorage.getItem(MARKS[kind].key) || '[]');
       return Array.isArray(ids) ? ids : [];
     } catch (e) { return []; }
   }
 
-  function drawBookmark(b, ids) {
-    var on = ids.indexOf(Number(b.getAttribute('data-bookmark'))) >= 0;
+  function drawMark(b, kind, ids) {
+    var on = ids.indexOf(Number(b.getAttribute('data-card'))) >= 0;
     b.setAttribute('aria-pressed', String(on));
-    b.textContent = on ? '★' : '☆';
+    b.innerHTML = on ? MARKS[kind].on : MARKS[kind].off;
   }
 
-  /** Update every star of the page: a card can be both in the deck and in the search results. */
-  function drawBookmarks() {
-    var ids = bookmarks();
-    document.querySelectorAll('[data-bookmark]').forEach(function (b) { drawBookmark(b, ids); });
+  /** Update every button of a kind: a card can be both in the deck and in the search results. */
+  function drawMarks(kind) {
+    var ids = marked(kind);
+    document.querySelectorAll('[data-mark="' + kind + '"]').forEach(function (b) { drawMark(b, kind, ids); });
   }
 
-  function toggleBookmark(id) {
-    var ids = bookmarks();
+  function toggleMark(kind, id) {
+    var ids = marked(kind);
     var kept = ids.filter(function (x) { return x !== id; });
     if (kept.length === ids.length) kept.push(id);
     try {
-      localStorage.setItem(KEY_BOOKMARKS, JSON.stringify(kept));
-    } catch (e) { if (window.console) console.error(e); } // storage off or full: the star does not change
-    drawBookmarks();
+      localStorage.setItem(MARKS[kind].key, JSON.stringify(kept));
+    } catch (e) { if (window.console) console.error(e); } // storage off or full: the button does not change
+    drawMarks(kind);
   }
 
   window.addEventListener('storage', function (e) { // changed in another tab
-    if (e.key === KEY_BOOKMARKS || e.key === null) drawBookmarks();
+    Object.keys(MARKS).forEach(function (kind) {
+      if (e.key === MARKS[kind].key || e.key === null) drawMarks(kind);
+    });
   });
 
-  function bookmarkButton(id, L) {
-    var b = el('button', 'bookmark');
+  function markButton(kind, id, L) {
+    var b = el('button', 'mark mark-' + kind);
     b.type = 'button';
-    b.setAttribute('data-bookmark', id);
-    b.setAttribute('aria-label', L.bookmark || 'Bookmark');
-    b.title = L.bookmark || 'Bookmark';
-    drawBookmark(b, bookmarks());
-    b.addEventListener('click', function () { toggleBookmark(id); });
+    b.setAttribute('data-mark', kind);
+    b.setAttribute('data-card', id);
+    b.setAttribute('aria-label', L[kind] || kind);
+    b.title = L[kind] || kind;
+    drawMark(b, kind, marked(kind));
+    b.addEventListener('click', function () { toggleMark(kind, id); });
     return b;
   }
 
@@ -225,7 +236,10 @@
     var L = labels(lang);
     var li = el('li', 'card');
     li.id = 'card-' + card.id;
-    li.appendChild(bookmarkButton(card.id, L));
+    var marks = el('div', 'marks');
+    marks.appendChild(markButton('disagree', card.id, L));
+    marks.appendChild(markButton('bookmark', card.id, L));
+    li.appendChild(marks);
     if (card.to_check) {
       var note = el('p', 'to-check-note');
       var label = el('span', 'to-check');
@@ -277,5 +291,5 @@
     });
   }
 
-  window.FcCards = { labels: labels, render: render, typeset: typeset, load: load, bookmarks: bookmarks, zoomOpen: function () { return !!overlay; } };
+  window.FcCards = { labels: labels, render: render, typeset: typeset, load: load, marked: marked, zoomOpen: function () { return !!overlay; } };
 })();

@@ -1,9 +1,12 @@
-// Card search on the category and deck pages: the cards of the page's subtree whose question has
-// every word typed (case and accents ignored), optionally only those with an image or a 3D scene,
-// only those that are fact-checked, or only those bookmarked in this browser (card-view.js).
+// Card search (search.html): the cards whose question has every word typed (case and accents
+// ignored), optionally only those with an image or a 3D scene, only those that are fact-checked, only
+// those bookmarked, or only those the reader disagrees with (both kept in the browser, card-view.js).
+//   - The address holds the search: ?in=<node id> limits it to a subtree (the links of the category
+//     and deck pages), q=<words> and <filter>=1 are written by each search, so that reloading, or
+//     coming back from a card, runs it again.
 //   - A search without words gives all the cards, within the filters checked.
 //   - The index (data/search.json: the outline of the tree and the question of every card) is
-//     downloaded by the first search of the page only, then kept in memory.
+//     downloaded by the first search only, then kept in memory.
 //   - Progress: the response is read chunk by chunk and compared with the size of the file, which
 //     the page knows (data-bytes). Content-Length would not do: GitHub Pages compresses the file,
 //     so it gives the compressed size, while the chunks read are decompressed.
@@ -43,7 +46,7 @@
   }
 
   /** The cards under node `scope` with every word of `query`, in tree order;
-   *  `only`, when given, is the list of card ids to look in (the bookmarks). */
+   *  `only`, when given, is the list of card ids to look in (the bookmarks, the disagreements). */
   function search(index, query, scope, mediaOnly, only, checkedOnly) {
     var words = normalize(query).split(/\s+/).filter(Boolean);
     var inScope = {};
@@ -123,16 +126,16 @@
     var FcCards = root.FcCards;
     var L = FcCards.labels(document.documentElement.lang);
     var input = form.querySelector('[type=search]');
-    var media = form.querySelector('[data-media]');
-    var checked = form.querySelector('[data-checked]');
-    var marked = form.querySelector('[data-bookmarked]');
+    var filters = {}; // name -> checkbox
+    form.querySelectorAll('[data-filter]').forEach(function (box) { filters[box.getAttribute('data-filter')] = box; });
     var submit = form.querySelector('[type=submit]');
     var loading = document.querySelector('.search-loading');
     var bar = loading.querySelector('progress');
     var percent = loading.querySelector('[data-percent]');
     var status = document.querySelector('.search-status');
     var results = document.querySelector('.search-results');
-    var scope = Number(form.getAttribute('data-node'));
+    var params = new URLSearchParams(location.search);
+    var scope = Number(params.get('in')) || Number(form.getAttribute('data-root'));
     var total = Number(form.getAttribute('data-bytes'));
     var mathjax = form.getAttribute('data-mathjax');
     var index = null;
@@ -183,7 +186,6 @@
       var path = pathOf(index, found.deck);
       var deck = path[path.length - 1];
       var li = FcCards.render(card, deck.lang);
-      li.removeAttribute('id'); // on a deck page, the card is there too
       li.classList.add('current');
       li.lang = deck.lang;
       var where = el('div', 'muted where');
@@ -193,15 +195,6 @@
       if (found.image) where.appendChild(el('span', 'media-badge', L.image));
       if (found.scene) where.appendChild(el('span', 'media-badge', L.scene));
       li.appendChild(where);
-      if (deck.id === scope) {
-        // a card of this very page: deck.js shows it when the address changes
-        a.addEventListener('click', function () {
-          setTimeout(function () {
-            var target = document.getElementById('card-' + found.id);
-            if (target) target.scrollIntoView({ block: 'center' });
-          }, 50);
-        });
-      }
       return li;
     }
 
@@ -221,8 +214,27 @@
       });
     }
 
+    /** The ids of the cards to look in, from the marks kept in the browser; null for all the cards. */
+    function markedIds() {
+      var lists = [];
+      if (filters.bookmarked.checked) lists.push(FcCards.marked('bookmark'));
+      if (filters.disagreed.checked) lists.push(FcCards.marked('disagree'));
+      if (!lists.length) return null;
+      return lists[0].filter(function (id) { return lists.every(function (ids) { return ids.indexOf(id) >= 0; }); });
+    }
+
+    /** Write the search in the address. */
+    function remember() {
+      var p = new URLSearchParams();
+      if (params.get('in')) p.set('in', params.get('in'));
+      p.set('q', input.value);
+      Object.keys(filters).forEach(function (name) { if (filters[name].checked) p.set(name, '1'); });
+      history.replaceState(null, '', '?' + p);
+    }
+
     function show() {
-      var found = search(index, input.value, scope, media.checked, marked.checked ? FcCards.bookmarks() : null, checked.checked);
+      remember();
+      var found = search(index, input.value, scope, filters.media.checked, markedIds(), filters.checked.checked);
       var shown = 0;
       status.textContent = found.length ? found.length + ' ' + (found.length === 1 ? L.card : L.cards) : L.searchNone;
       results.textContent = '';
@@ -274,9 +286,27 @@
     }
 
     form.addEventListener('submit', function (e) { e.preventDefault(); run(); });
-    media.addEventListener('change', function () { if (index) run(); });
-    checked.addEventListener('change', function () { if (index) run(); });
-    marked.addEventListener('change', function () { if (index) run(); });
+    Object.keys(filters).forEach(function (name) {
+      filters[name].addEventListener('change', function () { if (index) run(); });
+    });
+
+    // the subtree searched, named with a link to its page
+    if (params.get('in')) {
+      FcCards.load('data/tree.json').then(function (tree) {
+        var node = tree.nodes.filter(function (n) { return n.id === scope; })[0];
+        if (!node) return;
+        var line = document.querySelector('.search-scope');
+        var a = line.querySelector('[data-scope]');
+        a.textContent = node.title;
+        a.href = node.page;
+        line.hidden = false;
+      }).catch(function (err) { console.error(err); });
+    }
+    // the search of the address
+    input.value = params.get('q') || '';
+    Object.keys(filters).forEach(function (name) { filters[name].checked = params.get(name) === '1'; });
+    if (params.has('q') || Object.keys(filters).some(function (name) { return filters[name].checked; })) run();
+    else input.focus();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

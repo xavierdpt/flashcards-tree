@@ -128,23 +128,29 @@ back to the first. The address keeps the current card (`#card-<id>`). The cards 
 and the site must be served over HTTP: opened from `file://`, the browser refuses to load the
 JSON. To look at an export locally, run `python3 -m http.server` in its folder.
 
-Every category and deck page has a **search** (`server/site/search.js`, tested in
-`test/search.test.js`) over the questions of the cards in its subtree, with a filter for the cards
+The **Search** button in the header opens `search.html` (`server/site/search.js`, tested in
+`test/search.test.js`), a search over the questions of all the cards, with a filter for the cards
 that have an image or a 3D scene, one for the fact-checked cards (those with a verdict, hence
-references, and not edited since), and one for the bookmarked cards; searching from the home page covers the whole tree. The results are
+references, and not edited since), one for the bookmarked cards and one for the cards the reader
+disagrees with; the filters add up. Every other category and deck page links to it for its own subtree
+(`?in=<id>`). The address keeps the search, so reloading runs it again. The results are
 the cards themselves, with their reveal buttons: each result loads its deck's JSON when it nears the
 screen. The search looks in the plain-text version of each question, stored with the card (`cards.question_text`). It is
 made from the question (`searchText` in `shared/render.js`: `lambda`, `λ` and `x=-2` find `$\lambda$`
 and `$x = -2$`), or written by hand where that gives a poor text. The index of
-all the cards, `data/search.json`, is downloaded only by the first search made on a page. A progress
-bar follows the download, against the size of the index written in the page (GitHub Pages compresses
+all the cards, `data/search.json`, is downloaded only by the first search. A progress
+bar follows the download, against the size of the index written in `search.html` (GitHub Pages compresses
 the file, so its `Content-Length` cannot be used), and takes at least 3 seconds (`MIN_LOAD_MS`) so
 that it does not flash by.
 
 The star at the top right of a card **bookmarks** it. The ids of the bookmarked cards are kept in the
 browser (`localStorage`, key `fc-bookmarks`, a JSON array), so they stay on that browser and follow a
 card that moves to another deck. To list them, check "Bookmarked only" and search without words
-(a search without words gives every card of the subtree, within the filters checked).
+(a search without words gives every card, within the filters checked).
+
+The thumb down beside the star marks a card the reader **disagrees** with, kept the same way (key
+`fc-disagreements`). The filter "Disagreed only" lists these cards. A card unmarked in the
+results stays on screen until the next search, so that a slip can be undone.
 
 The **Game** button in the header opens `game.html`, a game for several players run by a game
 master (`server/site/game.js`, rules in `server/site/game-logic.js`, tested in

@@ -41,10 +41,10 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   const ids = sample(fc);
   const dir = path.join(tmp('fc-export-'), 'site');
   const r = exportSite(fc, dir, { now: new Date('2026-01-02T00:00:00Z') });
-  assert.deepEqual({ pages: r.pages, decks: r.decks, cards: r.cards }, { pages: 6, decks: 2, cards: 2 });
+  assert.deepEqual({ pages: r.pages, decks: r.decks, cards: r.cards }, { pages: 7, decks: 2, cards: 2 });
   const files = fs.readdirSync(dir).sort();
   assert.deepEqual(files, ['.nojekyll', `${ids.maths}-maths.html`, `${ids.deck}-integrals.html`, `${ids.fr}-francais.html`,
-    `${ids.frDeck}-conjugaison.html`, 'assets', 'data', 'game.html', 'index.html'].sort());
+    `${ids.frDeck}-conjugaison.html`, 'assets', 'data', 'game.html', 'index.html', 'search.html'].sort());
   const deckPage = fs.readFileSync(path.join(dir, `${ids.deck}-integrals.html`), 'utf8');
   assert.match(deckPage, /<html lang="en">/);
   assert.match(deckPage, /<a href="index.html">My flashcards<\/a> › <a href="\d+-maths.html">Maths<\/a>/);
@@ -69,7 +69,7 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   assert.match(frPage, /<html lang="fr">/);
   assert.match(frPage, /data-prev>← Précédente<\/button>/);
   assert.match(frPage, /href="game.html">Jeu<\/a>/);
-  assert.doesNotMatch(frPage, /<script[^>]*mathjax/); // loaded by the search only if a result needs it
+  assert.doesNotMatch(frPage, /<script[^>]*mathjax/);
   const frDeck = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'decks', `${ids.frDeck}.json`), 'utf8'));
   assert.deepEqual([frDeck.lang, frDeck.math, frDeck.cards[0].explanation], ['fr', false, '']);
 
