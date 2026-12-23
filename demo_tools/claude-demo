@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Claude Code for a demo, in a container where this project is /home/user/project:
+#   demo_tools/claude-demo [arguments of claude]
+#   demo_tools/claude-demo --shell [command]     a shell (or a command) instead of Claude
+#   - the project is mounted, not copied: what Claude changes there is changed for real;
+#   - the home folder of the demo is kept in ~/.local/state/claude-demo/home, apart from the
+#     user's own: log in with /login the first time. IS_DEMO hides the email and organization;
+#   - the display is forwarded (X11 socket and cookie), for bin/browser;
+#   - the host's Docker is available, because the project's tools need it (see docker-wrapper).
+#     So this container is a change of scenery, not a sandbox: Docker gives access to the host.
+#   - the git identity and logins of the host are not there: commit and publish from the host.
+set -euo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+ROOT=$(dirname "$HERE")
+IMAGE=claude-demo
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/claude-demo
+SOCKET=/var/run/docker.sock
+DEMO_HOME=/home/user DEMO_PROJECT=/home/user/project
+
+die() { echo "claude-demo: $1" >&2; exit 1; }
+[ -n "${DISPLAY:-}" ] || die "no DISPLAY: the browser window needs an X (or XWayland) session"
+command -v xauth >/dev/null || die "xauth is not installed"
+[ -S "$SOCKET" ] || die "no Docker socket at $SOCKET"
+claude=$(readlink -f "$(command -v claude)") || die "claude is not installed on the host"
+
+want=$( (cat "$HERE/Dockerfile" "$HERE/docker-wrapper"; id -u; id -g) | sha256sum | cut -c1-16)
+have=$(docker image inspect -f '{{ index .Config.Labels "demo.hash" }}' "$IMAGE" 2>/dev/null || true)
+[ "$want" = "$have" ] || docker build --label "demo.hash=$want" -t "$IMAGE" \
+  --build-arg "UID=$(id -u)" --build-arg "GID=$(id -g)" "$HERE" >&2
+
+mkdir -p "$STATE/home/project"
+chmod 700 "$STATE" "$STATE/home"
+# The cookie of the display is bound to the host's name; this copy is valid under any name
+# (family ffff), so that the containers don't have to show the real one.
+cookie=$STATE/home/.Xauthority
+(umask 077; : > "$cookie")
+xauth nlist "$DISPLAY" 2>/dev/null | sed 's/^..../ffff/' | xauth -f "$cookie" nmerge - 2>/dev/null || true
+[ -s "$cookie" ] || echo "claude-demo: no X cookie found, the browser may not open its window" >&2
+printf '%s\t%s\n' "$DEMO_PROJECT" "$ROOT" "$DEMO_HOME" "$STATE/home" > "$STATE/paths"
+
+args=(--rm --init -i --hostname demo --user "$(id -u):$(id -g)"
+  --group-add "$(stat -c %g "$SOCKET")" -v "$SOCKET:/var/run/docker.sock"
+  -v "$STATE/home:$DEMO_HOME" -v "$ROOT:$DEMO_PROJECT" -w "$DEMO_PROJECT"
+  -v "$STATE/paths:/run/demo-paths:ro" -v "$claude:/usr/local/bin/claude:ro"
+  -v /tmp/.X11-unix:/tmp/.X11-unix:ro
+  -e "DISPLAY=$DISPLAY" -e "XAUTHORITY=$DEMO_HOME/.Xauthority" -e "HOME=$DEMO_HOME" -e USER=user
+  -e IS_DEMO=1 -e DISABLE_UPDATES=1 -e "TERM=${TERM:-xterm-256color}" -e LANG=C.UTF-8)
+[ -t 0 ] && [ -t 1 ] && args+=(-t)
+[ -n "${COLORTERM:-}" ] && args+=(-e COLORTERM)
+for f in /etc/timezone /etc/localtime; do [ ! -r "$f" ] || args+=(-v "$(readlink -f "$f"):$f:ro"); done
+[ -e /dev/dri ] && args+=(--device /dev/dri)   # bin/browser gives it to Chrome when it is there
+
+if [ "${1:-}" = --shell ]; then shift; cmd=(bash); [ $# -eq 0 ] || cmd=("$@"); else cmd=(claude "$@"); fi
+exec docker run "${args[@]}" "$IMAGE" "${cmd[@]}"

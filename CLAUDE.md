@@ -171,8 +171,14 @@ unless the user asks.
 written from memory in December 2026, and most of their cards are still marked "to be
 fact-checked" (149 left on 2026-12-23). When the user asks to continue, draw from it with
 `fc_source_candidates` (`root_ids: [510]`, `to_check: true`), whose `stats` give the current count.
+**Continuing also means checking again the sources read only as abstracts, or with no record of
+how they were read**, unless we know that the full text was tried and is not available:
+`fc_find_sources` (`root_ids: [510]`, `access: ["abstract_untried", "unknown"]`) lists them (58 and
+153 on 2026-12-23). Each round starts with some of them; see "Checking sources again for a full
+text" in `references.md`.
 Check first the cards that quote a named study, trial or guideline: the first rounds found results
-credited to studies that do not report them. Remove this paragraph once no card is left.
+credited to studies that do not report them. Remove this paragraph once no card and no such source is
+left.
 
 ## Reporting what you changed
 

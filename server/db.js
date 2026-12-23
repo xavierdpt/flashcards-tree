@@ -36,6 +36,9 @@ export {
 
 // Bibliographic references (references.md)
 export const SOURCE_KINDS = ['article', 'review', 'meta-analysis', 'guideline', 'book', 'web', 'other'];
+// How much of a source was read: in full; only its abstract, the full text not looked for on the
+// publisher's page yet; only its abstract, the publisher's page being behind a paywall; not recorded.
+export const SOURCE_ACCESS = ['full_text', 'abstract_untried', 'abstract_paywalled', 'unknown'];
 // Who publishes a source (its venue), and the subject of a journal: they group the references page.
 export const VENUE_TYPES = ['journal', 'institution', 'reference', 'other'];
 export const VENUE_CATEGORIES = [
@@ -64,6 +67,12 @@ export const CARD_FIELDS = {
 };
 
 // Tables, indexes and full-text indexes: created once.
+/** The columns of `sources` added to older databases by _migrateSourceAccess. */
+const ACCESS_COLUMNS = [
+  `access TEXT NOT NULL DEFAULT 'unknown' CHECK (access IN (${SOURCE_ACCESS.map((a) => `'${a}'`).join(', ')}))`,
+  'access_checked TEXT', // YYYY-MM-DD: the day the access was last checked
+];
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS nodes (
   id          INTEGER PRIMARY KEY,
@@ -137,7 +146,8 @@ CREATE TABLE IF NOT EXISTS sources (
              CHECK (kind IN ('article', 'review', 'meta-analysis', 'guideline', 'book', 'web', 'other')),
   note       TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  ${ACCESS_COLUMNS.join(',\n  ')}
 );
 CREATE UNIQUE INDEX IF NOT EXISTS sources_url ON sources(url);
 CREATE UNIQUE INDEX IF NOT EXISTS sources_doi ON sources(doi) WHERE doi IS NOT NULL;
@@ -392,6 +402,18 @@ const SOURCE_TEXT = {
 };
 
 /** Normalized source fields; `partial`: only the fields present (an update). */
+/** The local day, YYYY-MM-DD. */
+function today() {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+}
+
+function isDate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
 function sourceFields(input, { partial = false } = {}) {
   const out = {};
   for (const [f, spec] of Object.entries(SOURCE_TEXT)) {
@@ -424,6 +446,16 @@ function sourceFields(input, { partial = false } = {}) {
     if (!SOURCE_KINDS.includes(input.kind)) throw new FcError('INVALID_SOURCE', `kind must be one of ${SOURCE_KINDS.join(', ')}`);
     out.kind = input.kind;
   }
+  if (input.access !== undefined) {
+    if (!SOURCE_ACCESS.includes(input.access)) throw new FcError('INVALID_SOURCE', `access must be one of ${SOURCE_ACCESS.join(', ')}`);
+    out.access = input.access;
+    out.access_checked = input.access === 'unknown' ? null : today(); // unless given, below
+  }
+  if (input.access_checked !== undefined) {
+    const d = input.access_checked;
+    if (d !== null && !isDate(d)) throw new FcError('INVALID_SOURCE', `access_checked "${d}" is not a date (YYYY-MM-DD)`);
+    out.access_checked = d;
+  }
   return out;
 }
 
@@ -455,6 +487,7 @@ export class FlashcardsTree {
     this._migrateCardsAutoincrement();
     this.db.exec(SCHEMA);
     this._migrateQuestionText();
+    this._migrateSourceAccess();
     // Re-create only the triggers whose SQL changed (a new limit): opening the database must not
     // write to it, or every open would leave the versioned file modified.
     const stored = this.db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = ?").pluck();
@@ -497,6 +530,15 @@ export class FlashcardsTree {
           ALTER TABLE cards ADD COLUMN question_text_custom INTEGER NOT NULL DEFAULT 0;`);
       }
       for (const id of this.db.prepare("SELECT id FROM cards WHERE question_text = ''").pluck().all()) this.setQuestionText(id, '');
+    });
+  }
+
+  /** Databases created before sources had an access: adds it ("unknown") and the day it was checked. */
+  _migrateSourceAccess() {
+    const has = () => this.db.pragma('table_info(sources)').some((c) => c.name === 'access');
+    if (has()) return;
+    this.tx(() => {
+      for (const c of ACCESS_COLUMNS) this.db.exec(`ALTER TABLE sources ADD COLUMN ${c}`);
     });
   }
 
@@ -859,15 +901,20 @@ export class FlashcardsTree {
   /**
    * Sources whose title, venue, authors, url or doi contain `query` (all sources without one).
    * `includeCards`: each source lists the cards citing it (the references view of the viewer and
-   * the site).
+   * the site). `access`: only the sources with one of these accesses.
+   * `rootIds`: only the sources cited by a card of the subtrees rooted at these nodes.
    */
-  findSources(query = '', limit = 50, { includeCards = false } = {}) {
+  findSources(query = '', limit = 50, { includeCards = false, access = null, rootIds = null } = {}) {
+    const accesses = access && JSON.stringify([access].flat());
+    const decks = rootIds && JSON.stringify(this._decksUnder(rootIds));
     const q = `%${String(query).trim().toLowerCase()}%`;
     const rows = this.db.prepare(`
       SELECT s.*, (SELECT count(*) FROM card_sources WHERE source_id = s.id) AS citations FROM sources s
-      WHERE lower(s.title) LIKE ? OR lower(s.venue) LIKE ? OR lower(s.authors) LIKE ? OR lower(s.url) LIKE ?
-        OR lower(coalesce(s.doi, '')) LIKE ?
-      ORDER BY lower(s.venue), lower(s.title) LIMIT ?`).all(q, q, q, q, q, limit);
+      WHERE (lower(s.title) LIKE ? OR lower(s.venue) LIKE ? OR lower(s.authors) LIKE ? OR lower(s.url) LIKE ?
+        OR lower(coalesce(s.doi, '')) LIKE ?) AND (? IS NULL OR s.access IN (SELECT value FROM json_each(?)))
+        AND (? IS NULL OR s.id IN (SELECT cs.source_id FROM card_sources cs JOIN cards c ON c.id = cs.card_id
+          WHERE c.deck_id IN (SELECT value FROM json_each(?))))
+      ORDER BY lower(s.venue), lower(s.title) LIMIT ?`).all(q, q, q, q, q, accesses, accesses, decks, decks, limit);
     if (!includeCards) return rows;
     const cites = this.db.prepare(`
       SELECT c.id AS card_id, c.deck_id, c.question, cs.stance, cs.justification, cs.locator

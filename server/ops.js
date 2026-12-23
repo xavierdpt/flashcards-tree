@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   FcError, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT, MAX_TAGS,
   MIN_TAGS, TARGET_CARDS, DEFAULT_LANG, MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR,
-  MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE, SOURCE_KINDS, STANCES, VENUE_CATEGORIES, VENUE_TYPES, VERDICTS,
+  MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE, SOURCE_ACCESS, SOURCE_KINDS, STANCES, VENUE_CATEGORIES, VENUE_TYPES, VERDICTS,
 } from './db.js';
 import { dumpedIds, editClose, editDump, editStart, editStatus } from './edit-session.js';
 import { closeTabs, listTabs, openPage, readPage } from './browser.js';
@@ -15,6 +15,8 @@ import { exportSite } from './export.js';
 const id = z.number().int().positive();
 const tags = z.array(z.string()).min(MIN_TAGS).max(MAX_TAGS);
 const lang = z.string().describe(`language code, e.g. "${DEFAULT_LANG}", "fr"`);
+const ACCESS_HELP = 'how much was read: full_text; abstract_untried (abstract only, the publisher\'s page not tried, or a free copy ' +
+  'still to try); abstract_paywalled (abstract only, the publisher\'s page and PDF tried and paywalled, no free copy found); unknown';
 const questionText = z.string().optional().describe(`plain-text version of the question for the site's search, at most ${MAX_QUESTION_TEXT} ` +
   'characters: only when the one made from the question would be poor; "" goes back to the automatic one');
 const card = z.object({
@@ -311,6 +313,8 @@ export const ops = {
       authors: z.string().max(MAX_SOURCE_FIELD).default('').describe('e.g. "Smith J, Doe A, et al."'),
       kind: z.enum(SOURCE_KINDS).default('other'),
       note: z.string().max(MAX_SOURCE_NOTE).default(''),
+      access: z.enum(SOURCE_ACCESS).optional().describe(`${ACCESS_HELP} (the default)`),
+      access_checked: z.string().nullable().optional().describe('day the access was last checked, YYYY-MM-DD; today when only access is given'),
     },
     run: (fc, a) => fc.addSource(a),
   },
@@ -328,6 +332,8 @@ export const ops = {
       authors: z.string().max(MAX_SOURCE_FIELD).optional(),
       kind: z.enum(SOURCE_KINDS).optional(),
       note: z.string().max(MAX_SOURCE_NOTE).optional(),
+      access: z.enum(SOURCE_ACCESS).optional().describe(ACCESS_HELP),
+      access_checked: z.string().nullable().optional().describe('day the access was last checked, YYYY-MM-DD; today when only access is given'),
     },
     run: (fc, { id: sid, ...fields }) => fc.updateSource(sid, fields),
   },
@@ -335,13 +341,17 @@ export const ops = {
   find_sources: {
     description: 'Find stored sources whose title, venue, authors, url or doi contain the query (case ' +
       'ignored); without query, list every source. Each comes with its number of citations, and with ' +
-      'include_cards the cards citing it (stance, justification, deck path).',
+      'include_cards the cards citing it (stance, justification, deck path). access keeps only the sources with one of ' +
+      'these accesses: ["abstract_untried", "unknown"] gives those to check again for a full text (references.md). root_ids ' +
+      'keeps only the sources cited in these subtrees.',
     input: {
       query: z.string().default(''),
       limit: z.number().int().min(1).max(5000).default(50),
       include_cards: z.boolean().default(false),
+      access: z.array(z.enum(SOURCE_ACCESS)).min(1).optional(),
+      root_ids: z.array(id).min(1).optional(),
     },
-    run: (fc, a) => fc.findSources(a.query ?? '', a.limit ?? 50, { includeCards: a.include_cards ?? false }),
+    run: (fc, a) => fc.findSources(a.query ?? '', a.limit ?? 50, { includeCards: a.include_cards ?? false, access: a.access ?? null, rootIds: a.root_ids ?? null }),
   },
 
   get_source: {

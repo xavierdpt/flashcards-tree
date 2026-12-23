@@ -167,6 +167,7 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | Norwegian repositories (`nva.sikt.no`, where `bora.uib.no` leads) | a summary page around an embedded reader | the address "embedded in the page" of `full_text_links`: a PDF, whose link expires after 10 minutes |
 | Oxford University Press (`academic.oup.com`: JCEM, European Journal of Endocrinology, Sleep, ...) | the abstract and "Get access", even when an index says that the PDF is free | the articles of 1997 to 2014 tried are behind a paywall; a guideline of 2025 is open, after a robot check that the user passes in the window |
 | NEJM Evidence (`evidence.nejm.org`) | on PubMed, only the abstract | `https://evidence.nejm.org/doi/pdf/<doi>` |
+| Wiley (`onlinelibrary.wiley.com`), older articles | the abstract, with "PDF" and "Download PDF" buttons | not free: `/doi/pdf/<doi>` redirects to `/doi/abs/<doi>`, the abstract again (an article of 1977 tried). That redirect is the sign of a paywall: settle for the abstract |
 | emc (`medicines.org.uk`), NIH ODS, Endocrine Society patient pages | the titles of collapsed sections | ask the user to click "Expand All" or to open the sections |
 
 The text of a scanned PDF comes from character recognition: check its figures against the abstract.
@@ -184,6 +185,40 @@ that have only an abstract, and write it in the source's `note`.
 A paywalled article whose abstract states
 the fact can be cited; one whose abstract does not cannot.
 
+**Record how much was read** in the source's `access`, each time you read it or look for its full
+text (`fc_add_source`, `fc_update_source`); `access_checked` takes the day's date by itself:
+
+| `access` | when |
+|---|---|
+| `full_text` | the full text, or the whole page, was read (at least the passages behind the facts cited) |
+| `abstract_untried` | only the abstract was read, and the full text is still to look for: the publisher's page was not tried, or a free copy is listed but was not reached (say where in the `note`). An index that says "closed" is not a try: indexes are wrong both ways |
+| `abstract_paywalled` | only the abstract was read, **and** the publisher's page and PDF were tried and are behind a paywall, with no other free copy found |
+| `unknown` | not recorded (the default, and the sources stored before this field) |
+
+The references page of the site labels the sources read only as abstracts.
+
+### Checking sources again for a full text
+
+**When the user asks to continue fact-checking**, the sources already cited whose full text may never
+have been looked for are part of the work, along with the new cards: those with access
+`abstract_untried` or `unknown`. Each round starts with them:
+
+1. List them with `fc_find_sources`, `access: ["abstract_untried", "unknown"]`, `include_cards: true`
+   and `root_ids`, the subtree being fact-checked. Take up to 10, those whose `note` names a copy
+   to try first, then the other `abstract_untried`, then the `unknown`.
+2. For each, look at its `note` and at `work/pages/log.jsonl` for what was tried, then try the free
+   copies and the publisher's page and PDF (see "Look for a free full text").
+3. **Full text reached**: read the passages behind each card citing the source, and check the card and
+   the justification against them. Correct what does not hold (`fc_update_card`, `fc_cite`), record
+   the verdict again if the card changed, put the full text's address in `url`, and set `full_text`.
+4. **Paywall met** at the publisher, and no free copy: set `abstract_paywalled`. These are not tried
+   again unless the user asks.
+5. **Not settled** (an error, a robot check, a site that does not open): keep `abstract_untried`, write
+   what was tried and the day in the `note`, and tell the user.
+
+Then draw new cards as usual ("at most 5" counts these only). Report the sources checked again
+apart from the new cards, with how many are left.
+
 Record the source with the fields a reader needs to find it:
 
 | field | what | shown on the card |
@@ -192,6 +227,7 @@ Record the source with the fields a reader needs to find it:
 | `venue` | journal name, or site or publisher name | yes |
 | `title` | title of the article, document or book | yes |
 | `year` | year of publication | yes |
+| `access`, `access_checked` | how much was read, and the day it was last checked (above) | no |
 | `doi`, `authors`, `kind`, `note` | to find it again and judge its weight (`kind`: article, review, meta-analysis, guideline, book, web, other) | no |
 
 The citation as shown is casual: *link, venue, title, year*, e.g. "Cochrane Database of
@@ -348,8 +384,8 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 | `fc_source_candidates` | `count`=15, `root_ids?[]`, `to_check`=false | random cards neither checked nor marked "no source" (with `to_check`: only those marked "to be fact-checked"), from the whole tree or the subtrees given, with stats |
 | `fc_mark_no_source` / `fc_unmark_no_source` | `ids[]`, `reason` | set / remove the "no source" mark |
 | `fc_mark_to_check` / `fc_unmark_to_check` | `ids[]`, `reason` (mark only) | set / remove the "to be fact-checked" mark |
-| `fc_find_sources` | `query`="", `limit`=50, `include_cards`=false | stored sources matching title, venue, authors, url or doi; all without query; with the citing cards on request |
-| `fc_add_source` | `title`, `venue`, `year?`, `url?`, `doi?`, `authors`, `kind`, `note` | the new source; `SOURCE_EXISTS` names the stored one with the same url or doi |
+| `fc_find_sources` | `query`="", `limit`=50, `include_cards`=false, `access[]?`, `root_ids[]?` | stored sources matching title, venue, authors, url or doi; all without query; with the citing cards on request; only those with one of the `access` values given, or cited in the subtrees given |
+| `fc_add_source` | `title`, `venue`, `year?`, `url?`, `doi?`, `authors`, `kind`, `note`, `access?`, `access_checked?` | the new source; `SOURCE_EXISTS` names the stored one with the same url or doi |
 | `fc_update_source` | `id`, fields | the updated source |
 | `fc_list_venues` | `type?`, `unclassified`=false | the venues with their type, category and number of sources |
 | `fc_set_venues` | `names[]`, `type`, `category?` (journals) | sets the type and category of venues |

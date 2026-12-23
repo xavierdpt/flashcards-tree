@@ -43,6 +43,36 @@ test('sources: stored once by url or doi, doi normalized, url from doi', () => {
   assert.equal(fc.findSources().length, 2);
 });
 
+test('sources: access and the day it was checked, filter, migration of an older database', () => {
+  const { fc, deck, ids, src } = setup();
+  const a = src();
+  assert.deepEqual([fc._source(a).access, fc._source(a).access_checked], ['unknown', null]);
+  assert.match(fc.updateSource(a, { access: 'abstract_untried' }).access_checked, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(fc.updateSource(a, { access: 'abstract_paywalled', access_checked: '2026-01-31' }).access_checked, '2026-01-31');
+  assert.equal(fc.updateSource(a, { note: 'n' }).access_checked, '2026-01-31');
+  assert.equal(code(() => fc.updateSource(a, { access: 'partly' })), 'INVALID_SOURCE');
+  assert.equal(code(() => fc.updateSource(a, { access_checked: '2026-02-30' })), 'INVALID_SOURCE');
+  const b = src({ url: 'https://example.org/b', access: 'full_text' });
+  assert.deepEqual(fc.findSources('', 50, { access: 'full_text' }).map((s) => s.id), [b]);
+  assert.deepEqual(fc.findSources('example.org/b', 50, { access: 'abstract_paywalled' }), []);
+  assert.equal(fc.findSources().length, 2);
+  assert.equal(fc.findSources('', 50, { access: ['full_text', 'abstract_paywalled'] }).length, 2);
+  fc.cite({ cardId: ids[0], sourceId: a, stance: 'supports', justification: 'x' });
+  assert.deepEqual(fc.findSources('', 50, { rootIds: [deck] }).map((s) => s.id), [a]);
+  assert.deepEqual(fc.findSources('', 50, { rootIds: [deck], access: ['full_text'] }), []);
+  assert.equal(fc.updateSource(a, { access: 'unknown' }).access_checked, null);
+
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fc-access-')), 'old.db');
+  const old = new FlashcardsTree(file);
+  const id = old.addSource({ title: 'Old', url: 'https://old.example' }).id;
+  old.db.exec('ALTER TABLE sources DROP COLUMN access_checked; ALTER TABLE sources DROP COLUMN access;');
+  old.close();
+  const again = new FlashcardsTree(file);
+  assert.deepEqual([again._source(id).title, again._source(id).access], ['Old', 'unknown']);
+  assert.throws(() => again.db.prepare("UPDATE sources SET access = 'x'").run(), /CHECK/);
+  again.close();
+});
+
 test('citations: stance, justification, one source on several cards, get_source lists them', () => {
   const { fc, ids, src } = setup();
   const s = src();
@@ -311,7 +341,7 @@ test('site: references.html groups the sources by type of publisher, subject and
   const old = add(1, { venue: 'The Lancet', year: 1999 });
   const undated = add(2, { venue: 'The Lancet', year: null });
   const recent = add(3, { venue: 'The Lancet', year: 2024, kind: 'meta-analysis', authors: 'Doe <J>' });
-  add(4, { venue: 'NICE' });
+  add(4, { venue: 'NICE', access: 'abstract_paywalled' });
   add(5, { venue: 'Unknown press' });
   add(6, { venue: 'Gut' });
   add(7, { venue: 'QJM' });
@@ -334,5 +364,6 @@ test('site: references.html groups the sources by type of publisher, subject and
   assert.match(html, /<a href="#type-journal">Journals<\/a> <span class="count">6<\/span>/);
   assert.match(html, /kind-meta-analysis">meta-analysis</);
   assert.match(html, /Doe &lt;J&gt;/);
+  assert.equal(html.match(/class="kind access">abstract only \(paywalled\)</g).length, 1);
   assert.ok(fs.existsSync(path.join(dir, 'assets', 'references.js')));
 });

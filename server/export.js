@@ -316,7 +316,8 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
     const body = [`<h1>${esc(L.references)}</h1>`, `<p class="muted">${esc(L.referencesIntro)}</p>`,
       sourcesByVenue(sources, fc.listVenues(), L, (src) =>
         `<li class="source" id="source-${src.id}"><div class="cite">${citeHtml({ ...src, venue: '' })} ` +
-        `<span class="kind kind-${src.kind}">${esc(L.sourceKinds[src.kind])}</span></div>` +
+        `<span class="kind kind-${src.kind}">${esc(L.sourceKinds[src.kind])}</span>` +
+        `${L.sourceAccess[src.access] ? ` <span class="kind access">${esc(L.sourceAccess[src.access])}</span>` : ''}</div>` +
         `${src.authors ? `<div class="authors muted">${esc(src.authors)}</div>` : ''}` +
         `<div class="muted">${esc(L.citedBy)} ${src.cards.length} ${src.cards.length === 1 ? L.card : L.cards}</div>` +
         `<ul class="citations">${cardsHtml(src)}</ul></li>`),

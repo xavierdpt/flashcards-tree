@@ -244,6 +244,10 @@ function factCheckLabel(card) {
   return '';
 }
 
+const ACCESS_LABEL = {
+  full_text: 'full text read', abstract_untried: 'abstract only, full text not tried', abstract_paywalled: 'abstract only, paywalled',
+};
+
 /** Every source with the cards citing it (find_sources with include_cards). */
 function ReferencesView({ focus, onSelect }) {
   const [sources, setSources] = useState(null);
@@ -266,7 +270,7 @@ function ReferencesView({ focus, onSelect }) {
       <ol className="sources">
         {sources.map((s) => (
           <li key={s.id} id={`source-${s.id}`} className={`card source${String(focus) === String(s.id) ? ' focus' : ''}`}>
-            <div><Cite src={s} /> <span className="muted small">source {s.id}{s.kind !== 'other' ? ` · ${s.kind}` : ''}{s.doi ? ` · doi ${s.doi}` : ''}</span></div>
+            <div><Cite src={s} /> <span className="muted small">source {s.id}{s.kind !== 'other' ? ` · ${s.kind}` : ''}{s.doi ? ` · doi ${s.doi}` : ''}{ACCESS_LABEL[s.access] ? ` · ${ACCESS_LABEL[s.access]}${s.access_checked ? `, checked ${s.access_checked}` : ''}` : ''}</span></div>
             {s.authors && <div className="muted small">{s.authors}</div>}
             {s.note && <div className="muted small">{s.note}</div>}
             {s.cards.length === 0 ? <p className="muted small">cited by no card</p> : (
