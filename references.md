@@ -156,6 +156,7 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | Zenodo, `pure.*` and `repub.*` university pages | a short page around an embedded reader | the PDF address in `full_text_links`. Check that the PDF is the article cited: a Zenodo record can hold another one under the same title |
 | NEJM (`nejm.org`), older articles | on PubMed, only the abstract | `https://www.nejm.org/doi/pdf/<doi>`, free for many older articles |
 | Cochrane Library (`cochranelibrary.com`) | on PubMed, only the abstract; the indexes can say "closed" | `https://www.cochranelibrary.com/cdsr/doi/<doi>/full`: open for recent reviews (those of 2018 and 2024 tried were; also on PubMed Central). "Unlock the full review" means locked, the PDF included (a review of 2008) |
+| Theses in university repositories (e.g. `scholarlypublications.universiteitleiden.nl`) | a summary page, with a list of documents | the PDF of each chapter, or of the whole thesis: a chapter is often a published article that is behind a paywall elsewhere |
 | University repositories (e.g. `deepblue.lib.umich.edu`) | found by a web search on the title, not from PubMed | the PDF link of the repository |
 | Circulation and other AHA journals (`ahajournals.org`) | the abstract and the references, even with `/doi/pdf/` | not found yet: open the page and ask the user |
 | Thyroid (`liebertpub.com`, redirected to `journals.sagepub.com`) | the abstract and the references, even with `/doi/pdf/` | not found yet: ask the user; look also for a copy on PubMed Central |
@@ -230,7 +231,8 @@ Robot checks such as Cloudflare's score the whole browser, and an automated one 
 check loops). So Chrome runs as a plain process, without automation flags, with the host's GPU
 when there is one and its own sandbox (the container drops Docker's seccomp filter for that).
 While a page loads, the tool only lists the tab titles; it connects to the page to read it only
-once the check is gone. PDFs are downloaded directly when their URL ends in `.pdf`, and otherwise
+once the check is gone. PDFs are downloaded directly when their URL ends in `.pdf`, or when Chrome saves
+the link as a file instead of showing it, and otherwise
 fetched from inside the page shown in Chrome's viewer, then converted to text.
 
 **Every url opens in a new tab**, and the older tabs stay, so that the user can go back to one and

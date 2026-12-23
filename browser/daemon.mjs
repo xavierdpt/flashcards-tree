@@ -359,9 +359,20 @@ async function read({ url, tab, wait_seconds: waitSeconds = 180, offset = 0, lim
     page = { url: opened.pdf.url, title: '(PDF)', text: opened.pdf.text, pdf: true };
   } else {
     id ??= (tab == null ? await shownTab() : await tabByNumber(tab)).id;
-    const { t, s, blocked } = await settle(id, url ? waitSeconds : 0);
-    page = { ...s, url: t.url, blocked };
-    if (!blocked && s.type === 'application/pdf') Object.assign(page, { title: '(PDF)', text: await pdfFromTab(t), pdf: true });
+    try {
+      const { t, s, blocked } = await settle(id, url ? waitSeconds : 0);
+      page = { ...s, url: t.url, blocked };
+      if (!blocked && s.type === 'application/pdf') Object.assign(page, { title: '(PDF)', text: await pdfFromTab(t), pdf: true });
+    } catch (e) {
+      // a link that Chrome saves as a file closes its tab: fetch the file, with the browser's cookies
+      if (!url || (await tabs()).some((t) => t.id === id)) throw e;
+      const text = await pdfText(url);
+      if (text == null) throw e;
+      numbers.delete(id);
+      notes.delete(id);
+      id = null;
+      page = { url, title: '(PDF)', text, pdf: true };
+    }
   }
   const text = page.text.replace(/\n{3,}/g, '\n\n').trim();
   const { blocked = false, failed = false, status = 0, links = [] } = page;
