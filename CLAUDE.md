@@ -411,7 +411,7 @@ the archive unless the user is looking for old material (`git show archive:<file
 Every tool returns JSON text; on error it returns `isError` with `CODE: message`. Ids are
 integers. The read tools (`fc_list_tags`, `fc_find_nodes_by_tags`, `fc_search_text`,
 `fc_get_node`, `fc_get_tree`, `fc_check`, `fc_list_snapshots`, `fc_edit_status`, `fc_source_candidates`,
-`fc_find_sources`, `fc_get_source`) run without a
+`fc_find_sources`, `fc_get_source`, `fc_list_venues`) run without a
 permission prompt; the others ask.
 
 | tool | input | returns / effect |
@@ -435,7 +435,7 @@ permission prompt; the others ask.
 | `fc_image_candidates` | `count`=15, `root_ids?[]` | `{stats{cards, with_image, no_image, unreviewed, scope?}, cards[{id, deck_id, deck, lang, question, short_answer, explanation}]}`: random cards with no image or 3D scene and no "no image" verdict, from the whole tree or the subtrees given (`stats.scope` counts them) |
 | `fc_mark_no_image` | `ids[]`, `reason`="" | `{marked[], reason, stats}`; refused (`IMAGE_EXISTS`) for a card with an image |
 | `fc_unmark_no_image` | `ids[]` | `{unmarked[], not_marked[], stats}` |
-| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_cite`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser |
+| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_list_venues`, `fc_set_venues`, `fc_cite`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser |
 | `fc_retire_node` | `id`, `into`, `dry_run`=false | `{retired, into, children_moved[], links_moved_out[], links_moved_in[], links_dropped[{was, reason}]}` |
 | `fc_copy_links` | `from`, `to`, `direction`="out" \| "in", `ids?[]`, `move`=false, `dry_run`=false | `{copied[], skipped[{from_id, to_id, reason}], moved}` |
 | `fc_snapshot` | `label` | `{file, nodes, cards, links, created_at}`: copy in `data/snapshots/<label>.db`; never overwrites |

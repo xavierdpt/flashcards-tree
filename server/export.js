@@ -2,8 +2,9 @@
 //   index.html                the root category
 //   <id>-<slug>.html          every other node (flat, so that every link is relative)
 //   game.html                 the game mode (several players, random decks; server/site/game.js)
-//   references.html           every cited source (references.md), with the cards citing it, their
-//                             stance and justification; linked from the header and from the cards
+//   references.html           every cited source (references.md), by type of publisher, subject and
+//                             publisher, with the cards citing it, their stance and justification;
+//                             linked from the header and from the cards
 //   data/tree.json            the outline of the tree: every node, with its card count, no cards
 //   data/search.json          the search index: the outline and the question of every card, loaded by
 //                             the first search of a page
@@ -15,6 +16,7 @@
 //   assets/card-view.js       builds a card (question, reveals, answer, explanation) from its JSON
 //   assets/deck.js            deck pages: loads the deck's JSON, one card at a time
 //   assets/search.js          the card search of the category and deck pages
+//   assets/references.js      references.html: the filter, and unfolding the source linked to
 //   assets/game-logic.js      the rules of the game, without the DOM (tested in test/game.test.js)
 //   assets/game.js            the game's screens
 //   .nojekyll                 GitHub Pages serves the files as they are
@@ -31,7 +33,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FcError } from './db.js';
+import { FcError, VENUE_CATEGORIES, VENUE_TYPES } from './db.js';
 import { hasMath, renderMarkdown } from '../shared/render.js';
 import { LABELS, labels } from '../shared/labels.js';
 import { MATHJAX_URL, mathjaxConfig } from '../shared/mathjax-config.js';
@@ -54,6 +56,53 @@ export function pageName(node, rootId) {
 export function citeHtml(src) {
   const title = `<a href="${esc(src.url)}" rel="noopener">${esc(src.title)}</a>`;
   return [src.venue ? esc(src.venue) : '', title, src.year ?? ''].filter((x) => x !== '').join(', ');
+}
+
+/** For sorting venues: "The Lancet" goes with the L. */
+const venueKey = (name) => name.replace(/^the /i, '');
+
+/**
+ * The sources of references.html: sections by type of venue, the journals divided by subject, then
+ * one folded row per venue holding its sources, newest first (those without a year last).
+ * `sourceHtml` writes one source. A venue without a type is under "other".
+ */
+function sourcesByVenue(sources, venues, L, sourceHtml) {
+  const info = new Map(venues.map((v) => [v.name, v]));
+  const groups = new Map(); // "type/category" -> venue -> sources
+  for (const src of sources) {
+    const v = info.get(src.venue);
+    const type = v?.type ?? 'other';
+    const key = `${type}/${type === 'journal' ? v.category ?? '' : ''}`;
+    if (!groups.has(key)) groups.set(key, new Map());
+    const g = groups.get(key);
+    if (!g.has(src.venue)) g.set(src.venue, []);
+    g.get(src.venue).push(src);
+  }
+  const count = (gs) => gs.reduce((n, g) => n + [...g.values()].reduce((m, list) => m + list.length, 0), 0);
+  const rows = (g) => [...g.entries()]
+    .sort(([a], [b]) => (a === '') - (b === '') || venueKey(a).localeCompare(venueKey(b), 'en'))
+    .map(([name, list]) => `<details class="venue"><summary><span class="venue-name">${esc(name || L.noVenue)}</span> ` +
+      `<span class="count">${list.length}</span></summary>\n<ul class="sources">${[...list]
+        .sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || a.title.localeCompare(b.title, 'en')).map(sourceHtml).join('\n')}</ul></details>`).join('\n');
+  const toc = [];
+  const sections = [];
+  const link = (id, title, n) => `<a href="#${id}">${esc(title)}</a> <span class="count">${n}</span>`;
+  for (const type of VENUE_TYPES) {
+    const cats = (type === 'journal' ? [...VENUE_CATEGORIES, ''] : ['']).filter((c) => groups.has(`${type}/${c}`));
+    if (!cats.length) continue;
+    const of = (c) => groups.get(`${type}/${c}`);
+    const title = L.venueTypes[type];
+    const catId = (c) => `subject-${c || 'other'}`;
+    toc.push(`<li>${link(`type-${type}`, title, count(cats.map(of)))}${type === 'journal'
+      ? `<ul>${cats.map((c) => `<li>${link(catId(c), L.venueCategories[c], count([of(c)]))}</li>`).join('')}</ul>` : ''}</li>`);
+    sections.push(`<section class="venue-type" id="type-${type}"><h2>${esc(title)}</h2>\n${type === 'journal'
+      ? cats.map((c) => `<section class="venue-subject" id="${catId(c)}"><h3>${esc(L.venueCategories[c])}</h3>\n${rows(of(c))}</section>`).join('\n')
+      : rows(of(''))}</section>`);
+  }
+  return `<nav class="sources-toc"><ul>${toc.join('')}</ul></nav>
+<form class="sources-filter" role="search"><input type="search" aria-label="${esc(L.filterSources)}" placeholder="${esc(L.filterSources)}">
+<span class="muted" role="status"></span></form>
+${sections.join('\n')}`;
 }
 
 /** Whether the site labels a card "to be fact-checked": marked so, or edited since its fact check. */
@@ -265,13 +314,16 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
         `<div class="justification">${renderMarkdown(c.justification)}${c.locator ? `<span class="muted locator">${esc(c.locator)}</span>` : ''}</div></li>`;
     }).join('\n');
     const body = [`<h1>${esc(L.references)}</h1>`, `<p class="muted">${esc(L.referencesIntro)}</p>`,
-      `<ol class="sources">${sources.map((src) =>
-        `<li class="source" id="source-${src.id}"><div class="cite">${citeHtml(src)}</div>` +
+      sourcesByVenue(sources, fc.listVenues(), L, (src) =>
+        `<li class="source" id="source-${src.id}"><div class="cite">${citeHtml({ ...src, venue: '' })} ` +
+        `<span class="kind kind-${src.kind}">${esc(L.sourceKinds[src.kind])}</span></div>` +
+        `${src.authors ? `<div class="authors muted">${esc(src.authors)}</div>` : ''}` +
         `<div class="muted">${esc(L.citedBy)} ${src.cards.length} ${src.cards.length === 1 ? L.card : L.cards}</div>` +
-        `<ul class="citations">${cardsHtml(src)}</ul></li>`).join('\n')}</ol>`,
+        `<ul class="citations">${cardsHtml(src)}</ul></li>`),
       `<footer class="muted">${esc(L.generated)} ${date}</footer>`].join('\n');
     fs.writeFileSync(path.join(target, 'references.html'), page({
       lang: root.lang, title: L.references, siteTitle: root.title, body, refs,
+      scripts: ['labels.js', 'references.js'],
       math: sources.some((src) => src.cards.some((c) => hasMath(c.justification) || hasMath(c.question))),
     }));
   }
@@ -295,7 +347,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
 <noscript><p class="muted">The game needs JavaScript.</p></noscript>`,
   }));
 
-  for (const f of ['style.css', 'card-view.js', 'deck.js', 'search.js', 'game-logic.js', 'game.js']) {
+  for (const f of ['style.css', 'card-view.js', 'deck.js', 'search.js', 'references.js', 'game-logic.js', 'game.js']) {
     fs.copyFileSync(path.join(HERE, 'site', f), path.join(target, 'assets', f));
   }
   if (sceneTotal) {

@@ -179,7 +179,29 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .justification { color: var(--grey); margin: 2px 0 0; }
 .justification p { margin: 0.2em 0; }
 .locator { display: block; font-size: 0.8rem; font-style: italic; }
-.sources { padding-left: 1.6em; }
+/* references.html: sections by type of publisher and subject, one folded row per publisher */
+.sources-toc ul { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.sources-toc > ul { flex-direction: column; margin-bottom: 14px; }
+.sources-toc > ul > li > a { font-weight: 600; }
+.sources-toc ul ul { padding: 2px 0 4px 16px; font-size: 0.9rem; }
+.count { color: var(--grey); font-size: 0.85rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.sources-filter { display: none; }
+.js .sources-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 14px; }
+.sources-filter input { flex: 1 1 260px; min-width: 0; font: inherit; padding: 6px 10px; border: 1px solid var(--grey-light); border-radius: 6px; }
+.venue-type > h2 { font-size: 1.3rem; margin: 26px 0 8px; }
+.venue-subject > h3 { font-size: 1rem; margin: 18px 0 6px; }
+.venue { margin-bottom: 6px; }
+.venue > summary { cursor: pointer; background: var(--white); border-radius: 8px; padding: 8px 14px; box-shadow: 0 1px 3px rgba(22, 33, 66, 0.08); }
+.venue-name { font-weight: 600; }
+.venue[open] { margin-bottom: 16px; }
+/* the publisher's name stays in view above its sources, also for a link to one of them */
+.venue[open] > summary { position: sticky; top: 0; z-index: 1; }
+.venue .source { scroll-margin-top: 60px; }
+.sources-filter [role="status"]:empty { display: none; }
+.venue-type [hidden], .venue-type[hidden] { display: none; }
+.sources { list-style: none; padding: 0; margin: 8px 0 0 16px; }
+.kind { display: inline-block; background: var(--primary-light); color: var(--primary-dark); border-radius: 10px; padding: 0 8px; font-size: 0.72rem; font-weight: 600; vertical-align: 1px; }
+.authors { font-size: 0.85rem; }
 .source { background: var(--white); border-radius: 10px; padding: 12px 18px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(22, 33, 66, 0.08); }
 .source:target { outline: 2px solid var(--primary); }
 .source .cite { font-weight: 600; }

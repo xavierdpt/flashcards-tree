@@ -17,6 +17,7 @@ asking first: the rule of CLAUDE.md against web searches does not apply to fact-
 | table | what |
 |---|---|
 | `sources` | each bibliographic source, stored **once**: url, doi, title, venue (journal or site name), year, authors, kind, note |
+| `venues` | the **type** of each venue (`journal`, `institution`, `reference`, `other`) and the subject **category** of the journals: they group `references.html` (see "Venues") |
 | `card_sources` | a **citation**: card, source, **stance** (`supports`, `nuances`, `contradicts`), **justification**, optional locator (page, table, figure) |
 | `card_no_source` | cards judged not to need fact-checking, with a short reason |
 | `card_to_check` | cards judged to need fact-checking and not checked yet, with a short reason: the site labels them "To be fact-checked" |
@@ -146,6 +147,32 @@ Record the source with the fields a reader needs to find it:
 The citation as shown is casual: *link, venue, title, year*, e.g. "Cochrane Database of
 Systematic Reviews, *Vitamin C for preventing and treating the common cold*, 2013".
 
+### Venues
+
+`references.html` groups the sources by who publishes them, so the `venue` must be written the same
+way every time:
+
+- **Look first** with `fc_list_venues` and reuse the existing spelling. Otherwise, the full name of
+  the journal or publisher ("Proceedings of the National Academy of Sciences", not "PNAS"), without
+  volume, pages or how it was read: those go in the source's `note`. A city stays only when the
+  name is ambiguous without it ("Medicine (Baltimore)").
+- **Classify a new venue** with `fc_set_venues`; `fc_check` warns about those that are not. A venue
+  is forgotten once no source has it, so classify it again after renaming it.
+
+| type | what |
+|---|---|
+| `journal` | journals and book series, with a category |
+| `institution` | health agencies, public bodies, learned societies; also *EFSA Journal*, which publishes the agency's opinions |
+| `reference` | manuals, textbooks, databases, collections of drug labels |
+| `other` | press, companies, patient associations, preprints, Wikipedia |
+
+The categories of journals are `general-medicine`, `nutrition`, `endocrinology`,
+`gastroenterology`, `immunology`, `neurology` (with psychiatry and psychology),
+`other-specialties`, `pharmacology`, `biology`, `multidisciplinary`. A journal has one: the main
+field of the journal, not of the article, and the more specific when two fit (*The Lancet
+Haematology* is in `other-specialties`). When sources on a new subject need another category, add
+it to `VENUE_CATEGORIES` (`server/db.js`) and its names to `shared/labels.js`.
+
 ## Reading a source in the browser
 
 `fc_read_page` and `fc_open_page` drive one Google Chrome window that runs in
@@ -242,6 +269,8 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 | `fc_find_sources` | `query`="", `limit`=50, `include_cards`=false | stored sources matching title, venue, authors, url or doi; all without query; with the citing cards on request |
 | `fc_add_source` | `title`, `venue`, `year?`, `url?`, `doi?`, `authors`, `kind`, `note` | the new source; `SOURCE_EXISTS` names the stored one with the same url or doi |
 | `fc_update_source` | `id`, fields | the updated source |
+| `fc_list_venues` | `type?`, `unclassified`=false | the venues with their type, category and number of sources |
+| `fc_set_venues` | `names[]`, `type`, `category?` (journals) | sets the type and category of venues |
 | `fc_get_source` | `id` | the source and every card citing it |
 | `fc_delete_source` | `id` | deletes a source no card cites |
 | `fc_cite` | `card_id`, `source_id`, `stance`, `justification`, `locator?` | adds or replaces the citation |
@@ -263,5 +292,7 @@ contradicting queries run, and in one or two sentences how the evidence was weig
   check, wherever the card is shown (deck page, search results, game), and their count on the deck
   page; under the explanation, a folded "References" list; `references.html` (linked from the
   header once a card cites something) lists every cited source with its citing cards, each
-  linking to the card on its deck page. The search has a "Fact-checked only" filter: the cards with a
+  linking to the card on its deck page. It has a section per type of venue, the journals divided by
+  category, then a folded row per venue with its sources, newest first, and a filter on title,
+  authors, year and venue. The search has a "Fact-checked only" filter: the cards with a
   verdict and not edited since.

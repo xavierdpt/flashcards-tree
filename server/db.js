@@ -36,6 +36,12 @@ export {
 
 // Bibliographic references (references.md)
 export const SOURCE_KINDS = ['article', 'review', 'meta-analysis', 'guideline', 'book', 'web', 'other'];
+// Who publishes a source (its venue), and the subject of a journal: they group the references page.
+export const VENUE_TYPES = ['journal', 'institution', 'reference', 'other'];
+export const VENUE_CATEGORIES = [
+  'general-medicine', 'nutrition', 'endocrinology', 'gastroenterology', 'immunology', 'neurology',
+  'other-specialties', 'pharmacology', 'biology', 'multidisciplinary',
+];
 export const STANCES = ['supports', 'nuances', 'contradicts'];
 export const VERDICTS = ['confirmed', 'corrected'];
 const SUPPORTING = "('supports', 'nuances')";
@@ -135,6 +141,14 @@ CREATE TABLE IF NOT EXISTS sources (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS sources_url ON sources(url);
 CREATE UNIQUE INDEX IF NOT EXISTS sources_doi ON sources(doi) WHERE doi IS NOT NULL;
+
+-- The type of each venue (sources.venue), and the subject category of the journals. The categories
+-- are checked in the code only, so that adding one needs no change to the table.
+CREATE TABLE IF NOT EXISTS venues (
+  name     TEXT PRIMARY KEY CHECK (length(trim(name)) > 0),
+  type     TEXT NOT NULL CHECK (type IN ('journal', 'institution', 'reference', 'other')),
+  category TEXT NOT NULL DEFAULT '' CHECK (category = '' OR type = 'journal')
+);
 
 CREATE TABLE IF NOT EXISTS card_sources (
   card_id       INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
@@ -832,6 +846,7 @@ export class FlashcardsTree {
       if (same) throw new FcError('SOURCE_EXISTS', `source ${same.id} ("${same.title}") has the same url or doi`);
       this.db.prepare(`UPDATE sources SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
         .run(...cols.map((c) => f[c]), id);
+      this._pruneVenues();
       return this._sourceOut(this._source(id));
     });
   }
@@ -885,7 +900,44 @@ export class FlashcardsTree {
       const n = this.db.prepare('SELECT count(*) FROM card_sources WHERE source_id = ?').pluck().get(id);
       if (n) throw new FcError('SOURCE_CITED', `source ${id} is cited by ${n} card(s): uncite it first`);
       this.db.prepare('DELETE FROM sources WHERE id = ?').run(id);
+      this._pruneVenues();
       return { deleted: id };
+    });
+  }
+
+  /** Forget the type of the venues that no source has any more (renamed, or last source deleted). */
+  _pruneVenues() {
+    this.db.prepare('DELETE FROM venues WHERE name NOT IN (SELECT venue FROM sources)').run();
+  }
+
+  /**
+   * The venues of the sources: [{name, type, category, sources}], type and category null when not
+   * set. `unclassified`: only those without a type, and the journals without a category.
+   */
+  listVenues({ type, unclassified = false } = {}) {
+    return this.db.prepare(`
+      SELECT s.venue AS name, v.type, nullif(v.category, '') AS category, count(*) AS sources
+      FROM sources s LEFT JOIN venues v ON v.name = s.venue WHERE s.venue <> ''
+      GROUP BY s.venue ORDER BY lower(s.venue)`).all()
+      .filter((v) => (!type || v.type === type)
+        && (!unclassified || !v.type || (v.type === 'journal' && !v.category)));
+  }
+
+  /** Set the type of venues, and the subject category when they are journals. */
+  setVenues(names, type, category = '') {
+    return this.tx(() => {
+      if (!VENUE_TYPES.includes(type)) throw new FcError('INVALID_VENUE', `type must be one of ${VENUE_TYPES.join(', ')}`);
+      if (category && type !== 'journal') throw new FcError('INVALID_VENUE', 'only journals have a category');
+      if (category && !VENUE_CATEGORIES.includes(category)) {
+        throw new FcError('INVALID_VENUE', `category must be one of ${VENUE_CATEGORIES.join(', ')}`);
+      }
+      const known = this.db.prepare("SELECT 1 FROM sources WHERE venue = ? AND venue <> ''");
+      const unknown = names.filter((n) => !known.get(n));
+      if (unknown.length) throw new FcError('NOT_FOUND', `no source has the venue ${unknown.map((n) => `"${n}"`).join(', ')}`);
+      const up = this.db.prepare(`INSERT INTO venues(name, type, category) VALUES (?, ?, ?)
+        ON CONFLICT(name) DO UPDATE SET type = excluded.type, category = excluded.category`);
+      for (const n of names) up.run(n, type, category);
+      return { set: names, type, category: category || null, unclassified: this.listVenues({ unclassified: true }).length };
     });
   }
 
@@ -1005,6 +1057,9 @@ export class FlashcardsTree {
     }
     for (const r of all('SELECT id, title FROM sources WHERE id NOT IN (SELECT source_id FROM card_sources)')) {
       warnings.push(`source ${r.id} ("${r.title}") is cited by no card: cite it or delete it (delete_source)`);
+    }
+    for (const v of this.listVenues({ unclassified: true })) {
+      warnings.push(`venue "${v.name}" has no ${v.type ? 'category' : 'type'}: set it (set_venues)`);
     }
     return { problems, warnings };
   }

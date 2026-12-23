@@ -272,3 +272,67 @@ test('cards can be marked "to be fact-checked" as they are created', async () =>
   assert.equal(fc.getNode(deck).cards.at(-1).to_check, 'dose');
   assert.equal(fc.sourceStats().to_check, 2);
 });
+
+test('venues: type and category, listed, checked, forgotten with their last source', async () => {
+  const { fc, src } = setup();
+  const a = src({ venue: 'Gut' });
+  const b = src({ venue: 'NICE', url: 'https://example.org/b' });
+  src({ venue: '', url: 'https://example.org/c' }); // no venue: nothing to classify
+  const warned = () => fc.check().warnings.filter((w) => w.startsWith('venue'));
+  assert.equal(warned().length, 2);
+  await runOp(fc, 'set_venues', { names: ['NICE'], type: 'institution' });
+  const r = await runOp(fc, 'set_venues', { names: ['Gut'], type: 'journal' });
+  assert.equal(r.unclassified, 1);
+  assert.deepEqual(warned(), ['venue "Gut" has no category: set it (set_venues)']);
+  fc.setVenues(['Gut'], 'journal', 'gastroenterology');
+  assert.deepEqual(warned(), []);
+  assert.deepEqual(await runOp(fc, 'list_venues', {}), [
+    { name: 'Gut', type: 'journal', category: 'gastroenterology', sources: 1 },
+    { name: 'NICE', type: 'institution', category: null, sources: 1 },
+  ]);
+  assert.deepEqual(fc.listVenues({ type: 'journal' }).map((v) => v.name), ['Gut']);
+  assert.equal(code(() => fc.setVenues(['Gutt'], 'journal')), 'NOT_FOUND');
+  assert.equal(code(() => fc.setVenues(['Gut'], 'magazine')), 'INVALID_VENUE');
+  assert.equal(code(() => fc.setVenues(['Gut'], 'journal', 'cooking')), 'INVALID_VENUE');
+  assert.equal(code(() => fc.setVenues(['NICE'], 'institution', 'nutrition')), 'INVALID_VENUE');
+  fc.updateSource(a, { venue: 'BMJ' });
+  fc.deleteSource(b);
+  assert.equal(fc.db.prepare('SELECT count(*) FROM venues').pluck().get(), 0);
+  assert.deepEqual(fc.listVenues({ unclassified: true }).map((v) => v.name), ['BMJ']);
+});
+
+test('site: references.html groups the sources by type of publisher, subject and publisher', () => {
+  const { fc, ids, src } = setup();
+  const add = (n, over) => {
+    const id = src({ url: `https://example.org/${n}`, title: `T${n}`, ...over });
+    fc.cite({ cardId: ids[0], sourceId: id, stance: 'supports', justification: 'x' });
+    return id;
+  };
+  const old = add(1, { venue: 'The Lancet', year: 1999 });
+  const undated = add(2, { venue: 'The Lancet', year: null });
+  const recent = add(3, { venue: 'The Lancet', year: 2024, kind: 'meta-analysis', authors: 'Doe <J>' });
+  add(4, { venue: 'NICE' });
+  add(5, { venue: 'Unknown press' });
+  add(6, { venue: 'Gut' });
+  add(7, { venue: 'QJM' });
+  add(8, { venue: 'BMJ' });
+  fc.setVenues(['The Lancet', 'QJM', 'BMJ'], 'journal', 'general-medicine');
+  fc.setVenues(['Gut'], 'journal'); // no subject yet: last of the journals
+  fc.setVenues(['NICE'], 'institution');
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fc-venues-')), 'site');
+  exportSite(fc, dir);
+  const html = fs.readFileSync(path.join(dir, 'references.html'), 'utf8');
+  const order = (...parts) => {
+    const at = parts.map((p) => html.indexOf(p));
+    assert.ok(at.every((x, i) => x >= 0 && (i === 0 || x > at[i - 1])), `${parts.join(', ')}: ${at}`);
+  };
+  order('id="type-journal"', 'id="subject-general-medicine"', '>BMJ<', '>The Lancet<', '>QJM<',
+    'id="subject-other"', '>Gut<', 'id="type-institution"', '>NICE<', 'id="type-other"', '>Unknown press<');
+  order(`id="source-${recent}"`, `id="source-${old}"`, `id="source-${undated}"`);
+  assert.doesNotMatch(html, /id="type-reference"|id="subject-nutrition"/); // empty: not shown
+  assert.match(html, /<span class="venue-name">The Lancet<\/span> <span class="count">3<\/span>/);
+  assert.match(html, /<a href="#type-journal">Journals<\/a> <span class="count">6<\/span>/);
+  assert.match(html, /kind-meta-analysis">meta-analysis</);
+  assert.match(html, /Doe &lt;J&gt;/);
+  assert.ok(fs.existsSync(path.join(dir, 'assets', 'references.js')));
+});

@@ -86,7 +86,7 @@ it, and `bin/node`, `bin/fc`, `bin/serve`, `bin/dev` and the MCP server go throu
 | backend | Node.js 26 + Express 5 | `server/index.js` (HTTP), `server/ops.js` (operations) |
 | database | SQLite via `better-sqlite3` 13 (FTS5 for full-text) | `server/db.js` (schema + rules), file `data/flashcards.db` |
 | editing sessions | files on disk | `server/edit-session.js`, `server/deck-file.js`, folder `data/edit/` |
-| static site | generated HTML + JSON data + CSS + small scripts (deck pages, search, game) | `server/export.js`, `server/site/` (`style.css`, `card-view.js`, `deck.js`, `search.js`, `game-logic.js`, `game.js`) |
+| static site | generated HTML + JSON data + CSS + small scripts (deck pages, search, references, game) | `server/export.js`, `server/site/` (`style.css`, `card-view.js`, `deck.js`, `search.js`, `references.js`, `game-logic.js`, `game.js`) |
 | publishing | git (temporary repository, force-push), on the host | `bin/publish` |
 | runtime | Docker | `docker/Dockerfile`, `bin/run` |
 | MCP server | `@modelcontextprotocol/sdk`, stdio | `mcp/server.js`, registered in `.mcp.json` as `flashcards-tree` |

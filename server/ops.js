@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   FcError, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT, MAX_TAGS,
   MIN_TAGS, TARGET_CARDS, DEFAULT_LANG, MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR,
-  MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE, SOURCE_KINDS, STANCES, VERDICTS,
+  MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE, SOURCE_KINDS, STANCES, VENUE_CATEGORIES, VENUE_TYPES, VERDICTS,
 } from './db.js';
 import { dumpedIds, editClose, editDump, editStart, editStatus } from './edit-session.js';
 import { openPage, readPage } from './browser.js';
@@ -355,6 +355,31 @@ export const ops = {
     description: 'Delete a source that no card cites (uncite it first).',
     input: { id },
     run: (fc, a) => fc.deleteSource(a.id),
+  },
+
+  list_venues: {
+    description: 'List the venues of the sources (journals, agencies, sites) with their type, the subject category of ' +
+      'the journals, and their number of sources. Look here before naming the venue of a new source, to reuse the ' +
+      'existing spelling.',
+    input: {
+      type: z.enum(VENUE_TYPES).optional(),
+      unclassified: z.boolean().default(false).describe('only the venues without a type and the journals without a category'),
+    },
+    run: (fc, a) => fc.listVenues({ type: a.type, unclassified: a.unclassified ?? false }),
+  },
+
+  set_venues: {
+    write: true,
+    description: 'Set the type of one or several venues, and the subject category of journals (one per journal: its ' +
+      'main field, the more specific when two fit). They group the references page of the site. Replaces what was ' +
+      'set before. Names are those of the stored sources, exactly.',
+    input: {
+      names: z.array(z.string().min(1)).min(1),
+      type: z.enum(VENUE_TYPES).describe('journal; institution (health agency, public body, learned society); reference ' +
+        '(manual, textbook, database); other (press, company, association, preprint)'),
+      category: z.enum(VENUE_CATEGORIES).optional().describe('journals only'),
+    },
+    run: (fc, a) => fc.setVenues(a.names, a.type, a.category ?? ''),
   },
 
   cite: {
