@@ -9,7 +9,7 @@ import {
   MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE, SOURCE_KINDS, STANCES, VENUE_CATEGORIES, VENUE_TYPES, VERDICTS,
 } from './db.js';
 import { dumpedIds, editClose, editDump, editStart, editStatus } from './edit-session.js';
-import { openPage, readPage } from './browser.js';
+import { closeTabs, listTabs, openPage, readPage } from './browser.js';
 import { exportSite } from './export.js';
 
 const id = z.number().int().positive();
@@ -434,26 +434,44 @@ export const ops = {
   read_page: {
     local: true,
     description: 'Read a web page or PDF in a visible browser window (started on the host with bin/browser start), for ' +
-      'sources a plain fetch cannot read (robot checks, cookie gates, 403). With url: opens it, waits up to ' +
+      'sources a plain fetch cannot read (robot checks, cookie gates, 403). With url: opens it in a new tab, waits up to ' +
       'wait_seconds while the page looks like a robot check (the user passes it in the window), then returns ' +
-      'its text. Without url: reads the page shown now (after open_page, once the user says it is ready). ' +
+      'its text. Without url: reads the tab given, or the one shown now (after open_page, once the user says it is ready). ' +
+      'outcome says what was found (full_text, partial, empty, http_error, unreachable, blocked). The tab is closed only ' +
+      'for a full text, a hard error or an empty page (tab_open: false); otherwise it stays, for the user to look for a full text. ' +
       'full_text_links lists the links to a full text or PDF found on the page, image buttons included. ' +
       'The text is also saved in work/pages/; long texts come in parts (offset, next_offset).',
     input: {
       url: z.string().url().optional(),
+      tab: z.number().int().min(1).optional().describe('read this open tab (its number), instead of a url'),
       wait_seconds: z.number().int().min(0).max(900).default(180),
       offset: z.number().int().min(0).default(0),
       limit: z.number().int().min(1000).max(100000).default(20000),
     },
-    run: (fc, a) => readPage({ url: a.url, waitSeconds: a.wait_seconds ?? 180, offset: a.offset ?? 0, limit: a.limit ?? 20000 }),
+    run: (fc, a) => readPage({ url: a.url, tab: a.tab, waitSeconds: a.wait_seconds ?? 180, offset: a.offset ?? 0, limit: a.limit ?? 20000 }),
   },
 
   open_page: {
     local: true,
-    description: 'Open a url in the visible browser window and return at once (manual mode): the user ' +
-      'passes any robot check or navigates, says the page is ready, then read_page without url reads it.',
+    description: 'Open a url in a new tab of the visible browser window and return at once (manual mode): the user ' +
+      'passes any robot check or navigates, says the page is ready, then read_page without url (or with tab) reads it.',
     input: { url: z.string().url() },
     run: (fc, a) => openPage(a.url),
+  },
+
+  list_tabs: {
+    description: 'The tabs open in the visible browser window: number, title, url, the url asked for, and what the last ' +
+      'read found (outcome, reason).',
+    input: {},
+    run: () => listTabs(),
+  },
+
+  close_tabs: {
+    local: true,
+    description: 'Close tabs of the visible browser window, by number. Only those whose full text was read, or that ' +
+      'are known to have none; a tab where a full text may still be found stays open for the user.',
+    input: { tabs: z.array(z.number().int().min(1)).min(1).describe('tab numbers, from read_page or list_tabs') },
+    run: (fc, a) => closeTabs(a.tabs),
   },
 
   // ---- restructuring helpers: structure and links only

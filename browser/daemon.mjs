@@ -1,12 +1,18 @@
 // Visible browser for reading sources (references.md). Runs in the flashcards-browser container
 // (browser/Dockerfile), started and driven by server/browser.js over HTTP:
-//   GET  /health                    {ok: true, url}
-//   POST /open  {url}               open the url in the window, return at once (manual mode:
+//   GET  /health                    {ok: true}
+//   GET  /tabs                      the open tabs: number, title, url, what the last read found
+//   POST /open  {url}               open the url in a new tab, return at once (manual mode:
 //                                   the user passes any robot check, then says the page is ready)
-//   POST /read  {url?, wait_seconds, offset, limit}
-//                                   open the url (if given), wait until the page is no longer a
-//                                   robot check (or wait_seconds pass), then return its text;
-//                                   without url, read the page shown now
+//   POST /read  {url?, tab?, wait_seconds, offset, limit}
+//                                   open the url (if given) in a new tab, wait until the page is no
+//                                   longer a robot check (or wait_seconds pass), then return its
+//                                   text; without url, read the tab given, or the one shown now
+//   POST /close {tabs}              close these tabs
+//
+// Every url gets a tab of its own, and the older tabs stay: the user can go back to one and find a
+// full text in it. After a read, the tab is closed only when the outcome is certain (outcome.mjs):
+// the full text was read, the page is a hard error, or it holds nothing usable.
 //
 // Robot checks (Cloudflare Turnstile and the like) score the whole browser, and an automated one
 // fails them. So Google Chrome runs here as a plain process: no automation flags, no driver
@@ -22,6 +28,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { EMPTY, judge } from './outcome.mjs';
 
 const PORT = Number(process.env.FC_BROWSER_PORT || 39217);
 const CDP_PORT = 9223; // inside the container only
@@ -35,7 +42,12 @@ const CHALLENGE = /checking your browser|verify(ing)? (that )?you are (a )?human
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let chrome = null;
-let lastPdf = null; // {url, text} when the last url opened was a PDF
+let current = null; // the target id of the tab opened last
+let pending = null; // {url, text}: a PDF that open() downloaded without a tab, for the next read
+let last = null; // the last page read, for its next parts (offset): its tab may be closed
+const numbers = new Map(); // target id -> the short tab number shown to the caller
+const notes = new Map(); // target id -> {asked, outcome, reason}
+let nextNumber = 1;
 
 async function cdpUp() {
   try { return (await fetch(`${CDP}/json/version`, { signal: AbortSignal.timeout(1000) })).ok; } catch { return false; }
@@ -68,17 +80,77 @@ async function tabs() {
   return (await (await fetch(`${CDP}/json/list`)).json()).filter((t) => t.type === 'page');
 }
 
-async function tab() {
+function numberOf(id) {
+  if (!numbers.has(id)) numbers.set(id, nextNumber++);
+  return numbers.get(id);
+}
+
+/** Open a url in a new tab, in front. */
+async function newTab(url) {
+  await startChrome();
+  const r = await fetch(`${CDP}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' });
+  if (!r.ok) throw new Error(`could not open a tab: HTTP ${r.status}`);
+  const t = await r.json();
+  await fetch(`${CDP}/json/activate/${t.id}`).catch(() => {});
+  numberOf(t.id);
+  return t;
+}
+
+async function tabById(id) {
+  const t = (await tabs()).find((x) => x.id === id);
+  if (!t) throw new Error('the tab was closed, or turned into a download, before it was read');
+  return t;
+}
+
+async function tabByNumber(n) {
+  const t = (await tabs()).find((x) => numbers.get(x.id) === n);
+  if (!t) throw Object.assign(new Error(`no open tab ${n}`), { status: 400 });
+  return t;
+}
+
+/** The tab the user is looking at. Tabs whose title says "robot check" are not connected to: when
+ *  no other tab is in front, it is one of them. */
+async function shownTab() {
   const list = await tabs();
-  if (list.length) return list[0];
-  return (await fetch(`${CDP}/json/new?about:blank`, { method: 'PUT' })).json();
+  for (const t of list.filter((x) => !CHALLENGE_TITLE.test(x.title))) {
+    try {
+      const r = await cdp(t.webSocketDebuggerUrl, 'Runtime.evaluate', { expression: 'document.visibilityState', returnByValue: true }, 3000);
+      if (r.result.value === 'visible' && t.url !== 'about:blank') return t;
+    } catch { /* a tab that does not answer is not the one */ }
+  }
+  const t = list.find((x) => CHALLENGE_TITLE.test(x.title)) ?? list.find((x) => x.id === current) ?? list.find((x) => x.url !== 'about:blank');
+  if (!t) throw Object.assign(new Error('no page is open'), { status: 400 });
+  return t;
+}
+
+async function closeTab(id) {
+  // Chrome quits with its last tab
+  if ((await tabs()).length === 1) await fetch(`${CDP}/json/new?about:blank`, { method: 'PUT' });
+  await fetch(`${CDP}/json/close/${id}`);
+  // Chrome answers before a heavy page is gone: wait, so that it is not listed as open
+  let gone = false;
+  for (let i = 0; i < 25 && !gone; i++) {
+    gone = !(await tabs()).some((t) => t.id === id);
+    if (!gone) await sleep(200);
+  }
+  if (!gone) return false;
+  numbers.delete(id);
+  notes.delete(id);
+  if (current === id) current = null;
+  return true;
+}
+
+/** The tabs still open, without the blank one. */
+async function listTabs() {
+  return (await tabs()).filter((t) => t.url !== 'about:blank')
+    .map((t) => ({ tab: numberOf(t.id), title: t.title, url: t.url, ...notes.get(t.id) })).sort((a, b) => a.tab - b.tab);
 }
 
 /** One DevTools command on a target, over a short-lived websocket. */
-function cdp(wsUrl, method, params = {}) {
+function cdp(wsUrl, method, params = {}, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(wsUrl);
-    const timer = setTimeout(() => { ws.close(); reject(new Error(`${method}: timeout`)); }, 30000);
+    const timer = setTimeout(() => { ws.close(); reject(new Error(`${method}: timeout`)); }, timeoutMs);
     ws.onopen = () => ws.send(JSON.stringify({ id: 1, method, params }));
     ws.onmessage = (m) => {
       const msg = JSON.parse(m.data);
@@ -123,16 +195,20 @@ async function pdfText(url) {
 
 const looksLikePdf = (url) => /\.pdf($|[?#])/i.test(url);
 
+/** Open a url in a new tab. A PDF that can be downloaded with its full text needs none; a scan or a
+ *  preview gets one too, so that the user can look at it. */
 async function open(url) {
-  lastPdf = null;
+  pending = null;
+  let pdf = null;
   if (looksLikePdf(url)) {
     const text = await pdfText(url);
-    if (text != null) { lastPdf = { url, text }; return { pdf: true }; }
+    if (text != null) pdf = { url, text };
+    if (pdf && judge({ url, text, pdf: true }).close) { pending = pdf; return { pdf }; }
   }
-  const t = await tab();
-  await cdp(t.webSocketDebuggerUrl, 'Page.navigate', { url });
-  await fetch(`${CDP}/json/activate/${t.id}`).catch(() => {});
-  return { pdf: false };
+  const t = await newTab(url);
+  current = t.id;
+  notes.set(t.id, { asked: url });
+  return { pdf, id: t.id };
 }
 
 /** Links to a full text, which the page's text misses when they are image buttons: every link of
@@ -154,17 +230,28 @@ function fullTextLinks() {
     links.push({ label, url });
     if (links.length === 12) break;
   }
+  for (const e of embeddedReaders()) if (!seen.has(e) && links.length < 14) { seen.add(e); links.push({ label: 'embedded in the page', url: e }); }
   return links;
+}
+
+/** Addresses of the large frames and readers of the page: their text is not in the page's. Runs in
+ *  the page. */
+function embeddedReaders() {
+  return [...document.querySelectorAll('iframe, embed, object')].filter((e) => {
+    const r = e.getBoundingClientRect();
+    return r.height >= 300 && r.width >= innerWidth * 0.4 && getComputedStyle(e).visibility !== 'hidden';
+  }).map((e) => e.src || e.data || '').filter((u) => /^(https?|blob):/.test(u));
 }
 
 /** The tab's text, read once the page is no longer a robot check. */
 async function snapshot(t) {
   const expression = `(() => {
+    ${embeddedReaders}
     const pick = [...document.querySelectorAll('article, main, [role="main"]')]
       .map((e) => e.innerText || '').sort((a, b) => b.length - a.length)[0] || '';
     const body = document.body ? document.body.innerText : '';
     return JSON.stringify({ title: document.title, ready: document.readyState, type: document.contentType,
-      text: pick.length > 800 ? pick : body, links: (${fullTextLinks})(),
+      text: pick.length > 800 ? pick : body, links: (${fullTextLinks})(), embedded: embeddedReaders().length > 0,
       failed: location.protocol === 'chrome-error:',
       status: performance.getEntriesByType('navigation')[0]?.responseStatus || 0 });
   })()`;
@@ -210,12 +297,13 @@ function log(entry) {
 
 /** Run an attempt and log how it ended. */
 async function logged(action, body, run) {
-  const asked = { action, url: body.url ?? null, ...(body.offset ? { offset: body.offset } : {}) };
+  const asked = { action, url: body.url ?? null, ...(body.tab ? { tab: body.tab } : {}), ...(body.offset ? { offset: body.offset } : {}) };
   try {
     const out = await run();
     log(action === 'open' ? { ...asked, outcome: 'opened' } : {
       ...asked, outcome: out.blocked ? 'blocked' : out.unreachable ? 'unreachable' : out.http_status ? 'http_error' : 'read',
       ...(out.http_status ? { http_status: out.http_status } : {}), final_url: out.url, title: out.title, length: out.length, file: out.file,
+      content: out.outcome, tab: out.tab, tab_open: out.tab_open,
       ...(out.full_text_links ? { full_text_links: out.full_text_links.map((l) => l.url) } : {}),
     });
     return out;
@@ -225,63 +313,102 @@ async function logged(action, body, run) {
   }
 }
 
-async function read({ url, wait_seconds: waitSeconds = 180, offset = 0, limit = 20000 }) {
-  let title;
-  let text;
-  let finalUrl = url;
-  let blocked = false;
-  let links = [];
-  let failed = false;
-  let status = 0;
-  const opened = url ? await open(url) : { pdf: false };
-  if (opened.pdf || (!url && lastPdf)) {
-    ({ text } = lastPdf);
-    finalUrl = lastPdf.url;
-    title = '(PDF)';
-  } else {
-    const deadline = Date.now() + (url ? waitSeconds * 1000 : 0);
-    if (url) await sleep(1500); // let the navigation start
-    let s = null;
-    for (;;) {
-      const t = await tab();
-      // while the title says "robot check" (or the page is still loading), only look at titles
-      const loading = url && (t.url === 'about:blank' || !t.title || t.title === t.url);
-      if ((loading || CHALLENGE_TITLE.test(t.title)) && Date.now() < deadline) { await sleep(2000); continue; }
-      s = await snapshot(t);
-      finalUrl = t.url;
-      const challenge = CHALLENGE.test(`${s.title}\n${s.text.slice(0, 3000)}`);
-      if ((challenge || s.ready !== 'complete') && Date.now() < deadline) { await sleep(3000); continue; }
-      blocked = challenge;
-      break;
+/** Wait for the tab's page, then its snapshot: {t, s, blocked}. With no time to wait, the page is
+ *  read as it is. */
+async function settle(id, waitSeconds) {
+  const deadline = Date.now() + waitSeconds * 1000;
+  let emptyReads = 0;
+  if (waitSeconds) await sleep(1500); // let the navigation start
+  for (;;) {
+    const t = await tabById(id);
+    const early = Date.now() < deadline;
+    // while the title says "robot check" (or the page is still loading), only look at titles
+    const loading = t.url === 'about:blank' || !t.title || t.title === t.url;
+    if (early && (loading || CHALLENGE_TITLE.test(t.title))) { await sleep(2000); continue; }
+    const challenged = (x) => CHALLENGE.test(`${x.title}\n${x.text.slice(0, 3000)}`) || CHALLENGE_TITLE.test(x.title);
+    let s = await snapshot(t);
+    if (early && (challenged(s) || s.ready !== 'complete')) { await sleep(3000); continue; }
+    if (waitSeconds && !challenged(s)) { // late content, or a check that comes after the page
+      await sleep(2000);
+      s = await snapshot(await tabById(id));
+      if (early && challenged(s)) continue;
+      const empty = s.type !== 'application/pdf' && !s.failed && s.status < 400 && s.text.trim().length < EMPTY;
+      if (early && empty && emptyReads++ < 3) continue;
     }
-    if (!blocked && url) { await sleep(2000); s = await snapshot(await tab()); } // late content
-    ({ title, text, links, failed, status } = s);
-    if (!blocked && s.type === 'application/pdf') {
-      text = await pdfFromTab(await tab());
-      lastPdf = { url: finalUrl, text };
-      title = '(PDF)';
-    }
+    return { t: await tabById(id), s, blocked: challenged(s) };
   }
-  text = text.replace(/\n{3,}/g, '\n\n').trim();
-  const file = blocked || failed ? null : save(url || finalUrl, text);
+}
+
+function part(page, offset, limit) {
+  const { text, ...rest } = page;
   return {
-    url: finalUrl, title, blocked,
-    ...(blocked ? { hint: 'the page still looks like a robot check: ask the user to pass it in the browser window, then read again without url' } : {}),
-    ...(failed ? { unreachable: true } : {}),
-    ...(status >= 400 ? { http_status: status } : {}),
-    file: file ? `work/pages/${file}` : null,
-    ...(!blocked && links.length ? { full_text_links: links } : {}),
-    length: text.length, offset,
-    text: text.slice(offset, offset + limit),
+    ...rest, length: text.length, offset, text: text.slice(offset, offset + limit),
     ...(offset + limit < text.length ? { next_offset: offset + limit } : {}),
   };
 }
 
+async function read({ url, tab, wait_seconds: waitSeconds = 180, offset = 0, limit = 20000 }) {
+  // the next part of the page read last
+  if (offset && last && (url ? [last.asked, last.page.url].includes(url) : tab == null || tab === last.page.tab)) return part(last.page, offset, limit);
+
+  const opened = url ? await open(url) : { pdf: tab == null ? pending : null };
+  pending = null;
+  let id = opened.id ?? null;
+  let page;
+  if (opened.pdf) {
+    page = { url: opened.pdf.url, title: '(PDF)', text: opened.pdf.text, pdf: true };
+  } else {
+    id ??= (tab == null ? await shownTab() : await tabByNumber(tab)).id;
+    const { t, s, blocked } = await settle(id, url ? waitSeconds : 0);
+    page = { ...s, url: t.url, blocked };
+    if (!blocked && s.type === 'application/pdf') Object.assign(page, { title: '(PDF)', text: await pdfFromTab(t), pdf: true });
+  }
+  const text = page.text.replace(/\n{3,}/g, '\n\n').trim();
+  const { blocked = false, failed = false, status = 0, links = [] } = page;
+  const verdict = judge({ ...page, text });
+  const file = blocked || failed ? null : save(url || page.url, text);
+  const number = id == null ? null : numberOf(id);
+  let tabOpen = id != null;
+  if (id != null) {
+    if (verdict.close) tabOpen = !(await closeTab(id));
+    if (tabOpen) notes.set(id, { ...notes.get(id), outcome: verdict.outcome, reason: verdict.reason });
+  }
+  last = {
+    asked: url,
+    page: {
+      url: page.url, title: page.title, blocked,
+      ...(blocked ? { hint: 'the page still looks like a robot check: ask the user to pass it in this tab, then read the tab again (tab)' } : {}),
+      ...(failed ? { unreachable: true } : {}),
+      ...(status >= 400 ? { http_status: status } : {}),
+      outcome: verdict.outcome, reason: verdict.reason,
+      tab: number, tab_open: tabOpen, open_tabs: (await listTabs()).length,
+      file: file ? `work/pages/${file}` : null,
+      ...(!blocked && links.length ? { full_text_links: links } : {}),
+      text,
+    },
+  };
+  return part(last.page, offset, limit);
+}
+
+async function close(numbersToClose) {
+  if (!Array.isArray(numbersToClose) || !numbersToClose.length) throw Object.assign(new Error('tabs is required'), { status: 400 });
+  const targets = [];
+  for (const n of numbersToClose) targets.push(await tabByNumber(n)); // all of them exist, or none is closed
+  const closed = [];
+  for (const [i, t] of targets.entries()) if (await closeTab(t.id)) closed.push(numbersToClose[i]);
+  return { closed, tabs: await listTabs() };
+}
+
 const routes = {
-  'GET /health': async () => ({ ok: true, url: chrome ? (await tab()).url : null }),
+  'GET /health': async () => ({ ok: true }),
+  'GET /tabs': async () => ({ tabs: await listTabs() }),
+  'POST /close': (b) => close(b.tabs),
   'POST /open': async (b) => {
     if (!b.url) throw Object.assign(new Error('url is required'), { status: 400 });
-    return logged('open', b, async () => ({ opened: b.url, ...(await open(b.url)) }));
+    return logged('open', b, async () => {
+      const { pdf, id } = await open(b.url);
+      return { opened: b.url, pdf: Boolean(pdf), tab: id ? numberOf(id) : null };
+    });
   },
   'POST /read': (b) => logged('read', b, () => read(b)),
 };

@@ -11,6 +11,6 @@ RUN npm ci --omit=dev \
  && apt-get update && apt-get install -y --no-install-recommends \
       poppler-utils fonts-noto fonts-noto-cjk fonts-noto-color-emoji fonts-liberation fonts-dejavu \
  && rm -rf /var/lib/apt/lists/*
-COPY daemon.mjs ./
+COPY daemon.mjs outcome.mjs ./
 ENV HOME=/tmp
 CMD ["node", "daemon.mjs"]

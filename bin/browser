@@ -19,7 +19,7 @@ case "${1:-}" in
   *) echo "usage: bin/browser start | stop" >&2; exit 2 ;;
 esac
 
-want=$(cd "$ROOT/browser" && cat Dockerfile package.json package-lock.json daemon.mjs | sha256sum | cut -c1-16)
+want=$(cd "$ROOT/browser" && cat Dockerfile package.json package-lock.json daemon.mjs outcome.mjs | sha256sum | cut -c1-16)
 have=$(docker image inspect -f '{{ index .Config.Labels "fc.hash" }}' "$IMAGE" 2>/dev/null || true)
 healthy() { docker exec "$CONTAINER" node -e "fetch('http://127.0.0.1:$PORT/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" >/dev/null 2>&1; }
 if [ "$want" = "$have" ] && healthy; then echo "browser already running"; exit 0; fi

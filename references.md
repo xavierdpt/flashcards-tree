@@ -152,6 +152,9 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | Journal of Clinical Investigation (`jci.org`) | nothing, or the abstract on PubMed Central | `https://www.jci.org/articles/view/<number>/version/1/pdf/render.pdf`, the number being the end of the DOI (`JCI113961` → `113961`) |
 | JACC journals (`jacc.org`) | the abstract, "FREE ACCESS" and "VIEW PDF" | `https://www.jacc.org/doi/pdf/<doi>` |
 | SAGE journals (`journals.sagepub.com`) | on PubMed, only the abstract, with no mention of a free copy | `https://journals.sagepub.com/doi/pdf/<doi>` for the free articles; otherwise it leads back to the abstract |
+| SSRN (`papers.ssrn.com`), preprints | the abstract page; the "Delivery.cfm" links lead back to it | open the abstract page with `fc_open_page` and ask the user to click "Download This Paper", then read the page shown. It is a preprint: say so in the source's `note` |
+| Zenodo, `pure.*` and `repub.*` university pages | a short page around an embedded reader | the PDF address in `full_text_links`. Check that the PDF is the article cited: a Zenodo record can hold another one under the same title |
+| NEJM (`nejm.org`), older articles | on PubMed, only the abstract | `https://www.nejm.org/doi/pdf/<doi>`, free for many older articles |
 | University repositories (e.g. `deepblue.lib.umich.edu`) | found by a web search on the title, not from PubMed | the PDF link of the repository |
 | Circulation and other AHA journals (`ahajournals.org`) | the abstract and the references, even with `/doi/pdf/` | not found yet: open the page and ask the user |
 | Thyroid (`liebertpub.com`, redirected to `journals.sagepub.com`) | the abstract and the references, even with `/doi/pdf/` | not found yet: ask the user; look also for a copy on PubMed Central |
@@ -227,12 +230,30 @@ While a page loads, the tool only lists the tab titles; it connects to the page 
 once the check is gone. PDFs are downloaded directly when their URL ends in `.pdf`, and otherwise
 fetched from inside the page shown in Chrome's viewer, then converted to text.
 
+**Every url opens in a new tab**, and the older tabs stay, so that the user can go back to one and
+find a full text in it. After a read, the tool closes the tab only when the outcome is certain
+(`outcome` and `reason` in the result, `tab_open` says whether the tab stayed):
+
+| outcome | tab | when |
+|---|---|---|
+| `full_text` | closed | a PDF with its text, or a long page with the sections of an article (or any long article of PubMed Central) |
+| `http_error`, `unreachable`, `empty` | closed | a 403, 404 or other error, an unknown site, a page without even an abstract |
+| `partial` | **open** | anything else: an abstract, a scanned PDF, an embedded reader, a long page without the usual sections (reviews, books, fact sheets) |
+| `blocked` | **open** | a robot check |
+
+So `partial` means "not sure", not "no full text". `fc_list_tabs` lists the open tabs with their number;
+`fc_read_page` with `tab` reads one again, after the user clicked something in it. When you have
+read the full text of a `partial` page yourself, close its tab with `fc_close_tabs`; leave open those
+where a full text may still be found, and name them in the report. The tool cannot tell whether
+a full text is the *right* article: check its title.
+
 - **Automatic**: `fc_read_page` with `url`. While the page looks like a robot check, it waits (up
   to `wait_seconds`, 180 by default) for the user to pass it in the window, then returns the text.
   Tell the user before the call that a check may need a click. If it comes back `blocked`, ask the
-  user to pass the check, then call `fc_read_page` without `url`.
+  user to pass the check, then call `fc_read_page` with its `tab`.
 - **Manual**: `fc_open_page` with `url` returns at once; the user passes the check or navigates
-  to the right page and says it is ready; `fc_read_page` without `url` reads the page shown.
+  to the right page and says it is ready; `fc_read_page` without `url` reads the tab in front, even one
+  that the user opened by clicking a link.
 
 **Ask for manual help instead of working around a page.** When a page read gives incomplete or
 unusable text, switch to manual mode at once and ask the user, rather than trying other routes
@@ -247,7 +268,8 @@ that may be incomplete.
 
 **Every attempt is logged** in `work/pages/log.jsonl`, one JSON object per line: the time, the action
 (`open` or `read`), the url asked for, the outcome (`opened`, `read`, `blocked` by a robot check, `unreachable`, `http_error` with its status, `error`), and for a
-read the final url, title, length, saved file and full-text links. Look there for what was tried, e.g.
+read the final url, title, length, saved file, full-text links, what was found (`content`) and whether the
+tab stayed open (`tab_open`). Look there for what was tried, e.g.
 `grep '"blocked"' work/pages/log.jsonl`. Web searches, and pages read with `WebFetch`, are not in it.
 
 The text of every page read is saved in `work/pages/` (git-ignored): `grep` it for the passages
@@ -324,8 +346,10 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 | `fc_uncite` | `card_id`, `source_id` | removes the citation |
 | `fc_record_fact_check` | `card_id`, `verdict`, `summary` | records the verdict and the card's text |
 | `fc_reset_fact_check` | `ids[]` | drops verdicts (citations stay), and marks the cards "to be fact-checked" |
-| `fc_read_page` | `url?`, `wait_seconds`=180, `offset`=0, `limit`=20000 | text of a page read in the visible browser, and its `full_text_links`; without url, the page shown |
-| `fc_open_page` | `url` | opens the page in the window and returns at once |
+| `fc_read_page` | `url?`, `tab?`, `wait_seconds`=180, `offset`=0, `limit`=20000 | text of a page read in a new tab of the visible browser, its `full_text_links`, `outcome`, `tab` and `tab_open`; without url, the tab given or the one in front |
+| `fc_open_page` | `url` | opens the page in a new tab and returns at once |
+| `fc_list_tabs` | — | the open tabs: `tab`, `title`, `url`, `asked`, `outcome`, `reason` |
+| `fc_close_tabs` | `tabs[]` | closes these tabs |
 
 `fc_get_node` shows each card's `citations`, `fact_check`, `no_source` and `to_check`.
 
