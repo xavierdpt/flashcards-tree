@@ -154,7 +154,7 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | SAGE journals (`journals.sagepub.com`) | on PubMed, only the abstract, with no mention of a free copy | `https://journals.sagepub.com/doi/pdf/<doi>` for the free articles; otherwise it leads back to the abstract |
 | SSRN (`papers.ssrn.com`), preprints | the abstract page; the "Delivery.cfm" links lead back to it | open the abstract page with `fc_open_page` and ask the user to click "Download This Paper", then read the page shown. It is a preprint: say so in the source's `note` |
 | Zenodo, `pure.*` and `repub.*` university pages | a short page around an embedded reader | the PDF address in `full_text_links`. Check that the PDF is the article cited: a Zenodo record can hold another one under the same title |
-| NEJM (`nejm.org`), older articles | on PubMed, only the abstract | `https://www.nejm.org/doi/pdf/<doi>`, free for many older articles |
+| NEJM (`nejm.org`), older articles | on PubMed, only the abstract | `https://www.nejm.org/doi/pdf/<doi>`, free for many older articles. Recent ones (2024) ask for an account whose free access is too limited: settle for the abstract, don't ask the user |
 | Cochrane Library (`cochranelibrary.com`) | on PubMed, only the abstract; the indexes can say "closed" | `https://www.cochranelibrary.com/cdsr/doi/<doi>/full`: open for recent reviews (those of 2018 and 2024 tried were; also on PubMed Central). "Unlock the full review" means locked, the PDF included (a review of 2008) |
 | Theses in university repositories (e.g. `scholarlypublications.universiteitleiden.nl`) | a summary page, with a list of documents | the PDF of each chapter, or of the whole thesis: a chapter is often a published article that is behind a paywall elsewhere |
 | University repositories (e.g. `deepblue.lib.umich.edu`) | found by a web search on the title, not from PubMed | the PDF link of the repository |
@@ -165,7 +165,7 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | American Journal of Psychiatry (`psychiatryonline.org`) | on PubMed, only the abstract | `https://psychiatryonline.org/doi/pdf/<doi>`: free for an article of 1997, "No access" for one of 1987 |
 | Psychosomatics (now on ScienceDirect), Gastroenterology (`gastrojournal.org`) | on PubMed, only the abstract | through the DOI ("Complimentary access"); for Gastroenterology, `https://www.gastrojournal.org/article/<PII>/pdf` |
 | Norwegian repositories (`nva.sikt.no`, where `bora.uib.no` leads) | a summary page around an embedded reader | the address "embedded in the page" of `full_text_links`: a PDF, whose link expires after 10 minutes |
-| Oxford University Press (`academic.oup.com`: JCEM, European Journal of Endocrinology, Sleep, ...) | the abstract and "Get access", even when an index says that the PDF is free | the articles of 1997 to 2014 tried are behind a paywall |
+| Oxford University Press (`academic.oup.com`: JCEM, European Journal of Endocrinology, Sleep, ...) | the abstract and "Get access", even when an index says that the PDF is free | the articles of 1997 to 2014 tried are behind a paywall; a guideline of 2025 is open, after a robot check that the user passes in the window |
 | NEJM Evidence (`evidence.nejm.org`) | on PubMed, only the abstract | `https://evidence.nejm.org/doi/pdf/<doi>` |
 | emc (`medicines.org.uk`), NIH ODS, Endocrine Society patient pages | the titles of collapsed sections | ask the user to click "Expand All" or to open the sections |
 
