@@ -155,6 +155,7 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | SSRN (`papers.ssrn.com`), preprints | the abstract page; the "Delivery.cfm" links lead back to it | open the abstract page with `fc_open_page` and ask the user to click "Download This Paper", then read the page shown. It is a preprint: say so in the source's `note` |
 | Zenodo, `pure.*` and `repub.*` university pages | a short page around an embedded reader | the PDF address in `full_text_links`. Check that the PDF is the article cited: a Zenodo record can hold another one under the same title |
 | NEJM (`nejm.org`), older articles | on PubMed, only the abstract | `https://www.nejm.org/doi/pdf/<doi>`, free for many older articles |
+| Cochrane Library (`cochranelibrary.com`) | on PubMed, only the abstract; the indexes can say "closed" | `https://www.cochranelibrary.com/cdsr/doi/<doi>/full`: open for recent reviews (those of 2018 and 2024 tried were; also on PubMed Central). "Unlock the full review" means locked, the PDF included (a review of 2008) |
 | University repositories (e.g. `deepblue.lib.umich.edu`) | found by a web search on the title, not from PubMed | the PDF link of the repository |
 | Circulation and other AHA journals (`ahajournals.org`) | the abstract and the references, even with `/doi/pdf/` | not found yet: open the page and ask the user |
 | Thyroid (`liebertpub.com`, redirected to `journals.sagepub.com`) | the abstract and the references, even with `/doi/pdf/` | not found yet: ask the user; look also for a copy on PubMed Central |
@@ -238,14 +239,15 @@ find a full text in it. After a read, the tool closes the tab only when the outc
 |---|---|---|
 | `full_text` | closed | a PDF with its text, or a long page with the sections of an article (or any long article of PubMed Central) |
 | `http_error`, `unreachable`, `empty` | closed | a 403, 404 or other error, an unknown site, a page without even an abstract |
-| `partial` | **open** | anything else: an abstract, a scanned PDF, an embedded reader, a long page without the usual sections (reviews, books, fact sheets) |
+| `partial` | **open** | anything else: an abstract, a scanned PDF, an embedded reader, a long page without the usual sections (reviews, books, fact sheets), a page that offers to buy the article |
 | `blocked` | **open** | a robot check |
 
 So `partial` means "not sure", not "no full text". `fc_list_tabs` lists the open tabs with their number;
 `fc_read_page` with `tab` reads one again, after the user clicked something in it. When you have
 read the full text of a `partial` page yourself, close its tab with `fc_close_tabs`; leave open those
 where a full text may still be found, and name them in the report. The tool cannot tell whether
-a full text is the *right* article: check its title.
+a full text is the *right* article: check its title. And it can be wrong about `full_text`: a page can be
+long because of readers' comments, which are worth reading too.
 
 - **Automatic**: `fc_read_page` with `url`. While the page looks like a robot check, it waits (up
   to `wait_seconds`, 180 by default) for the user to pass it in the window, then returns the text.

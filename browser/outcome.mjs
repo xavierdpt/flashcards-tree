@@ -14,6 +14,10 @@ const PMC = /^https?:\/\/(pmc\.ncbi\.nlm\.nih\.gov\/articles|www\.ncbi\.nlm\.nih
 /** PubMed has abstracts and search lists only, however long. */
 const NEVER_FULL = /^https?:\/\/pubmed\.ncbi\.nlm\.nih\.gov\//;
 
+/** Offers to buy the article: the page is long because of something else (readers' comments,
+ *  references). "Access this article" alone is not one: open articles of Springer have it. */
+const PAYWALL = /get full (text )?access|purchase (access|options)|log in, subscribe or purchase|unlock the full|buy this article|do not currently have access/i;
+
 const SECTIONS = [
   /^(materials?|patients|subjects|participants|methods?|study design)\b.{0,40}$|^.{0,30}\bmethods?$/i,
   /^results?\b.{0,30}$|^findings$/i,
@@ -51,6 +55,7 @@ export function judge({ url = '', text = '', pdf = false, blocked = false, faile
     return length >= PDF_FULL ? close('full_text', 'the PDF was read in full')
       : keep('partial', 'little text in the PDF: a scan, a preview or a short document');
   }
+  if (!PMC.test(url) && PAYWALL.test(text)) return keep('partial', 'the page offers to buy the full text');
   const body = withoutReferences(text);
   if (body.length >= HTML_FULL && !NEVER_FULL.test(url) && (PMC.test(url) || hasArticleSections(body))) return close('full_text', 'the page holds the full text');
   if (embedded) return keep('partial', 'the page has an embedded reader or frame, which was not read');

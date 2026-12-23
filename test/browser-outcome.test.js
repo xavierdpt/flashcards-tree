@@ -24,6 +24,8 @@ test('an abstract, however long its page, stays open', () => {
   is({ text: abstract }, 'partial', false);
   is({ text: `${abstract}\nReferences\n${words(40000)}` }, 'partial', false);
   is({ text: article, url: 'https://pubmed.ncbi.nlm.nih.gov/?term=x' }, 'partial', false);
+  is({ text: `${article}\nGet full access to this article` }, 'partial', false); // long because of readers' comments
+  is({ text: `${article}\nAccess this article` }, 'full_text', true); // open articles of Springer
   is({ text: words(HTML_FULL * 2) }, 'partial', false); // long, but no sign of an article
 });
 
