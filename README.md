@@ -145,11 +145,11 @@ that it does not flash by.
 
 The star at the top right of a card **bookmarks** it. The ids of the bookmarked cards are kept in the
 browser (`localStorage`, key `fc-bookmarks`, a JSON array), so they stay on that browser and follow a
-card that moves to another deck. To list them, check "Bookmarked only" and search without words
+card that moves to another deck. To list them, check "Bookmarked" and search without words
 (a search without words gives every card, within the filters checked).
 
 The thumb down beside the star marks a card the reader **disagrees** with, kept the same way (key
-`fc-disagreements`). The filter "Disagreed only" lists these cards. A card unmarked in the
+`fc-disagreements`). The filter "Disagreed" lists these cards. A card unmarked in the
 results stays on screen until the next search, so that a slip can be undone.
 
 The **Game** button in the header opens `game.html`, a game for several players run by a game
