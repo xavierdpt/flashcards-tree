@@ -263,4 +263,5 @@ contradicting queries run, and in one or two sentences how the evidence was weig
   check, wherever the card is shown (deck page, search results, game), and their count on the deck
   page; under the explanation, a folded "References" list; `references.html` (linked from the
   header once a card cites something) lists every cited source with its citing cards, each
-  linking to the card on its deck page.
+  linking to the card on its deck page. The search has a "Fact-checked only" filter: the cards with a
+  verdict and not edited since.

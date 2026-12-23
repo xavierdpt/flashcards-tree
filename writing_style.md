@@ -51,7 +51,7 @@ product rule) and how to choose $u$. Then one card per worked integral, each ask
 
 - A deck covers **one theme**, narrow enough that its cards belong together and that 10 cards
   cover it reasonably: "Derivatives of trigonometric functions", not "Calculus".
-- **About 10 cards** (see the rules in `CLAUDE.md`). Fewer than 5 or more than 10 is a sign that
+- **About 10 cards** (see the rules in `CLAUDE.md`). Fewer than 5 or more than 15 is a sign that
   the theme is too narrow or too broad.
 - Cards go **from basic to advanced**: definitions and direct facts first, then applications and
   combinations.

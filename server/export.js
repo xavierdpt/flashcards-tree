@@ -59,6 +59,9 @@ export function citeHtml(src) {
 /** Whether the site labels a card "to be fact-checked": marked so, or edited since its fact check. */
 const needsCheck = (card) => Boolean(card.to_check || card.fact_check?.stale);
 
+/** Whether a card is fact-checked (a verdict needs at least one reference) and unchanged since. */
+const isChecked = (card) => Boolean(card.fact_check && !needsCheck(card));
+
 function page({ lang, title, siteTitle, body, math, scripts = [], refs = false }) {
   return `<!doctype html>
 <html lang="${esc(lang)}">
@@ -80,18 +83,20 @@ ${body}
 
 /** The search index (data/search.json): the nodes, and every card in tree order with its question,
  * and its question_text when it is handwritten or the question has maths (otherwise the page gets the
- * same text from the HTML, and the index stays small). */
+ * same text from the HTML, and the index stays small), and what the filters need: image, scene, checked. */
 function searchIndex(fc, nodes, rootId, href) {
   const cards = [];
   const visit = (node) => {
     if (node.kind === 'category') for (const c of node.children) visit(nodes.get(c.id));
     else {
+      const checked = new Set(node.cards.filter(isChecked).map((c) => c.id));
       for (const c of fc.cardsOf(node.id)) {
         cards.push({
           id: c.id, deck: node.id, question: renderMarkdown(c.question).trim(),
           ...(c.question_text_custom || hasMath(c.question) ? { text: c.question_text } : {}),
           ...(Object.keys(SLOTS).some((slot) => fc.readImage(c.id, slot)) ? { image: true } : {}),
           ...(fc.readScene(c.id) ? { scene: true } : {}),
+          ...(checked.has(c.id) ? { checked: true } : {}),
         });
       }
     }
@@ -108,6 +113,7 @@ function searchForm(node, L, index) {
   return `<form class="search" role="search" data-node="${node.id}" data-src="data/search.json?v=${index.version}" data-bytes="${index.bytes}" data-mathjax="${MATHJAX_URL}">
 <input type="search" aria-label="${esc(L.searchIn)} ${esc(node.title)}" placeholder="${esc(L.searchIn)} ${esc(node.title)}">
 <label><input type="checkbox" data-media> ${esc(L.searchMedia)}</label>
+<label><input type="checkbox" data-checked> ${esc(L.searchChecked)}</label>
 <label><input type="checkbox" data-bookmarked> ${esc(L.searchBookmarked)}</label>
 <button type="submit" class="btn primary">${esc(L.search)}</button>
 </form>

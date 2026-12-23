@@ -1,6 +1,6 @@
 // Card search on the category and deck pages: the cards of the page's subtree whose question has
 // every word typed (case and accents ignored), optionally only those with an image or a 3D scene,
-// or only those bookmarked in this browser (card-view.js).
+// only those that are fact-checked, or only those bookmarked in this browser (card-view.js).
 //   - A search without words gives all the cards, within the filters checked.
 //   - The index (data/search.json: the outline of the tree and the question of every card) is
 //     downloaded by the first search of the page only, then kept in memory.
@@ -30,7 +30,7 @@
     return {
       nodes: nodes,
       cards: data.cards.map(function (c) {
-        return { id: c.id, deck: c.deck, question: c.question, image: !!c.image, scene: !!c.scene, text: normalize(c.text != null ? c.text : toText(c.question)) };
+        return { id: c.id, deck: c.deck, question: c.question, image: !!c.image, scene: !!c.scene, checked: !!c.checked, text: normalize(c.text != null ? c.text : toText(c.question)) };
       }),
     };
   }
@@ -44,12 +44,13 @@
 
   /** The cards under node `scope` with every word of `query`, in tree order;
    *  `only`, when given, is the list of card ids to look in (the bookmarks). */
-  function search(index, query, scope, mediaOnly, only) {
+  function search(index, query, scope, mediaOnly, only, checkedOnly) {
     var words = normalize(query).split(/\s+/).filter(Boolean);
     var inScope = {};
     return index.cards.filter(function (c) {
       if (only && only.indexOf(c.id) < 0) return false;
       if (mediaOnly && !c.image && !c.scene) return false;
+      if (checkedOnly && !c.checked) return false;
       if (!(c.deck in inScope)) inScope[c.deck] = pathOf(index, c.deck).some(function (n) { return n.id === scope; });
       return inScope[c.deck] && words.every(function (w) { return c.text.indexOf(w) >= 0; });
     });
@@ -123,6 +124,7 @@
     var L = FcCards.labels(document.documentElement.lang);
     var input = form.querySelector('[type=search]');
     var media = form.querySelector('[data-media]');
+    var checked = form.querySelector('[data-checked]');
     var marked = form.querySelector('[data-bookmarked]');
     var submit = form.querySelector('[type=submit]');
     var loading = document.querySelector('.search-loading');
@@ -220,7 +222,7 @@
     }
 
     function show() {
-      var found = search(index, input.value, scope, media.checked, marked.checked ? FcCards.bookmarks() : null);
+      var found = search(index, input.value, scope, media.checked, marked.checked ? FcCards.bookmarks() : null, checked.checked);
       var shown = 0;
       status.textContent = found.length ? found.length + ' ' + (found.length === 1 ? L.card : L.cards) : L.searchNone;
       results.textContent = '';
@@ -273,6 +275,7 @@
 
     form.addEventListener('submit', function (e) { e.preventDefault(); run(); });
     media.addEventListener('change', function () { if (index) run(); });
+    checked.addEventListener('change', function () { if (index) run(); });
     marked.addEventListener('change', function () { if (index) run(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

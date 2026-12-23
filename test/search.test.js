@@ -61,6 +61,14 @@ test('search: every word, markup, case and accents ignored, restricted to the su
   assert.deepEqual(ids('hem', s.root, false, [s.seam]), []);
   assert.deepEqual(ids('', s.french, false, [s.seam]), []);
   assert.deepEqual(ids('', s.root, false, []), []);
+  const data = JSON.parse(s.json);
+  data.cards.find((c) => c.id === s.seam).checked = true; // as exported for a fact-checked card (test/sources.test.js)
+  const flagged = S.prepare(data, (html) => html);
+  const checked = (query, scope, media = false, only = null) => [...S.search(flagged, query, scope, media, only, true)].map((c) => c.id);
+  assert.deepEqual(checked('', s.root), [s.seam]);
+  assert.deepEqual(checked('hem', s.root), []);
+  assert.deepEqual(checked('', s.root, true), []); // the filters add up
+  assert.deepEqual(checked('', s.root, false, [s.hem]), []);
   assert.deepEqual([...S.pathOf(s.index, s.sewing)].map((n) => n.title), ['Root', 'Crafts', 'Sewing']);
 });
 

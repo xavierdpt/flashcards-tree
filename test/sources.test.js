@@ -244,17 +244,22 @@ test('site: cards to be fact-checked, or edited since their check, are flagged a
     return {
       flags: JSON.parse(fs.readFileSync(path.join(dir, 'data', 'decks', `${deck}.json`), 'utf8')).cards.map((c) => c.to_check),
       page: fs.readFileSync(path.join(dir, `${deck}-deck.html`), 'utf8'),
+      checked: JSON.parse(fs.readFileSync(path.join(dir, 'data', 'search.json'), 'utf8')).cards.filter((c) => c.checked).map((c) => c.id),
     };
   };
   fc.cite({ cardId: ids[1], sourceId: s, stance: 'supports', justification: 'x' });
+  assert.deepEqual(out().checked, []); // cited, but no verdict yet
   fc.recordFactCheck({ cardId: ids[1], verdict: 'confirmed', summary: 's' });
   let r = out();
+  assert.deepEqual(r.checked, [ids[1]]); // the "Fact-checked only" filter of the search
+  assert.match(r.page, /data-checked> Fact-checked only/);
   assert.deepEqual(r.flags, [undefined, undefined, undefined, undefined]);
   assert.doesNotMatch(r.page, /to-check/);
   fc.markToCheck([ids[0]]);
   fc.updateCard(ids[1], { short_answer: 'changed' });
   r = out();
   assert.deepEqual(r.flags, [true, true, undefined, undefined]);
+  assert.deepEqual(r.checked, []);
   assert.match(r.page, /To be fact-checked<\/span> 2 \/ 4 cards/);
 });
 

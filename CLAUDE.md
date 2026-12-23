@@ -19,7 +19,7 @@ narrower subtopics, each with its own cards, with no fixed depth. A deck is the 
 of a topic, not a final one: when its theme needs more cards than one deck holds, or a card hides a
 topic of its own, the deck is **deepened** into a category with narrower decks beneath it (see
 "Deepening a deck"). Each level stays at one level of detail: overview cards above, detailed cards
-below. The size limits (10 cards per deck, 5 children per category) exist to push growth downward
+below. The size limits (about 10 cards per deck, 15 at most; 5 children per category) exist to push growth downward
 instead of letting decks and categories grow wide. The tree also grows **upward**: content broader
 than an existing subtree, of which the subtree is one case, gets a new parent above it (see "Generalizing a subtree"). The user decides what content goes in; **you decide how the
 tree is shaped** to hold it (see "Shaping the tree").
@@ -50,10 +50,11 @@ database with raw SQL**: go through the MCP tools or `fc`.
 On an empty tree, the first node created (`fc_create_node`, `kind: "category"`, without
 `parent_id`) becomes the root.
 
-**Deck size.** Aim for **10 cards per deck**. Between 5 and 15 is tolerated while you restructure
-(moving cards between decks); `fc_check` returns a **warning** for every deck below 5 or above 10
-cards, and for every empty category. Warnings are not errors, but rebalance before you finish a
-piece of work unless the user says otherwise.
+**Deck size.** Aim for about **10 cards per deck**; **5 to 15 is fine**. A card that belongs to a
+deck's theme goes in that deck as long as it has room: don't move cards or split a deck only to get
+back to 10. Rebalance when a deck is full (15), has fewer than 5 cards, or covers two themes.
+`fc_check` returns a **warning** for every deck below 5 or above 10 cards, and for every empty
+category: between 11 and 15 cards, it is only a reminder, and needs no action.
 
 **Language.** New nodes under a non-English node inherit its language. A French topic gets a
 French category (`lang: "fr"`) and everything under it is French: titles, descriptions and cards.
@@ -97,7 +98,7 @@ changed"). The moves:
 | content more detailed than a deck (a subtopic of its theme) | deepen the deck into a category | "Deepening a deck" |
 | content broader than a node, which the node is one case of | add a parent above it | "Generalizing a subtree" |
 | a category with 5 children needs another | group its children | "Splitting a full category" |
-| a deck above 10 cards on sibling themes, or two small decks on close themes | move cards, split or merge decks | "Rebalancing decks" |
+| a full deck (15 cards), a deck that covers sibling themes, or two small decks on close themes | move cards, split or merge decks | "Rebalancing decks" |
 | a category that no longer earns its level | hoist its children into its parent | "Splitting a full category" (last line) |
 
 **A topic that fits in two places** gets one natural path in the tree, under the parent a reader
@@ -198,7 +199,7 @@ list of `{id, title}`; `fc_find_nodes_by_tags` and `fc_search_text` give it alre
    - the card is already there (same question, or same fact asked another way) → drop it, or
      improve the existing card;
    - the theme of an existing deck → add the cards to that deck (`fc_add_cards`) while it stays at
-     or below 10 cards; past that, see "Rebalancing decks" (sibling themes) or "Deepening a deck"
+     or below 15 cards; past that, see "Rebalancing decks" (sibling themes) or "Deepening a deck"
      (subtopics of the deck's theme);
    - a new theme → create a new deck (`fc_create_node`, `kind: "deck"`, with its tags and its
      cards in the same call) under the most specific relevant category, creating that category if
@@ -213,14 +214,14 @@ list of `{id, title}`; `fc_find_nodes_by_tags` and `fc_search_text` give it alre
      is usually two cards, or a fact to split into simpler questions;
    - the target category has 5 children (`free_child_slots` is 0 in `fc_get_node`) → **split it
      first** (see "Splitting a full category"), then create the deck under the right group;
-   - more than 10 cards for one theme → two decks on narrower themes, each near 10 cards; when
+   - more than 15 cards for one theme → two decks on narrower themes, each near 10 cards; when
      those narrower themes are parts of the theme rather than neighbours of it, deepen instead
      (an overview deck plus detailed decks, under a category named after the theme).
 6. **Link** the new deck to related, non-ancestor nodes found in step 2 (`links` on create, or
    `fc_add_link`), with a short `note` saying why (e.g. a deck that uses a result taught in another
    deck).
 7. Run `fc_check` at the end; `problems` must be empty, and `warnings` should list no deck you
-   touched.
+   touched, except for 11 to 15 cards.
 
 ## Editing several cards or decks: the editing session
 
@@ -281,8 +282,8 @@ All session state lives in the folder, so the MCP tools and `fc` share the same 
 
 ## Rebalancing decks
 
-Decks drift away from 10 cards as content is added. To rebalance (one deck above 10, two small
-decks on close themes, a deck whose cards cover two themes):
+Decks grow as content is added. To rebalance (a full deck, two small decks on close themes, a deck
+whose cards cover two themes):
 
 1. **`fc_snapshot`** with a label before you start: a consistent copy of the database in
    `data/snapshots/<label>.db`. Never back up with `cp` while a tool may be writing.
@@ -296,7 +297,7 @@ decks on close themes, a deck whose cards cover two themes):
    `links_dropped` and re-create the useful links elsewhere. Don't use `fc_delete_node` on a node
    that has links: deleting drops its links silently.
 6. Update the decks' titles and tags (`fc_update_node`) to match their new themes.
-7. `fc_check` after each step; finish with no warning on the decks you touched.
+7. `fc_check` after each step; finish with no warning on the decks you touched, except for 11 to 15 cards.
 
 If the new themes are subtopics of the deck's theme rather than siblings of it, don't split
 sideways: deepen the deck (next section).
@@ -323,7 +324,7 @@ parts of T. A node can never change kind, so the category is a new node that tak
 6. **`fc_retire_node`** `id: D, into: C` (`dry_run: true` first): D's links move to C, and D is
    deleted, which frees its slot in P. Read `links_dropped`, and re-create on the right deck under C
    the links that were about one subtopic rather than T as a whole.
-7. `fc_check`: no problem, and no warning on C or its decks.
+7. `fc_check`: no problem, and no warning on C or its decks, except for 11 to 15 cards.
 
 The same steps apply again to any deck under C: there is no limit to the depth.
 
