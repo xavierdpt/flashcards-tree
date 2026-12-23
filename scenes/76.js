@@ -157,5 +157,5 @@ export default function build({ THREE, text }) {
     if (placed !== key) { moving.forEach((place) => place()); placed = key; }
   }
 
-  return { object, pose, view: { distance: 345, target: [0, 2, 4], fov: 26, ratio: 0.85 } };
+  return { object, pose, view: { distance: 345, target: [0, 2, 4], fov: 26, ratio: 0.85, free: true } };
 }

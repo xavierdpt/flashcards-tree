@@ -259,5 +259,5 @@ export default function build({ THREE, text }) {
     }
   }
 
-  return { object, pose, view: { distance: 298, target: [0, 0, 0], fov: 26, ratio: 0.75 } };
+  return { object, pose, view: { distance: 298, target: [0, 0, 0], fov: 26, ratio: 0.75, free: true } };
 }

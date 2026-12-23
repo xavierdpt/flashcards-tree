@@ -85,6 +85,7 @@ for (const id of sceneIds(SCENES)) {
     const { object, pose, view } = build({ THREE, text: () => ({ texture: new THREE.Texture(), aspect: 5 }) });
     assert.ok(object.isObject3D);
     assert.ok(view.distance > 0);
+    if (view.free) assert.equal(new Set(steps.map((s) => `${s.state.az},${s.state.el}`)).size, 1, 'a free view: the steps must not turn the object themselves');
     const keys = Object.keys(steps[0].state).sort();
     assert.ok(keys.includes('az') && keys.includes('el'));
     for (const s of steps) {

@@ -211,5 +211,5 @@ export default function build({ THREE, text }) {
     }
   }
 
-  return { object, pose, view: { distance: 400, target: [0, 12, 0], fov: 26, ratio: 0.8 } };
+  return { object, pose, view: { distance: 400, target: [0, 12, 0], fov: 26, ratio: 0.8, free: true } };
 }

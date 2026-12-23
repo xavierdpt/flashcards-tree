@@ -4,14 +4,16 @@
 //     same module to every caller, and waits when it is still loading;
 //   - a scene runs only while it is on screen, and draws only when something changes;
 //   - the reader goes through the steps with two buttons, and drags to turn the object; changing
-//     step brings the view back to the step's own;
+//     step brings the view back to the step's own. In a scene with `view.free`, the object can also
+//     be turned during a movement, and the angle chosen is kept from step to step, until a double
+//     click or "start again";
 //   - without WebGL 2, or when a file cannot be loaded, a message takes the scene's place.
 const DEG = Math.PI / 180;
 const TRANSITION = 1400; // ms, unless the step has its own `duration`
 const ease = (u) => u * u * (3 - 2 * u);
 
 const DEFAULT_LABELS = {
-  sceneBack: 'Back', sceneNext: 'Next step', sceneRestart: 'Start again', sceneDrag: 'Drag to turn',
+  sceneBack: 'Back', sceneNext: 'Next step', sceneRestart: 'Start again', sceneDrag: 'Drag to turn', sceneDragFree: 'Drag to turn, double-click to reset the view',
   sceneLoading: 'Loading the 3D scene…', sceneUnsupported: 'This 3D scene is not supported by your browser.',
 };
 
@@ -145,6 +147,7 @@ export function mountScene(container, { src, title = '', three, labels = {}, ste
     const turn = { az: 0, el: 0 };       // what the reader added to the step's view, in degrees
     let state = { ...steps[step].state };
     let move = null;                     // the transition under way
+    let returning = null;                    // the view on its way back to the scene's own
     let frame = 0;
 
     function draw(now) {
@@ -152,9 +155,17 @@ export function mountScene(container, { src, title = '', three, labels = {}, ste
       if (move) {
         const u = Math.min(1, (now - move.t0) / move.duration), k = ease(u);
         for (const key of Object.keys(move.to)) state[key] = move.from[key] + (move.to[key] - move.from[key]) * k;
-        turn.az = move.turn.az * (1 - k);
-        turn.el = move.turn.el * (1 - k);
+        if (!view.free) { // back to the step's own view
+          turn.az = move.turn.az * (1 - k);
+          turn.el = move.turn.el * (1 - k);
+        }
         if (u === 1) move = null;
+      }
+      if (returning) { // the view goes back to the scene's own
+        const k = 1 - ease(Math.min(1, (now - returning.t0) / 500));
+        turn.az = returning.az * k;
+        turn.el = returning.el * k;
+        if (k <= 0) returning = null;
       }
       pose(state, { moving: !!move });
       const az = (state.az + turn.az) * DEG, elev = Math.max(-85, Math.min(85, state.el + turn.el)) * DEG;
@@ -162,9 +173,18 @@ export function mountScene(container, { src, title = '', three, labels = {}, ste
         .multiplyScalar(view.distance).add(target);
       camera.lookAt(target);
       renderer.render(world, camera);
-      if (move) request();
+      if (move || returning) request();
     }
     const request = () => { if (!frame) frame = requestAnimationFrame(draw); };
+
+    // whole turns made by the reader are not undone one by one
+    const unwind = () => { turn.az = ((turn.az + 180) % 360 + 360) % 360 - 180; };
+    function resetView() {
+      unwind();
+      if (!turn.az && !turn.el) return;
+      returning = { ...turn, t0: performance.now() };
+      request();
+    }
 
     function show(n, animate = true) {
       step = n;
@@ -172,14 +192,13 @@ export function mountScene(container, { src, title = '', three, labels = {}, ste
       count.textContent = `${n + 1} / ${steps.length}`;
       back.disabled = n === 0;
       next.textContent = n === steps.length - 1 ? `↺ ${L.sceneRestart}` : `${L.sceneNext} →`;
-      // whole turns made by the reader are not undone one by one
-      turn.az = ((turn.az + 180) % 360 + 360) % 360 - 180;
+      if (!view.free) unwind();
       if (animate && !still) {
         move = { from: { ...state }, to: steps[n].state, turn: { ...turn }, t0: performance.now(), duration: steps[n].duration ?? TRANSITION };
       } else {
         move = null;
         state = { ...steps[n].state };
-        turn.az = turn.el = 0;
+        if (!view.free) turn.az = turn.el = 0;
       }
       request();
     }
@@ -198,18 +217,20 @@ export function mountScene(container, { src, title = '', three, labels = {}, ste
 
     // drag to turn; on a touch screen a vertical drag still scrolls the page (touch-action: pan-y)
     let drag = null;
-    canvas.title = L.sceneDrag;
+    canvas.title = view.free ? L.sceneDragFree : L.sceneDrag;
     canvas.addEventListener('pointerdown', (e) => {
       drag = { x: e.clientX, y: e.clientY };
+      returning = null;
       canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (!drag || move) return;
+      if (!drag || (move && !view.free)) return;
       turn.az -= (e.clientX - drag.x) * 0.5;
       turn.el = Math.max(-85 - state.el, Math.min(85 - state.el, turn.el + (e.clientY - drag.y) * 0.4));
       drag = { x: e.clientX, y: e.clientY };
       request();
     });
+    if (view.free) canvas.addEventListener('dblclick', resetView);
     for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { drag = null; });
 
     message.hidden = true;
@@ -220,6 +241,8 @@ export function mountScene(container, { src, title = '', three, labels = {}, ste
     resize();
     return {
       show,
+      resetView,
+      free: !!view.free,
       steps: steps.length,
       stop() {
         cancelAnimationFrame(frame);
@@ -238,7 +261,12 @@ export function mountScene(container, { src, title = '', three, labels = {}, ste
   }
 
   back.addEventListener('click', () => { if (running && step > 0) running.show(step - 1); });
-  next.addEventListener('click', () => { if (running) running.show((step + 1) % running.steps); });
+  next.addEventListener('click', () => {
+    if (!running) return;
+    const n = (step + 1) % running.steps;
+    if (n === 0 && running.free) running.resetView(); // start again
+    running.show(n);
+  });
 
   // cards and explanations are hidden until they are asked for: start when the scene is on screen
   const observer = new IntersectionObserver((entries) => {

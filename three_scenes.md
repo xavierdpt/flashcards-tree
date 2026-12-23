@@ -45,6 +45,11 @@ export default function build({ THREE, text }) {
   in-between values, forwards and backwards. `moving` is true during a transition.
 - **`text(string, { color, weight })`** returns `{ texture, aspect }`, to lay a label on a surface.
 - **`view.ratio`** is the height of the picture divided by its width.
+- **`view.free: true`** lets the reader turn the object during the movements too, and keeps their angle
+  from step to step, until a double click or "start again". Only for a scene whose steps all have the
+  same `az` and `el` (a test checks it): otherwise, a step that shows another side would miss it.
+  Without it, the reader can turn the object between two movements, and each step brings its own view
+  back. A free scene must hold from every side: look at it from behind and from above.
 - `title` stays on one line. No `import`, no network access, no storage: the scene gets what it
   uses from the player.
 
@@ -56,8 +61,8 @@ moving part faces: move it only to show another side, in a step of its own. Noth
 nowhere (a new part appears first, and is seen, then moves into place). Show what holds the object together, even when it was done
 before the first step. Follow the real order of the work, and don't leave a part out to simplify when
 the others make no sense without it: stitches come after what they hold, sewn by a needle. Every movement
-must be possible with real fabric: a piece bends or folds, it doesn't shrink, come off or pass through
-another one; check which layer ends up behind which. Look at positions between the steps too, not only at the steps.
+must be possible with real fabric: a piece bends or folds, it doesn't shrink, come off pass through
+another one, or grow out of nothing (show the yarn it comes from); check which layer ends up behind which. Look at positions between the steps too, not only at the steps.
 
 ## What the player does
 
