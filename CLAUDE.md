@@ -169,7 +169,7 @@ unless the user asks.
 
 **Still to do: fact-check "Human body"** (id 510, under "Health and personal care"). Its decks were
 written from memory in December 2026, and most of their cards are still marked "to be
-fact-checked" (169 left on 2026-12-23). When the user asks to continue, draw from it with
+fact-checked" (164 left on 2026-12-23). When the user asks to continue, draw from it with
 `fc_source_candidates` (`root_ids: [510]`, `to_check: true`), whose `stats` give the current count.
 Check first the cards that quote a named study, trial or guideline: the first rounds found results
 credited to studies that do not report them. Remove this paragraph once no card is left.

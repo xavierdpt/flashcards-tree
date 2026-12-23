@@ -159,6 +159,8 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | University repositories (e.g. `deepblue.lib.umich.edu`) | found by a web search on the title, not from PubMed | the PDF link of the repository |
 | Circulation and other AHA journals (`ahajournals.org`) | the abstract and the references, even with `/doi/pdf/` | not found yet: open the page and ask the user |
 | Thyroid (`liebertpub.com`, redirected to `journals.sagepub.com`) | the abstract and the references, even with `/doi/pdf/` | not found yet: ask the user; look also for a copy on PubMed Central |
+| WHO questions and answers (`who.int/news-room/questions-and-answers`) | the questions only: the answers open one at a time | the guideline or fact sheet that the page rests on, as a PDF; otherwise ask the user to open the one section needed |
+| NEJM Evidence (`evidence.nejm.org`) | on PubMed, only the abstract | `https://evidence.nejm.org/doi/pdf/<doi>` |
 | emc (`medicines.org.uk`), NIH ODS, Endocrine Society patient pages | the titles of collapsed sections | ask the user to click "Expand All" or to open the sections |
 
 The text of a scanned PDF comes from character recognition: check its figures against the abstract.
@@ -245,7 +247,9 @@ find a full text in it. After a read, the tool closes the tab only when the outc
 So `partial` means "not sure", not "no full text". `fc_list_tabs` lists the open tabs with their number;
 `fc_read_page` with `tab` reads one again, after the user clicked something in it. When you have
 read the full text of a `partial` page yourself, close its tab with `fc_close_tabs`; leave open those
-where a full text may still be found, and name them in the report. The tool cannot tell whether
+where a full text may still be found, and name them in the report. **Close tabs one by one, never all
+of them at once**: for each, either the full text was read, or the publisher's page and its PDF link were
+tried and lead to a paywall. The user may also have opened some of them. The tool cannot tell whether
 a full text is the *right* article: check its title. And it can be wrong about `full_text`: a page can be
 long because of readers' comments, which are worth reading too.
 
