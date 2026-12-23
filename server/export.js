@@ -107,7 +107,8 @@ function searchIndex(fc, nodes, rootId, href) {
 function searchForm(node, L, index) {
   return `<form class="search" role="search" data-node="${node.id}" data-src="data/search.json?v=${index.version}" data-bytes="${index.bytes}" data-mathjax="${MATHJAX_URL}">
 <input type="search" aria-label="${esc(L.searchIn)} ${esc(node.title)}" placeholder="${esc(L.searchIn)} ${esc(node.title)}">
-<label><input type="checkbox"> ${esc(L.searchMedia)}</label>
+<label><input type="checkbox" data-media> ${esc(L.searchMedia)}</label>
+<label><input type="checkbox" data-bookmarked> ${esc(L.searchBookmarked)}</label>
 <button type="submit" class="btn primary">${esc(L.search)}</button>
 </form>
 <div class="search-loading" hidden><progress max="1" value="0" aria-label="${esc(L.searchLoading)}"></progress><span class="muted">${esc(L.searchLoading)} <span data-percent></span></span></div>

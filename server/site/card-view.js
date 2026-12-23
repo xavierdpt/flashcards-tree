@@ -12,6 +12,8 @@
 //     and to its entry on references.html;
 //   - a card marked "to be fact-checked" (references.md, to_check) says so above its question, from
 //     the start;
+//   - a star at the top right bookmarks the card: the ids of the bookmarked cards are kept in the
+//     browser (localStorage, "fc-bookmarks"), and the search can be limited to them (search.js);
 //   - window.FcCards.labels(lang): the interface words (assets/labels.js, from shared/labels.js);
 //   - window.FcCards.typeset(element): MathJax on the maths of the element, once MathJax is ready
 //     (before that, MathJax typesets the whole page when it starts).
@@ -169,11 +171,61 @@
     parent.appendChild(d);
   }
 
+  // ---- bookmarks: a JSON array of card ids in localStorage, read again at each use, so that
+  // several tabs do not overwrite each other ----
+  var KEY_BOOKMARKS = 'fc-bookmarks';
+
+  /** The ids of the bookmarked cards, oldest bookmark first. */
+  function bookmarks() {
+    try {
+      var ids = JSON.parse(localStorage.getItem(KEY_BOOKMARKS) || '[]');
+      return Array.isArray(ids) ? ids : [];
+    } catch (e) { return []; }
+  }
+
+  function drawBookmark(b, ids) {
+    var on = ids.indexOf(Number(b.getAttribute('data-bookmark'))) >= 0;
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = on ? '★' : '☆';
+  }
+
+  /** Update every star of the page: a card can be both in the deck and in the search results. */
+  function drawBookmarks() {
+    var ids = bookmarks();
+    document.querySelectorAll('[data-bookmark]').forEach(function (b) { drawBookmark(b, ids); });
+  }
+
+  function toggleBookmark(id) {
+    var ids = bookmarks();
+    var kept = ids.filter(function (x) { return x !== id; });
+    if (kept.length === ids.length) kept.push(id);
+    try {
+      localStorage.setItem(KEY_BOOKMARKS, JSON.stringify(kept));
+    } catch (e) { if (window.console) console.error(e); } // storage off or full: the star does not change
+    drawBookmarks();
+  }
+
+  window.addEventListener('storage', function (e) { // changed in another tab
+    if (e.key === KEY_BOOKMARKS || e.key === null) drawBookmarks();
+  });
+
+  function bookmarkButton(id, L) {
+    var b = el('button', 'bookmark');
+    b.type = 'button';
+    b.setAttribute('data-bookmark', id);
+    b.setAttribute('aria-label', L.bookmark || 'Bookmark');
+    b.title = L.bookmark || 'Bookmark';
+    drawBookmark(b, bookmarks());
+    b.addEventListener('click', function () { toggleBookmark(id); });
+    return b;
+  }
+
   /** A <li class="card"> for `card` ({id, question, answer, explanation, question_image, answer_image, image, scene, to_check}). */
   function render(card, lang) {
     var L = labels(lang);
     var li = el('li', 'card');
     li.id = 'card-' + card.id;
+    li.appendChild(bookmarkButton(card.id, L));
     if (card.to_check) {
       var note = el('p', 'to-check-note');
       var label = el('span', 'to-check');
@@ -225,5 +277,5 @@
     });
   }
 
-  window.FcCards = { labels: labels, render: render, typeset: typeset, load: load, zoomOpen: function () { return !!overlay; } };
+  window.FcCards = { labels: labels, render: render, typeset: typeset, load: load, bookmarks: bookmarks, zoomOpen: function () { return !!overlay; } };
 })();

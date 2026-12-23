@@ -48,7 +48,7 @@ test('search: pages have the form with the exact size of the index, which holds 
 
 test('search: every word, markup, case and accents ignored, restricted to the subtree, media filter', () => {
   const s = site();
-  const ids = (query, scope, media = false) => [...S.search(s.index, query, scope, media)].map((c) => c.id);
+  const ids = (query, scope, media = false, only = null) => [...S.search(s.index, query, scope, media, only)].map((c) => c.id);
   assert.equal(ids('SEAM', s.root).length, 2);
   assert.deepEqual(ids('seam what', s.craft), [s.seam]);
   assert.deepEqual(ids('seam', s.french), []);
@@ -56,6 +56,11 @@ test('search: every word, markup, case and accents ignored, restricted to the su
   assert.equal(ids("realise qu'un", s.craft).length, 1);
   assert.deepEqual(ids('', s.root, true), [s.hem]);
   assert.deepEqual(ids('seam', s.root, true), []);
+  assert.deepEqual(ids('', s.root, false, [s.hem, s.seam, 9999]), [s.seam, s.hem]); // bookmarks; a deleted card is ignored
+  assert.equal(ids('', s.root).length, 4); // no words: every card
+  assert.deepEqual(ids('hem', s.root, false, [s.seam]), []);
+  assert.deepEqual(ids('', s.french, false, [s.seam]), []);
+  assert.deepEqual(ids('', s.root, false, []), []);
   assert.deepEqual([...S.pathOf(s.index, s.sewing)].map((n) => n.title), ['Root', 'Crafts', 'Sewing']);
 });
 

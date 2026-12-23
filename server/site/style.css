@@ -79,6 +79,9 @@ footer { margin-top: 30px; font-size: 0.8rem; }
 .js .question { font-size: 1.15rem; }
 button { font: inherit; cursor: pointer; border: none; border-radius: 6px; padding: 6px 14px; font-weight: 600; }
 .reveal { margin-top: 10px; background: var(--primary-light); color: var(--primary-dark); }
+.bookmark { display: none; float: right; margin: -6px -10px 0 8px; padding: 2px 8px; background: none; color: var(--grey); font-size: 1.4rem; line-height: 1.2; }
+.js .bookmark { display: block; }
+.bookmark:hover, .bookmark[aria-pressed="true"] { color: var(--primary); }
 .deck-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
 .deck-nav[hidden] { display: none; }
 .nav { background: var(--primary); color: var(--white); min-width: 120px; }

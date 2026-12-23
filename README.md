@@ -130,7 +130,7 @@ JSON. To look at an export locally, run `python3 -m http.server` in its folder.
 
 Every category and deck page has a **search** (`server/site/search.js`, tested in
 `test/search.test.js`) over the questions of the cards in its subtree, with a filter for the cards
-that have an image or a 3D scene; searching from the home page covers the whole tree. The results are
+that have an image or a 3D scene, and one for the bookmarked cards; searching from the home page covers the whole tree. The results are
 the cards themselves, with their reveal buttons: each result loads its deck's JSON when it nears the
 screen. The search looks in the plain-text version of each question, stored with the card (`cards.question_text`). It is
 made from the question (`searchText` in `shared/render.js`: `lambda`, `λ` and `x=-2` find `$\lambda$`
@@ -139,6 +139,11 @@ all the cards, `data/search.json`, is downloaded only by the first search made o
 bar follows the download, against the size of the index written in the page (GitHub Pages compresses
 the file, so its `Content-Length` cannot be used), and takes at least 3 seconds (`MIN_LOAD_MS`) so
 that it does not flash by.
+
+The star at the top right of a card **bookmarks** it. The ids of the bookmarked cards are kept in the
+browser (`localStorage`, key `fc-bookmarks`, a JSON array), so they stay on that browser and follow a
+card that moves to another deck. To list them, check "Bookmarked only" and search without words
+(a search without words gives every card of the subtree, within the filters checked).
 
 The **Game** button in the header opens `game.html`, a game for several players run by a game
 master (`server/site/game.js`, rules in `server/site/game-logic.js`, tested in
