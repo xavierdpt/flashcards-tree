@@ -136,6 +136,28 @@ is accessible. Never cite from a search result snippet.
 **Look for a free full text** before settling for an abstract: the text of a page does not show its
 links. On PubMed, a `PMCID` under the title means a free copy at
 `https://pmc.ncbi.nlm.nih.gov/articles/<PMCID>/`; without one, try the publisher's page through the DOI.
+**`fc_read_page` lists the links to a full text** it finds on the page in `full_text_links`, image
+buttons included (PubMed's "Full text links"): follow them, "Free full text" first. No list does
+not prove that there is no full text: some buttons are not links. When a page has only the abstract and
+a "PDF" or "Free access" mention, open the PDF itself: `<PMC article URL>pdf/`, or the publisher's
+address with `/doi/pdf/` in place of `/doi/`.
+
+**Sites where the full text is easy to miss.** Expect one there, and try the route before
+settling for the abstract. Add a line when another site turns out to hide one:
+
+| site | what the tool shows | where the full text is |
+|---|---|---|
+| PubMed (`pubmed.ncbi.nlm.nih.gov`) | the abstract, and the buttons of its "Full text links" section in `full_text_links` | a `PMCID` (button "Free full text at PubMed Central") → `https://pmc.ncbi.nlm.nih.gov/articles/pmid/<PMID>/`; "Free article" under the DOI → the publisher's page, through the DOI. The other buttons ("Elsevier", "Atypon", "Wiley", "Silverchair full text link") lead to the publisher and do not say whether the text is free: try them |
+| PubMed Central, older articles (scans) | the abstract, then "Full text PDF" and page numbers | `https://pmc.ncbi.nlm.nih.gov/articles/<PMCID>/pdf/` |
+| Journal of Clinical Investigation (`jci.org`) | nothing, or the abstract on PubMed Central | `https://www.jci.org/articles/view/<number>/version/1/pdf/render.pdf`, the number being the end of the DOI (`JCI113961` → `113961`) |
+| JACC journals (`jacc.org`) | the abstract, "FREE ACCESS" and "VIEW PDF" | `https://www.jacc.org/doi/pdf/<doi>` |
+| SAGE journals (`journals.sagepub.com`) | on PubMed, only the abstract, with no mention of a free copy | `https://journals.sagepub.com/doi/pdf/<doi>` for the free articles; otherwise it leads back to the abstract |
+| University repositories (e.g. `deepblue.lib.umich.edu`) | found by a web search on the title, not from PubMed | the PDF link of the repository |
+| Circulation and other AHA journals (`ahajournals.org`) | the abstract and the references, even with `/doi/pdf/` | not found yet: open the page and ask the user |
+| Thyroid (`liebertpub.com`, redirected to `journals.sagepub.com`) | the abstract and the references, even with `/doi/pdf/` | not found yet: ask the user; look also for a copy on PubMed Central |
+| emc (`medicines.org.uk`), NIH ODS, Endocrine Society patient pages | the titles of collapsed sections | ask the user to click "Expand All" or to open the sections |
+
+The text of a scanned PDF comes from character recognition: check its figures against the abstract.
 Read in it the passage behind each figure you cite (an abstract can hide that a result rests on
 two small trials), and store the full text's URL as the source's `url`. Say in the report which sources were read
 only as abstracts.
@@ -223,6 +245,11 @@ Open the page with `fc_open_page`, tell the user what to do in the window (pass 
 without `url`. Never conclude that a passage is absent from a source on the strength of text
 that may be incomplete.
 
+**Every attempt is logged** in `work/pages/log.jsonl`, one JSON object per line: the time, the action
+(`open` or `read`), the url asked for, the outcome (`opened`, `read`, `blocked` by a robot check, `unreachable`, `http_error` with its status, `error`), and for a
+read the final url, title, length, saved file and full-text links. Look there for what was tried, e.g.
+`grep '"blocked"' work/pages/log.jsonl`. Web searches, and pages read with `WebFetch`, are not in it.
+
 The text of every page read is saved in `work/pages/` (git-ignored): `grep` it for the passages
 you need rather than reading it whole. Long pages come in parts (`offset`, `next_offset`). PDFs
 are fetched with the browser's cookies and converted to text. `bin/browser stop` closes
@@ -297,7 +324,7 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 | `fc_uncite` | `card_id`, `source_id` | removes the citation |
 | `fc_record_fact_check` | `card_id`, `verdict`, `summary` | records the verdict and the card's text |
 | `fc_reset_fact_check` | `ids[]` | drops verdicts (citations stay), and marks the cards "to be fact-checked" |
-| `fc_read_page` | `url?`, `wait_seconds`=180, `offset`=0, `limit`=20000 | text of a page read in the visible browser; without url, the page shown |
+| `fc_read_page` | `url?`, `wait_seconds`=180, `offset`=0, `limit`=20000 | text of a page read in the visible browser, and its `full_text_links`; without url, the page shown |
 | `fc_open_page` | `url` | opens the page in the window and returns at once |
 
 `fc_get_node` shows each card's `citations`, `fact_check`, `no_source` and `to_check`.

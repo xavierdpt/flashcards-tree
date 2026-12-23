@@ -437,6 +437,7 @@ export const ops = {
       'sources a plain fetch cannot read (robot checks, cookie gates, 403). With url: opens it, waits up to ' +
       'wait_seconds while the page looks like a robot check (the user passes it in the window), then returns ' +
       'its text. Without url: reads the page shown now (after open_page, once the user says it is ready). ' +
+      'full_text_links lists the links to a full text or PDF found on the page, image buttons included. ' +
       'The text is also saved in work/pages/; long texts come in parts (offset, next_offset).',
     input: {
       url: z.string().url().optional(),

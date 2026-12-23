@@ -135,6 +135,28 @@ async function open(url) {
   return { pdf: false };
 }
 
+/** Links to a full text, which the page's text misses when they are image buttons: every link of
+ *  PubMed's "Full text links", and elsewhere those whose label (text, title or image) speaks of a
+ *  full text or a PDF, outside the reference lists. Runs in the page. */
+function fullTextLinks() {
+  const wanted = /full.?text|free (access|article|pdf)|open access|\bpdf\b/i;
+  const seen = new Set();
+  const links = [];
+  for (const a of document.querySelectorAll('a[href]')) {
+    if (!/^https?:/.test(a.href) || a.getAttribute('href').startsWith('#')) continue;
+    const label = [a.innerText, a.getAttribute('aria-label'), a.title, ...[...a.querySelectorAll('img')].map((i) => i.alt)]
+      .map((x) => (x || '').replace(/\s+/g, ' ').trim()).filter((x, i, all) => x && all.indexOf(x) === i).join(' | ').slice(0, 160);
+    const listed = a.closest('.full-text-links, .full-text-links-list');
+    if (!listed && (!wanted.test(label) || a.closest('[class*="reference" i], [id*="reference" i], [class*="ref-list" i], [class*="biblio" i], [id*="biblio" i], .similar-articles, .citedby-articles'))) continue;
+    const url = a.href.replace(/#.*$/, '');
+    if (url === location.href.replace(/#.*$/, '') || seen.has(url)) continue;
+    seen.add(url);
+    links.push({ label, url });
+    if (links.length === 12) break;
+  }
+  return links;
+}
+
 /** The tab's text, read once the page is no longer a robot check. */
 async function snapshot(t) {
   const expression = `(() => {
@@ -142,7 +164,9 @@ async function snapshot(t) {
       .map((e) => e.innerText || '').sort((a, b) => b.length - a.length)[0] || '';
     const body = document.body ? document.body.innerText : '';
     return JSON.stringify({ title: document.title, ready: document.readyState, type: document.contentType,
-      text: pick.length > 800 ? pick : body });
+      text: pick.length > 800 ? pick : body, links: (${fullTextLinks})(),
+      failed: location.protocol === 'chrome-error:',
+      status: performance.getEntriesByType('navigation')[0]?.responseStatus || 0 });
   })()`;
   const r = await cdp(t.webSocketDebuggerUrl, 'Runtime.evaluate', { expression, returnByValue: true });
   return JSON.parse(r.result.value);
@@ -175,11 +199,40 @@ function save(url, text) {
   return name;
 }
 
+/** One line per attempt in work/pages/log.jsonl, failures included. A log that cannot be written
+ *  must not fail the read. */
+function log(entry) {
+  try {
+    fs.mkdirSync(PAGES, { recursive: true });
+    fs.appendFileSync(path.join(PAGES, 'log.jsonl'), `${JSON.stringify({ time: new Date().toISOString(), ...entry })}\n`);
+  } catch (e) { console.error(`log: ${e.message}`); }
+}
+
+/** Run an attempt and log how it ended. */
+async function logged(action, body, run) {
+  const asked = { action, url: body.url ?? null, ...(body.offset ? { offset: body.offset } : {}) };
+  try {
+    const out = await run();
+    log(action === 'open' ? { ...asked, outcome: 'opened' } : {
+      ...asked, outcome: out.blocked ? 'blocked' : out.unreachable ? 'unreachable' : out.http_status ? 'http_error' : 'read',
+      ...(out.http_status ? { http_status: out.http_status } : {}), final_url: out.url, title: out.title, length: out.length, file: out.file,
+      ...(out.full_text_links ? { full_text_links: out.full_text_links.map((l) => l.url) } : {}),
+    });
+    return out;
+  } catch (e) {
+    log({ ...asked, outcome: 'error', error: e.message.split('\n')[0] });
+    throw e;
+  }
+}
+
 async function read({ url, wait_seconds: waitSeconds = 180, offset = 0, limit = 20000 }) {
   let title;
   let text;
   let finalUrl = url;
   let blocked = false;
+  let links = [];
+  let failed = false;
+  let status = 0;
   const opened = url ? await open(url) : { pdf: false };
   if (opened.pdf || (!url && lastPdf)) {
     ({ text } = lastPdf);
@@ -202,7 +255,7 @@ async function read({ url, wait_seconds: waitSeconds = 180, offset = 0, limit = 
       break;
     }
     if (!blocked && url) { await sleep(2000); s = await snapshot(await tab()); } // late content
-    ({ title, text } = s);
+    ({ title, text, links, failed, status } = s);
     if (!blocked && s.type === 'application/pdf') {
       text = await pdfFromTab(await tab());
       lastPdf = { url: finalUrl, text };
@@ -210,11 +263,14 @@ async function read({ url, wait_seconds: waitSeconds = 180, offset = 0, limit = 
     }
   }
   text = text.replace(/\n{3,}/g, '\n\n').trim();
-  const file = blocked ? null : save(url || finalUrl, text);
+  const file = blocked || failed ? null : save(url || finalUrl, text);
   return {
     url: finalUrl, title, blocked,
     ...(blocked ? { hint: 'the page still looks like a robot check: ask the user to pass it in the browser window, then read again without url' } : {}),
+    ...(failed ? { unreachable: true } : {}),
+    ...(status >= 400 ? { http_status: status } : {}),
     file: file ? `work/pages/${file}` : null,
+    ...(!blocked && links.length ? { full_text_links: links } : {}),
     length: text.length, offset,
     text: text.slice(offset, offset + limit),
     ...(offset + limit < text.length ? { next_offset: offset + limit } : {}),
@@ -225,10 +281,9 @@ const routes = {
   'GET /health': async () => ({ ok: true, url: chrome ? (await tab()).url : null }),
   'POST /open': async (b) => {
     if (!b.url) throw Object.assign(new Error('url is required'), { status: 400 });
-    const r = await open(b.url);
-    return { opened: b.url, ...r };
+    return logged('open', b, async () => ({ opened: b.url, ...(await open(b.url)) }));
   },
-  'POST /read': (b) => read(b),
+  'POST /read': (b) => logged('read', b, () => read(b)),
 };
 
 http.createServer(async (req, res) => {
