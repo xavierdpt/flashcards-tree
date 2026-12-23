@@ -96,4 +96,9 @@ product rule) and how to choose $u$. Then one card per worked integral, each ask
 
 - A fact that is not standard textbook knowledge (a convention that varies, a recent result, a
   figure) says where it comes from in the explanation.
+- **A fact known only from animals says so in the explanation**, in bold, next to the fact, naming the
+  animal when it is known: "**In rats**, ...", "**This was shown in mice**: ...". Say it too when the
+  evidence is mostly from animals, and add what is known in humans, or that it has not been shown
+  in them. The same goes for facts known only from cells in the laboratory. Never let a mechanism
+  seen in mice read as a fact about people.
 - If you are not sure a card is right, don't write it: tell the user.

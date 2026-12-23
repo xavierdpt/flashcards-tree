@@ -131,7 +131,23 @@ browser").
 ## Reading a source
 
 Cite only what you have read: at least the abstract, and the part that states the fact when it
-is accessible. Never cite from a search result snippet. A paywalled article whose abstract states
+is accessible. Never cite from a search result snippet.
+
+**Look for a free full text** before settling for an abstract: the text of a page does not show its
+links. On PubMed, a `PMCID` under the title means a free copy at
+`https://pmc.ncbi.nlm.nih.gov/articles/<PMCID>/`; without one, try the publisher's page through the DOI.
+Read in it the passage behind each figure you cite (an abstract can hide that a result rests on
+two small trials), and store the full text's URL as the source's `url`. Say in the report which sources were read
+only as abstracts.
+
+**When a full text seems to exist but does not come at once** (a "Free article" label, a repository
+copy, a link that leads to a robot check, a login or a page without the text), don't pass over it
+silently: tell the user which source it is, where the full text seems to be and what blocked it, and
+ask for help in the browser window (`fc_open_page`) when a click could open it. If it is still not
+read at the end, list it in the report as "full text available, not read", apart from the sources
+that have only an abstract, and write it in the source's `note`.
+
+A paywalled article whose abstract states
 the fact can be cited; one whose abstract does not cannot.
 
 Record the source with the fields a reader needs to find it:
@@ -235,6 +251,10 @@ Weigh the sources by their kind and quality, not by their number.
   only some populations) → rewrite the card to state what the evidence shows, including its
   uncertainty, then `corrected`. Cite the `nuances` and `contradicts` sources that motivated the
   change.
+- **The evidence comes only, or mostly, from animals or laboratory cells** → the explanation must say so in
+  bold next to the fact (see "Sources and certainty" in `writing_style.md`), and the justification of
+  the citation names the animal. Look for human evidence before settling for it. A card that lacks
+  the label is `corrected`, not `confirmed`.
 - **Only contradicting evidence** → the card is wrong: correct it so that the supporting
   sources back the new statement (`corrected`), or delete it (`fc_delete_cards`) when there is
   nothing true worth asking. A card cited only by contradicting sources is a **problem** for
