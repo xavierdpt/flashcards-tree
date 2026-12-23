@@ -161,6 +161,11 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | Circulation and other AHA journals (`ahajournals.org`) | the abstract and the references, even with `/doi/pdf/` | not found yet: open the page and ask the user |
 | Thyroid (`liebertpub.com`, redirected to `journals.sagepub.com`) | the abstract and the references, even with `/doi/pdf/` | not found yet: ask the user; look also for a copy on PubMed Central |
 | WHO questions and answers (`who.int/news-room/questions-and-answers`) | the questions only: the answers open one at a time | the guideline or fact sheet that the page rests on, as a PDF; otherwise ask the user to open the one section needed |
+| JAMA and its specialty journals (`jamanetwork.com`), articles of 1998 to 2013 tried | on PubMed, only the abstract | through the DOI: the page of the article holds the full text |
+| American Journal of Psychiatry (`psychiatryonline.org`) | on PubMed, only the abstract | `https://psychiatryonline.org/doi/pdf/<doi>`: free for an article of 1997, "No access" for one of 1987 |
+| Psychosomatics (now on ScienceDirect), Gastroenterology (`gastrojournal.org`) | on PubMed, only the abstract | through the DOI ("Complimentary access"); for Gastroenterology, `https://www.gastrojournal.org/article/<PII>/pdf` |
+| Norwegian repositories (`nva.sikt.no`, where `bora.uib.no` leads) | a summary page around an embedded reader | the address "embedded in the page" of `full_text_links`: a PDF, whose link expires after 10 minutes |
+| Oxford University Press (`academic.oup.com`: JCEM, European Journal of Endocrinology, Sleep, ...) | the abstract and "Get access", even when an index says that the PDF is free | the articles of 1997 to 2014 tried are behind a paywall |
 | NEJM Evidence (`evidence.nejm.org`) | on PubMed, only the abstract | `https://evidence.nejm.org/doi/pdf/<doi>` |
 | emc (`medicines.org.uk`), NIH ODS, Endocrine Society patient pages | the titles of collapsed sections | ask the user to click "Expand All" or to open the sections |
 
