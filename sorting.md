@@ -9,37 +9,40 @@ the texts that exist and add them to the pool of full texts. The pool is analyse
 
 ## Status on 2026-12-24
 
-- **Pool**: 844 full texts, 1 analysed (source 286), 1 dismissed (521), 842 to go (`fc_fulltext_candidates`).
+- **Pool**: 887 full texts, 1 analysed (source 286), 1 dismissed (521), 885 to go (`fc_fulltext_candidates`).
 - **Sources marked as read in full**: all of them have a text in the pool.
-- **Sources with no text**: 248, of which 136 are PubMed links (sorted below) and 112 are other links
+- **Sources with no text**: 238, of which 125 are PubMed links (sorted below) and 113 are other links
   (not sorted yet).
 
 ## Sorting the 186 PubMed sources with no text
 
-186 at the start; 55 found since (459, 286, 107, 89, 153, 183, 189, 195, 199, 201, 202, 244, 259, 261, 267, 25, 61, 66, 72, 103, 121, 122, 163, 164, 178, 180, 186, 190, 219, 245, 24, 27, 28, 30, 31, 36, 40, 45, 54, 55, 56, 97, 98, 225, 239, 343, 355, 358, 448, 491, 499, 509, 519, 811 and 812), 5 added (309, which had a wrong text, and 941, 945, 947 and 950, new sources), 136 left.
+186 at the start; 70 found since (459, 286, 107, 89, 153, 183, 189, 195, 199, 201, 202, 244, 259, 261, 267, 25, 61, 66, 72, 103, 121, 122, 163, 164, 178, 180, 186, 190, 219, 245, 24, 27, 28, 30, 31, 36, 40, 45, 54, 55, 56, 97, 98, 225, 239, 343, 355, 358, 448, 491, 499, 509, 519, 811, 812, 17, 23, 59, 74, 80, 263, 135, 155, 77, 140, 149, 168, 175, 179 and 224), 9 added (309, which had a wrong text, and 941, 945, 947, 950, 954, 962, 973 and 975, new sources), 125 left.
 
 | group | left | what to do |
 |---|---|---|
 | **A.** the PubMed page has a `PMCID` or a free label of its own | 0 | **done** |
-| **B.** the PubMed page shows no sign | 67 | open the DOI page, then search for another copy |
+| **B.** the PubMed page shows no sign | 35 | open the DOI page, then search for another copy |
 | **C.** no saved PubMed page | 0 | **done** |
 | **E.** to get by hand | 4 | an account is needed, reading is limited, or the site does not open: listed in **`articles_to_get.md`** with the reason to get them; the user decides |
-| **D.** already marked `abstract_paywalled` | 65 | skip for now; perhaps search for a copy on an author's site later |
+| **D.** already marked `abstract_paywalled` | 86 | skip for now; perhaps search for a copy on an author's site later |
 
-Groups A and C are finished. **Next: group B**, one source at a time in the same way.
+Groups A and C are finished. **Next: group B**, one source at a time, following the routine of `references.md`
+(PubMed, the publisher, OpenAlex, Semantic Scholar, then a web search).
 
 **A (0)**: finished on 2026-12-24. Of its 32 sources, 28 were found; 4 are in group E.
 
-**B (67)**: 7, 17, 23, 29 (try first: Nature was down), 33, 59, 65, 74, 77, 79, 80, 105, 118, 119, 124, 135, 140, 149, 155, 162, 167,
-168, 175, 179, 187, 194, 198, 217, 220, 224, 230, 233, 234, 236, 238, 252, 253, 254, 256, 257, 260,
-262, 263, 265, 269, 274, 301, 362, 363 (Springer was down), 371, 374, 377, 380, 381, 385, 456, 515, 520, 552, 579, 623, 627, 637 (Springer was down),
-640, 945, 947, 950
+**B (35)**:
+234, 236, 238, 252, 254, 256, 260,
+262, 265, 269, 301, 362, 371, 374, 377, 380, 381, 385, 456, 520, 552, 579, 623, 627,
+640, 945; **last, not before the sites are back**: 29 and 274 (Nature), 167, 257, 363, 515, 637 and 973
+(Springer), 954 (repository of Trinity College Dublin): these sites were down on 2026-12-24. Don't try them on that
+day again.
 
 **C (0)**: finished on 2026-12-24.
 
-**D (65)**: 32, 42, 46, 47, 67, 206, 293, 295, 308, 309, 326, 334, 335, 342, 347, 352, 354, 361, 367, 369, 376, 378, 383, 399, 403, 408, 426, 436, 439, 447, 450, 453, 454, 460, 473, 477, 521,
+**D (86)**: 7, 32, 33, 42, 46, 47, 65, 67, 79, 105, 118, 119, 124, 162, 187, 194, 198, 206, 217, 220, 230, 233, 253, 293, 295, 308, 309, 326, 334, 335, 342, 347, 352, 354, 361, 367, 369, 376, 378, 383, 399, 403, 408, 426, 436, 439, 447, 450, 453, 454, 460, 473, 477, 521,
 522, 575, 620, 631, 643, 644, 664, 689, 698, 708, 733, 736, 757, 767, 789, 825, 831, 837, 839, 852,
-858, 859, 862, 884, 888, 898, 915, 941
+858, 859, 862, 884, 888, 898, 915, 941, 947, 950, 962, 975
 
 **E (4)**: 222, 223, 235, 577
 
@@ -51,7 +54,7 @@ Measured on the sources already settled, from their saved PubMed pages:
 |---|---|---|
 | a `PMCID` | 21 | 0 |
 | a "Free article" label | 20 | 1 (522, a false label, see below) |
-| nothing | 25 | 45 |
+| nothing | 34 | 53 |
 
 - **A sign counts only when it belongs to the article itself**, in the header above the abstract. A
   "Free PMC article" under "Update in", "Comment in" and the like is about another article (false
@@ -67,8 +70,14 @@ Measured on the sources already settled, from their saved PubMed pages:
   the *Journal of Bone and Mineral Research* (163): paywalled at Oxford, free at Wiley, its former publisher.
 - **A "partial" page can be the full text**: the tool says that a page "offers to buy the full text" as soon
   as it holds such a button (190, marked FREE). Look at the length and the sections before giving up.
+- **Group B, on 2026-12-24**: 35 sources settled, 16 full texts found (46%), 19 paywalled.
 - **A paywall rules out the publisher, not the article**: search the web for the title and authors
   before giving up. Authors' own sites hold copies (`simonwessely.com`: 459, 286 and 448).
+- **More routes, tried on three paywalled sources on 2026-12-24** (253, 263, 79): Semantic Scholar, Europe PMC,
+  the Wayback Machine, ResearchGate and the authors' pages. They gave one text (263), through Semantic Scholar and the
+  Wayback Machine; the searches for authors' pages gave nothing. Three sources are too few for a rate. Semantic
+  Scholar is now part of the routine for every source; the others are kept for the sources we really need. CORE was not tried (too many requests). Use the Wayback Machine for
+  documents that their owner offered for free, not for the pages of a publisher behind a paywall.
 - **"Update in" is worth reading** for itself: it can show that a review was replaced or withdrawn (522).
 - Use the browser (`fc_read_page`), not direct downloads.
 - **An account needed, or a limited number of articles**: don't stop to ask the user. Look for another copy,
@@ -78,7 +87,7 @@ Measured on the sources already settled, from their saved PubMed pages:
 
 | source | group | result |
 |---|---|---|
-| 65 | B | paywalled at the publisher; no search for another copy yet |
+| 65 | B → D | paywalled at ScienceDirect and `ajcn.nutrition.org`; Semantic Scholar says that it is free there, wrongly; nothing found by an extended search, which gave later studies that find a smaller effect, two new sources, 957 (Abioye 2021, meta-analysis, text 857) and 958 (Gaitán 2011, text 858), both in open archive: **card 1557 rested too much on this study** and is corrected, short answer included; card 1576 completed |
 | 522 | D | false label; the review was withdrawn by Cochrane in 2015, noted on the source and on card 3783 |
 | 459 | C | paywalled at the publisher, found on the author's site: text 782, to analyse later; card 3735 and the citations on 3734 and 3735 fixed from the full text |
 | 107 | A | full text on PubMed Central: text 784; card 1561 holds as written |
@@ -157,13 +166,46 @@ Measured on the sources already settled, from their saved PubMed pages:
 | 637 | C → B | not settled: no sign on PubMed, but OpenAlex says that the publisher's PDF is free; the journal (*J Clin Sleep Med*) moved from `jcsm.aasm.org` (404) to `link.springer.com`, down (503) on 2026-12-24, try again; nothing found by two extended searches. Card 3803 holds, citation completed from the abstract (fatigue of the moment, U-shaped link) |
 | 811 | C | no sign on PubMed, "closed" in OpenAlex, page and PDF locked at Wiley; the complete online article is free in the "Supporting Information" of the same page (`references.md`): text 842; card 4047 corrected (only mRNA was measured; one of the genes said to be unchanged rose by 37%, p = 0.06), citation changed from supports to nuances, with a new source that measured the uncoupling itself, 951 (Lebon 2001, PubMed Central, text 843) |
 | 812 | C | "Free article" on PubMed, "closed" in OpenAlex; Wiley's reader (`/doi/epdf/`) is free to read, downloading disabled, and loads each page only when it is scrolled into view: its 8 pages read that way, text 844; card 4047 holds (the 4 to 8% of genes is indeed for three systems together), citation completed |
+| 950 | B → D | no sign on PubMed; paywalled at ScienceDirect, whose page gives extracts of each section; OpenAlex lists a free PDF at the University of Lincoln, but its record, now on figshare, says "permanent embargo"; nothing found by an extended search. Card 3727 holds, citation completed from the extracts and changed from contradicts to nuances |
+| 253 | B → D | the PDF address given by OpenAlex (Annual Reviews) leads back to the abstract, "Get Access"; nothing in Semantic Scholar nor Europe PMC, nor by extended searches, authors' pages included: card 1516 holds, citation completed |
+| 263 | B | paywalled at `jandonline.org`, only a record at Andrews University; the PDF found in Vienna is another version (May 2015). Semantic Scholar gives the address of the PDF that the Academy offered on its own site (`eatrightpro.org`, now a 404), kept by the Wayback Machine, cut short but with the whole body: text 852; card 1482 holds, citation completed. This position expired at the end of 2021: card 1482 completed with that of 2025, source 953 (free on `andeal.org`, text 851) |
+| 79 | B → D | paywalled at `tandfonline.com`; figshare has only the supplement; "Request full-text" on ResearchGate, nothing on the authors' pages. A letter and the authors' reply (free) give its limits: citation on card 1536 completed, and the card completed with a meta-analysis of 2025 that finds no difference, source 562 (already stored) |
+| 947 | B → D | no sign on PubMed; paywalled at ScienceDirect, whose page gives extracts, "closed" in OpenAlex, "Request full-text" on ResearchGate, not in Deep Blue, nothing found by an extended search: card 3726 holds, citation completed |
+| 17 | B | no sign of its own on PubMed; free PDF at `gut.bmj.com`, listed by OpenAlex: text 845. **Card 1581 was wrong, after the abstract** (more genes of pathogens with iron than without: the results do not show it) and is corrected, with the earlier trial that does show more pathogens, source 952 (Jaeggi 2015, free there too, text 846) |
+| 23 | B | the accepted manuscript is free on ScienceDirect, at the address with `/am/` that OpenAlex gives: text 847; card 1577 completed (more iron per dose, but less per day), card 1580 completed (no change in the markers of damage to the gut), its citation changed from supports to nuances |
+| 59 | B | full text on the publisher's page (JAMA), listed by OpenAlex: text 848; card 1608 completed (women at high risk of fracture; the result on fractures is at the limit of significance; the explanation the authors suspect) |
+| 74 | B | free PDF at Cambridge, listed by OpenAlex: text 849; card 1635 completed (six people per dose, paid for by a maker of MK-7), citation corrected (the effect on the proteins starts at 90 µg, not 10) |
+| 80 | B | full text on the publisher's page (JAMA), listed by OpenAlex: text 850; card 1614 completed (the recommendation does not cover people at very high risk) |
+| 135 | B | open archive on ScienceDirect, through the DOI; the page has only the abstract, the text is in its PDF: text 853; card 1611 completed (unmetabolised folic acid in 0 of 34 people after 200 µg, 6 of 11 after 300, 8 of 12 after 400) |
+| 155 | B | open archive on ScienceDirect, through the DOI: text 854; card 1613 completed (the study only observed the role of riboflavin, in 33 TT carriers), with the trial that shows it, a new source, 954 (McNulty 2006, paywalled at `ahajournals.org`; free copy listed at Trinity College Dublin, whose server did not answer: in group B, to try again) |
+| 7 | B → D | paywalled at `nejm.org` (page and PDF), "closed" in OpenAlex and Semantic Scholar, nothing found by an extended search, which gave a review that discusses it, a new source, 955 (Bronner and Pansu 1999, open archive, text 855): there was milk in the meal of the study, which weakens its result; card 1585 completed, and the citations on 1550, 1563, 1585 and 1586 |
+| 33 | B → D | paywalled at Oxford and Wiley (page and PDF), "closed" in OpenAlex and Semantic Scholar, nothing found by an extended search, which gave a review by the same author, a new source, 956 (Heaney 2001, open archive, text 856): card 1552 completed with its estimate of the gain from splitting a dose; card 1587 holds, citations completed |
+| 77 | B | full text on the publisher's page (JAMA Network), through the DOI: text 859; card 1599 completed (what the conclusion rests on, the recovery of the patients, the interest declared by the first author) |
+| 105 | B → D | paywalled at `acpjournals.org` (`/doi/full/` and `/doi/pdf/`), "closed" in OpenAlex and Semantic Scholar, its CiteSeerX record is dead, nothing found by an extended search, which gave two new sources: 959 (Curhan 2004, younger women, free at JAMA, text 860) and 960 (an editorial of 2011, open archive, text 861): card 1590 completed (no clear link with supplements in younger women), citation completed |
+| 118 | B → D | sold for $45 on the journal's site (`jsomonline.org`), "closed" in OpenAlex, nothing in Semantic Scholar nor by an extended search; PubMed's similar articles gave a free meta-analysis on the same question, a new source, 961 (Zhang 2017, PubMed Central, text 862): card 1628 completed (size of the link between retinol and hip fractures, no increase in all fractures, fragile result), citation completed |
+| 119 | B → D | paywalled at `jamanetwork.com` (page and PDF, 1994), "closed" in OpenAlex and Semantic Scholar, nothing found by an extended search, which gave a cohort on the same question, a new source, 962 (Gray 1994, paywalled at `acpjournals.org`): card 1620 completed (flushing figures, from text 802, which describes the trial; liver toxicity in 2 to 5% of people in ordinary use, against 52% in the trial), citation completed |
+| 124 | B → D | paywalled at `degruyterbrill.com` (page and PDF), "closed" in OpenAlex and Semantic Scholar, nothing found by an extended search, which gave a free review by the same authors that describes the study, a new source, 963 (Herrmann and Obeid 2009, text 863): card 1493 completed (modest gain over total B12, misleading in kidney disease), citations completed |
+| 140 | B | no sign on PubMed; paywalled at Wiley (page and PDF), "closed" in OpenAlex and Semantic Scholar; PDF uploaded by an author on ResearchGate, found by an extended search, opened without trouble: text 864; card 1618 corrected (the studies on the brain, in mice, disagree; size of the gain; safety not established), with two new sources, the EFSA opinions of 2026 (964, text 865) and 2008 (965, text 866), both open access |
+| 149 | B | no sign on PubMed, "closed" in OpenAlex and Semantic Scholar, abstract page at Wiley; PDF on the site of a learned society that gave the article a prize (`ssiem.org`), found by an extended search: text 867; card 1544 completed (frequency of the signs, good outcome of early treatment, complications without regular injections), card 1543 holds, citations completed |
+| 162 | B → D | paywalled at `jandonline.org` (page and PDF), "closed" in OpenAlex and Semantic Scholar, "Request full-text" on ResearchGate; an extended search gave only a copy from Sci-Hub, not used, and led to two open access trials, new sources: 966 (Cavalier 2016, text 868) and 967 (Raimundo 2011, text 869): **the short answer of card 1605 rested on one trial** (no effect of the meal on blood levels), trials disagree: corrected; card 1553 completed |
+| 168 | B | no sign on PubMed, "closed" in OpenAlex and Semantic Scholar, yet the PDF opens at Wiley (`/doi/pdfdirect/`, `references.md`); read from France, not known whether it is free elsewhere: text 870; card 1526 completed (origin and exception of the 500-dalton rule; a human trial of iontophoresis without results posted, a new source, 968, text 871) |
+| 175 | B | no sign on PubMed; open archive on ScienceDirect, through the DOI, listed by OpenAlex: text 872; card 1595 completed (fibre itself hardly matters; leavening, fermentation and germination reduce phytate), citation completed |
+| 179 | B | no sign on PubMed; open archive on ScienceDirect, through the DOI, listed by OpenAlex: text 873; card 1556 completed (figures for a single meal and for a whole diet, small study), citation completed |
+| 187 | B → D | paywalled at ScienceDirect, whose page gives extracts of each section; "closed" in OpenAlex, nothing in Semantic Scholar, Europe PMC nor HAL, nor by an extended search. The step it describes was checked against the study that established it, source 89 (text 785), already stored: **card 1491 corrected**, short answer included (the pH alone does not move B12; shown in the laboratory); card 1492 holds |
+| 194 | B → D | paywalled at Wiley (page and PDF), "closed" in OpenAlex and Semantic Scholar, "Request full-text" on ResearchGate, nothing found by an extended search, which gave two free articles on the same question, new sources: 969 (van Loon 2018, text 874) and 970 (Hannibal 2016, text 875): card 1502 corrected (methylmalonic acid rises with a slight loss of kidney function, not only with kidney failure) |
+| 198 | B → D | sold as a PDF at Ovid, "closed" in OpenAlex and Semantic Scholar, not in HAL, nothing found by an extended search. Its claims were checked by a search on the subject: **card 1491 corrected** ("very rare" deficiency replaced by the figures of studies that disagree; the mechanism was also tested in three patients), with four new sources: 971 (Allen 1978, free at `jci.org`, text 876), 972 (Greer 2018, PubMed Central, text 877), 973 (Glasbrenner 1991) and 974 (Girish 2022), both at Springer, to try when the site is back |
+| 217 | B → D | sold on the journal's site (`soard.org`), "closed" in OpenAlex and Semantic Scholar, nothing found by an extended search (the DARE entry of the NCBI Bookshelf only repeats the abstract), which gave three new sources: 975 (Kwon 2022, its update, paywalled at Wiley), 976 (Saarinen 2025, PubMed Central, text 878) and 977 (Kornerup 2019, open access, text 879): card 1532 corrected (the difference between the operations is seen in short trials, not at 10 years) |
+| 220 | B → D | paywalled at Wiley (page and PDF), "closed" in OpenAlex, whose CiteSeerX record is dead, nothing in Semantic Scholar nor by an extended search; a maker's white paper describes the trial. Two new sources: 978 (Brilli 2018, free, text 880) and 979 (the white paper, text 881): card 1572 corrected (no clear advantage in healthy people, who ran the studies, stool counts), card 1551 holds, citations completed |
+| 224 | B | paywalled at Oxford, "closed" in OpenAlex and Semantic Scholar; PDF on the site of an ingredient distributor (`caldic.com`), found by an extended search: text 882. **The short answer of card 1483 was wrong, after the abstract** (feeding hardly changes B12 in muscle, says the full text; B12 in milk varies widely, say later studies) and is corrected, with three new sources: 980 (Ortigues-Marty 2005, text 883), 981 (Duplessis 2019, text 884) and 982 (Duplessis 2024, text 885), all free |
+| 230 | B → D | paywalled at Oxford (DOI added, not on PubMed), "closed" in OpenAlex and Semantic Scholar, nothing found by an extended search. Two new sources on the same question, on PubMed Central: 983 (Berry 2019, text 886) and 984 (EFSA 2023, text 887): card 1615 completed (what the evidence of harm is, the judgement of EFSA), card 1485 holds, citations completed |
+| 233 | B → D | paywalled at `tandfonline.com`, "closed" in OpenAlex and Semantic Scholar, nothing found by an extended search; its design is given by a review already held in full, source 201 (text 791), now cited: **card 1566 corrected**, short answer included (whether citrate or oxide gives more magnesium in the end is not settled), card 1550 holds |
 | 309 | D | wrong text removed; paywalled at the publisher (page and PDF), nothing found by a web search |
 | 286 | B | found on the same site: text 783, analysed; cards 3730 and 3731 corrected, citation on 4065 completed |
 
-## The other sources with no text (112, not sorted)
+## The other sources with no text (113, not sorted)
 
 Not PubMed links: PubMed Central, `doi.org`, agencies and other web pages. By `access`: 90 `unknown`,
-20 `abstract_paywalled`, 2 `abstract_untried` (629, 665). Those with a PubMed Central link should
+20 `abstract_paywalled`, 3 `abstract_untried` (629, 665, 974; the last one at Springer). Those with a PubMed Central link should
 be easy. List them with `fc_find_sources` and `access`.
 
 ## Loose ends

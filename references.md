@@ -178,6 +178,42 @@ record itself: read it at the publisher. When a page has only the abstract and
 a "PDF" or "Free access" mention, open the PDF itself: `<PMC article URL>pdf/`, or the publisher's
 address with `/doi/pdf/` in place of `/doi/`.
 
+**The routine, for each source without a full text**, stopping at the first text found. Do one source at a
+time, with one request per index, not batches of sources: these servers are free and shared.
+
+1. **PubMed**: a `PMCID`, a "Free article" label, the publishers' links.
+2. **The publisher**, through the DOI: the page and its PDF.
+3. **OpenAlex**: `https://api.openalex.org/works/doi:<doi>?select=title,open_access,locations`. Look at every
+   address in `locations`, even when the status is "closed".
+4. **Semantic Scholar**: `https://api.semanticscholar.org/graph/v1/paper/DOI:<doi>?fields=title,openAccessPdf,externalIds`.
+   `openAccessPdf` can give a copy that OpenAlex does not know (one of 2016, on the site of the learned society
+   that wrote it). When the address is dead and the document was offered for free by its owner, look for it in the
+   Wayback Machine (`https://web.archive.org/web/<year>/<address>`).
+5. **A web search** in `extended` mode, on the title and the authors: ResearchGate, repositories, personal sites.
+6. **HAL**, the French open archive, when an author works in France:
+   `https://api.archives-ouvertes.fr/search/?q=title_t:"<words of the title>"&fl=title_s,halId_s,fileMain_s,doiId_s`.
+   A record without `fileMain_s` has no file.
+
+**When no full text is found, check the claim another way** before settling for the abstract. The card matters more
+than the source:
+
+- **Look in the texts we already hold**: `grep -il '<key term>' work/fulltexts/*.txt`, and `fc_find_sources` on the
+  subject. A stored source can settle the claim without being cited on the card. Example: a review of 2022 on B12 was
+  paywalled, but the study of 1978 that established the step it describes was in the pool, cited on another card only;
+  it showed that the short answer was inexact (card 1491).
+- **Go back to the original study** that a review rests on: older articles are often free, and show whether the fact
+  comes from people, animals or the laboratory. Do it even when the review was read: its abstract can say more than its
+  text, and its text more than the study (card 1483).
+- **Look for an account of the study elsewhere**: a review by the same authors, or one that describes it in detail, can
+  give the figures that the abstract leaves out (sources 119 and 124). Say in the citation where the figures come from.
+- **Look at PubMed's "Similar articles"** and at the results of the web search for a free study on the same question
+  (sources 118 and 162).
+
+OpenAlex and Semantic Scholar can be wrong: check that the address holds the article, not a record, a supplement or another
+version. **For the sources we really need only**, go further: the article's page on ResearchGate, the pages of the
+first and last authors, the repositories of their universities, Europe PMC. Don't look in the Wayback Machine for
+the pages of a publisher behind a paywall. Write in the source's `note` which routes were tried.
+
 **Sites where the full text is easy to miss.** Expect one there, and try the route before
 settling for the abstract. Add a line when another site turns out to hide one:
 
@@ -204,8 +240,11 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | Oxford University Press (`academic.oup.com`: JCEM, European Journal of Endocrinology, Sleep, ...) | the abstract and "Get access", even when an index says that the PDF is free | the articles of 1997 to 2014 tried are behind a paywall; a guideline of 2025 is open, after a robot check that the user passes in the window |
 | NEJM Evidence (`evidence.nejm.org`) | on PubMed, only the abstract | `https://evidence.nejm.org/doi/pdf/<doi>` |
 | Wiley (`onlinelibrary.wiley.com`), older articles | the abstract, with "PDF" and "Download PDF" buttons | not free: `/doi/pdf/<doi>` redirects to `/doi/abs/<doi>`, the abstract again (an article of 1977 tried). That redirect is the sign of a paywall: settle for the abstract |
+| Wiley, when `/doi/pdf/<doi>` gives an embedded reader with no text instead of the abstract (an article of *Experimental Dermatology*, 2000) | "Skip to Article Content" only; the indexes say "closed" | the PDF is open to us: `https://onlinelibrary.wiley.com/doi/pdfdirect/<doi>`. Its footer says "Cochrane France", which is how Wiley labels our connection, from France; open access PDFs carry it too, so it does not tell whether the article is free elsewhere. Being in France does not open everything: when `/doi/pdf/` leads back to the abstract, `/doi/pdfdirect/` does too (two articles tried, of 1998 and 2015) |
 | FASEB Journal (`faseb.onlinelibrary.wiley.com`), "FJ Express Summary" articles | the abstract, page and PDF locked | the "Supporting Information" of the same page, free: the PDFs `fsb2...-sup-000<n>.pdf` of `full_text_links` hold the printed summary and the complete online article (one of 2001). Take the latest version: there can be an erratum |
 | Wiley's reader (`/doi/epdf/<doi>`), articles marked "Free to Read" | page 1 only, with "Downloading and printing are disabled" | in the same tab: the reader loads each page when it is scrolled into view. Scroll through all of them (its header gives their number), reading each page as it is displayed (one of 2003, 8 pages) |
+| Gut (`gut.bmj.com`), articles of 2015 and 2017 tried | on PubMed, only the abstract, with no mention of a free copy | `https://gut.bmj.com/content/gutjnl/<volume>/<issue>/<first page>.full.pdf` |
+| ScienceDirect, accepted manuscripts (an article of *The Lancet Haematology*, 2017) | not known from PubMed; OpenAlex gives the address | `https://www.sciencedirect.com/science/article/am/pii/<PII>`: the authors' version, as a PDF |
 | FlipHTML5 (`fliphtml5.com/<a>/<b>`), flipbooks of booklets | a page around an embedded reader, with no text | the page images: `https://online.fliphtml5.com/<a>/<b>/files/large/<n>.webp`, `n` from 1 (the number of pages is `pageCount` in `javascript/config.js`). Download them into `work/` and read them as images |
 | Simon Wessely's site (`simonwessely.com`), articles of this author on chronic fatigue, whatever the journal | nothing on PubMed or at the publisher | `https://simonwessely.com/papers-chronic-fatigue-syndrome/` numbers the articles; the PDF is `https://www.simonwessely.com/Downloads/Publications/CFS/<number>.pdf` (59, 104, 169 and 192 tried). For other authors too, search the web for the title: a personal site can hold a paywalled article |
 | Blood (`ashpublications.org`) | for some articles, the abstract and an offer to buy, although PubMed says "Free article" | the second publisher's link of PubMed (Elsevier, `linkinghub.elsevier.com`): the same article in open archive on ScienceDirect |
@@ -213,6 +252,7 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | Annals of Internal Medicine (`acpjournals.org`) | the abstract and an offer to buy, even for an article marked FREE | `https://www.acpjournals.org/doi/pdf/<doi>` for some, `https://www.acpjournals.org/doi/full/<doi>` for others (one of 2004): try both |
 | Magnesium Research and other John Libbey journals (`jle.com`) | PubMed's link gives a 404; the article's page has the abstract and "Article offert aux utilisateurs connectés" | through the DOI, or a web search for the title. The text needs a free account, which gives one article a day: note it in `articles_to_get.md` |
 | University of Zurich repository, ZORA (`zora.uzh.ch`) | time-outs at the old addresses, `https://www.zora.uzh.ch/id/eprint/<n>` | it moved: the new address is `https://www.zora.uzh.ch/handle/20.500.14742/<another number>`, which OpenAlex gives (`https://api.openalex.org/works/doi:<doi>?select=locations`). It has never opened either (blank page): try once, then note the article in `articles_to_get.md` |
+| EFSA Journal (`efsa.onlinelibrary.wiley.com`), opinions of 2008 and 2026 tried | the abstract page; `/doi/pdf/` gives an embedded reader with no text | `https://efsa.onlinelibrary.wiley.com/doi/pdfdirect/<doi>`: the PDF, open access |
 | Ichushi-Web (`search.jamas.or.jp`), the Japanese medical index | an ID and password page | not open without a subscription. CiNii Research (`https://cir.nii.ac.jp/articles?q=...`) is free and marks the records that are also in Ichushi; J-STAGE (`https://www.jstage.jst.go.jp/result/global/-char/ja?globalSearchKey=...`) searches the full texts, mostly free as PDFs. The text of old scans is unreliable: read the tables as images |
 | SciSpace (`scispace.com`), copies of articles paywalled elsewhere | nothing on PubMed or at the publisher | a direct PDF, `https://scispace.com/pdf/<title>-<code>.pdf`, found by a web search on the title in `extended` mode (an article of 1983). A scan: check the figures against the abstract |
 | ResearchGate (`researchgate.net/publication/<n>`), copies uploaded by the authors | "Download full-text PDF" and the first page only | the PDF address in `full_text_links` (an article of 2015, paywalled everywhere else). Found by a web search on the title in `extended` mode; OpenAlex does not know these copies. When the search does not give the page, the Wikidata entry of the article can hold its number `<n>` (one of 2014). The site can restrict access for a time: try again another day |
@@ -262,8 +302,8 @@ have been looked for are part of the work, along with the new cards: those with 
 1. List them with `fc_find_sources`, `access: ["abstract_untried", "unknown"]`, `include_cards: true`
    and `root_ids`, the subtree being fact-checked. When we are doing one card at a time, keep `include_cards` at `false` (its default): the other cards citing a source are not needed. Use `include_cards: true` when a source has just moved from an abstract to a full text: every card citing it must then be checked again against the full text, so the citing cards are needed. Take up to 10, those whose `note` names a copy
    to try first, then the other `abstract_untried`, then the `unknown`.
-2. For each, look at its `note` and at `work/pages/log.jsonl` for what was tried, then try the free
-   copies and the publisher's page and PDF (see "Look for a free full text").
+2. For each, look at its `note` and at `work/pages/log.jsonl` for what was tried, then follow the routine
+   (see "The routine, for each source without a full text").
 3. **Full text reached**: read the passages behind each card citing the source, and check the card and
    the justification against them. Correct what does not hold (`fc_update_card`, `fc_cite`), record
    the verdict again if the card changed, put the full text's address in `url`, and set `full_text`.
