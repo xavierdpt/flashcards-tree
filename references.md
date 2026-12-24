@@ -21,6 +21,7 @@ asking first: the rule of CLAUDE.md against web searches does not apply to fact-
 | `card_sources` | a **citation**: card, source, **stance** (`supports`, `nuances`, `contradicts`), **justification**, optional locator (page, table, figure) |
 | `card_no_source` | cards judged not to need fact-checking, with a short reason |
 | `card_to_check` | cards judged to need fact-checking and not checked yet, with a short reason: the site labels them "To be fact-checked" |
+| `fulltexts` | each full text collected: its source, and whether it was analysed (see "Analysing the collected full texts") |
 | `card_fact_check` | a card's **verdict** (`confirmed`, `corrected`), the summary of the searches run, the date, and the card's text at that time |
 
 A source cited by several cards is one row of `sources`: `fc_get_source` with `include_cards: true` lists every card that
@@ -201,6 +202,12 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | NEJM Evidence (`evidence.nejm.org`) | on PubMed, only the abstract | `https://evidence.nejm.org/doi/pdf/<doi>` |
 | Wiley (`onlinelibrary.wiley.com`), older articles | the abstract, with "PDF" and "Download PDF" buttons | not free: `/doi/pdf/<doi>` redirects to `/doi/abs/<doi>`, the abstract again (an article of 1977 tried). That redirect is the sign of a paywall: settle for the abstract |
 | FlipHTML5 (`fliphtml5.com/<a>/<b>`), flipbooks of booklets | a page around an embedded reader, with no text | the page images: `https://online.fliphtml5.com/<a>/<b>/files/large/<n>.webp`, `n` from 1 (the number of pages is `pageCount` in `javascript/config.js`). Download them into `work/` and read them as images |
+| Simon Wessely's site (`simonwessely.com`), articles of this author on chronic fatigue, whatever the journal | nothing on PubMed or at the publisher | `https://simonwessely.com/papers-chronic-fatigue-syndrome/` numbers the articles; the PDF is `https://www.simonwessely.com/Downloads/Publications/CFS/<number>.pdf` (59, 104 and 192 tried). For other authors too, search the web for the title: a personal site can hold a paywalled article |
+| Blood (`ashpublications.org`) | for some articles, the abstract and an offer to buy, although PubMed says "Free article" | the second publisher's link of PubMed (Elsevier, `linkinghub.elsevier.com`): the same article in open archive on ScienceDirect |
+| Journal of Bone and Mineral Research (now at `academic.oup.com`) | the abstract and "Get access", although PubMed says "Free article" | its former publisher: `https://onlinelibrary.wiley.com/doi/<doi>`, second link of PubMed (an article of 2013) |
+| Annals of Internal Medicine (`acpjournals.org`) | the abstract and an offer to buy, even for an article marked FREE | `https://www.acpjournals.org/doi/pdf/<doi>` for some, `https://www.acpjournals.org/doi/full/<doi>` for others (one of 2004): try both |
+| Magnesium Research and other John Libbey journals (`jle.com`) | PubMed's link gives a 404; the article's page has the abstract and "Article offert aux utilisateurs connectés" | through the DOI, or a web search for the title. The text needs a free account, which gives one article a day: note it in `articles_to_get.md` |
+| University of Zurich repository, ZORA (`zora.uzh.ch`) | time-outs at the old addresses, `https://www.zora.uzh.ch/id/eprint/<n>` | it moved: the new address is `https://www.zora.uzh.ch/handle/20.500.14742/<another number>`, which OpenAlex gives (`https://api.openalex.org/works/doi:<doi>?select=locations`). It has never opened either (blank page): try once, then note the article in `articles_to_get.md` |
 | Ichushi-Web (`search.jamas.or.jp`), the Japanese medical index | an ID and password page | not open without a subscription. CiNii Research (`https://cir.nii.ac.jp/articles?q=...`) is free and marks the records that are also in Ichushi; J-STAGE (`https://www.jstage.jst.go.jp/result/global/-char/ja?globalSearchKey=...`) searches the full texts, mostly free as PDFs. The text of old scans is unreliable: read the tables as images |
 | emc (`medicines.org.uk`), NIH ODS, Endocrine Society patient pages | the titles of collapsed sections | ask the user to click "Expand All" or to open the sections |
 
@@ -218,6 +225,10 @@ that have only an abstract, and write it in the source's `note`.
 
 A paywalled article whose abstract states
 the fact can be cited; one whose abstract does not cannot.
+
+**When a text needs an account, or a site limits how many can be read**, don't ask the user each time: look
+for another copy, then note the article in **`articles_to_get.md`**, with its address and a precise reason to
+get it (what it could change on which card), and go on.
 
 **Record how much was read** in the source's `access`, each time you read it or look for its full
 text (`fc_add_source`, `fc_update_source`); `access_checked` takes the day's date by itself:
@@ -371,6 +382,32 @@ you need rather than reading it whole. Long pages come in parts (`offset`, `next
 are fetched with the browser's cookies and converted to text. `bin/browser stop` closes
 it when the work is done.
 
+## Analysing the collected full texts
+
+The full texts read so far are gone through **one by one**, each drawn at random among those not
+analysed yet. This is a separate task, done when the user asks for it. The table `fulltexts` tracks
+it; the texts are copyrighted, so they are not in the database nor in git: each is a file
+`work/fulltexts/<id>.txt`, copied there when the text is added, and exists only on the machine that
+collected it.
+
+1. **Draw** one with `fc_fulltext_candidates`. It gives the `file` to read, the stored `source` when
+   there is one, and how many are left.
+2. **Read the whole file**, in parts when it is long, and check that it is the article its title says.
+   When it is not the full text (an abstract, a scan without text), look for a better copy and put it
+   in place with `fc_add_fulltext` and `replace: true`, or dismiss it.
+3. **Analyse it** as the user asks.
+4. **Record** it with `fc_record_fulltext`: `analyzed` with a `note` of what was found and changed, or
+   `dismissed` with the reason (not a full text, another article than expected, off topic). It is not
+   drawn again, unless `fc_reset_fulltexts` puts it back. `title` and `source_id` correct what was
+   guessed when the text was added.
+
+**Adding the full texts collected later**: at the end of a fact-checking round, call
+`fc_collect_fulltexts`. It adds the new full texts among the pages saved by `fc_read_page` in
+`work/pages/`, and leaves out abstracts and other copies of a text already there. Look at the
+`doubtful` texts it returns (long, but perhaps a paywalled page with its references) and add the good
+ones with `fc_add_fulltext`. Add the same way a text saved elsewhere in `work/` (a PDF converted with
+`pdftotext -layout`), with its `url` and `source_id`. There is one full text per source.
+
 ## Stances and justifications
 
 Each citation has a stance:
@@ -444,6 +481,12 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 | `fc_open_page` | `url` | opens the page in a new tab and returns at once |
 | `fc_list_tabs` | — | the open tabs: `tab`, `title`, `url`, `asked`, `outcome`, `reason` |
 | `fc_close_tabs` | `tabs[]` | closes these tabs |
+| `fc_fulltext_candidates` | `count`=1 | random full texts not analysed yet, with their file, their source and the counts (`missing: true`: the file is not on this machine) |
+| `fc_find_fulltexts` | `query`="", `status?` (`to_analyze`, `analyzed`, `dismissed`), `limit`=50 | the full texts matching title, url, note or source |
+| `fc_collect_fulltexts` | `dir`=work/pages, `dry_run`=false | adds the new full texts of a folder; returns `added`, `already_there`, `doubtful` |
+| `fc_add_fulltext` | `file`, `url?`, `title?`, `source_id?`, `replace`=false | adds one text file; `FULLTEXT_EXISTS` names the one with the same source, address or content |
+| `fc_record_fulltext` | `id`, `outcome` (`analyzed`, `dismissed`), `note`, `title?`, `source_id?` | records the analysis |
+| `fc_reset_fulltexts` | `ids[]` | puts full texts back among those to analyse |
 
 `fc_get_node` shows each card's `citations`, `fact_check`, `no_source` and `to_check`.
 

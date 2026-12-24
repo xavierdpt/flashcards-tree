@@ -167,9 +167,28 @@ they state common sense; cards on software are not, unless you are unsure of the
 in `references.md`, "Marking cards to be fact-checked". Existing cards are not reviewed for this
 unless the user asks.
 
-**First priority: fact-check "Human body"** (id 510, under "Health and personal care"). Its decks were
+**Analysing the collected full texts** is another task done only when the user asks: the full texts
+read so far are drawn one by one with `fc_fulltext_candidates`, analysed, and recorded with
+`fc_record_fulltext`; `fc_collect_fulltexts` adds those collected since. See "Analysing the collected
+full texts" in `references.md`.
+
+**Top priority: find and collect the missing full texts.** Many stored sources were read only as
+abstracts although a full text exists. We are sorting them, fetching the texts that can be found and
+adding them to the pool of full texts. The status, the lists of sources left, what the signs of a full
+text are worth and the loose ends are in **`sorting.md`**: read it before continuing, and update it
+after each source settled. When the user asks to continue without saying what, continue this.
+**During this task, don't analyse the texts: that comes later.** One exception: when a source goes from
+abstract only to full text, look in the text for the passages behind the cards that cite it, and if
+they show that a card or a citation needs fixing (a wrong or missing limit, a claim removed only
+because the abstract did not mention it), fix it at once (`references.md`, "Checking sources again
+for a full text"). The text stays in the pool, to be analysed later. **Articles that need an account, or
+that a site limits**, are not asked for one by one: they are noted in `articles_to_get.md`, with the
+reason to get them, for the user to fetch when they want. Remove this paragraph when `sorting.md` is
+retired.
+
+**Next priority, after the full texts: fact-check "Human body"** (id 510, under "Health and personal care"). Its decks were
 written from memory in December 2026, and most of their cards are still marked "to be
-fact-checked". When the user asks to continue, draw from it with
+fact-checked". When the user asks to continue this fact-checking, draw from it with
 `fc_source_candidates` (`root_ids: [510]`, `to_check: true`), whose `stats` give the current count.
 **Continuing also means checking again the sources read only as abstracts, or with no record of
 how they were read**, unless we know that the full text was tried and is not available:
@@ -441,7 +460,7 @@ permission prompt; the others ask.
 | `fc_image_candidates` | `count`=15, `root_ids?[]` | `{stats{cards, with_image, no_image, unreviewed, scope?}, cards[{id, deck_id, deck, lang, question, short_answer, explanation}]}`: random cards with no image or 3D scene and no "no image" verdict, from the whole tree or the subtrees given (`stats.scope` counts them) |
 | `fc_mark_no_image` | `ids[]`, `reason`="" | `{marked[], reason, stats}`; refused (`IMAGE_EXISTS`) for a card with an image |
 | `fc_unmark_no_image` | `ids[]` | `{unmarked[], not_marked[], stats}` |
-| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_list_venues`, `fc_set_venues`, `fc_cite`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page`, `fc_list_tabs`, `fc_close_tabs` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser |
+| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_list_venues`, `fc_set_venues`, `fc_cite`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page`, `fc_list_tabs`, `fc_close_tabs`, `fc_fulltext_candidates`, `fc_find_fulltexts`, `fc_collect_fulltexts`, `fc_add_fulltext`, `fc_record_fulltext`, `fc_reset_fulltexts` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser; analysing the collected full texts |
 | `fc_retire_node` | `id`, `into`, `dry_run`=false | `{retired, into, children_moved[], links_moved_out[], links_moved_in[], links_dropped[{was, reason}]}` |
 | `fc_copy_links` | `from`, `to`, `direction`="out" \| "in", `ids?[]`, `move`=false, `dry_run`=false | `{copied[], skipped[{from_id, to_id, reason}], moved}` |
 | `fc_snapshot` | `label` | `{file, nodes, cards, links, created_at}`: copy in `data/snapshots/<label>.db`; never overwrites |

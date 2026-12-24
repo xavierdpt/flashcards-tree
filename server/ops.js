@@ -11,6 +11,10 @@ import {
 import { dumpedIds, editClose, editDump, editStart, editStatus } from './edit-session.js';
 import { closeTabs, listTabs, openPage, readPage } from './browser.js';
 import { exportSite } from './export.js';
+import {
+  addFulltext, collectFulltexts, findFulltexts, FULLTEXT_OUTCOMES, FULLTEXT_STATUSES, fulltextCandidates, recordFulltext, resetFulltexts,
+} from './fulltexts.js';
+import { MAX_FULLTEXT_NOTE } from './limits.js';
 
 const id = z.number().int().positive();
 const tags = z.array(z.string()).min(MIN_TAGS).max(MAX_TAGS);
@@ -487,6 +491,74 @@ export const ops = {
       'are known to have none; a tab where a full text may still be found stays open for the user.',
     input: { tabs: z.array(z.number().int().min(1)).min(1).describe('tab numbers, from read_page or list_tabs') },
     run: (fc, a) => closeTabs(a.tabs),
+  },
+
+  // ---- analysing the collected full texts (references.md, "Analysing the collected full texts")
+
+  fulltext_candidates: {
+    description: 'Draw at random collected full texts that were not analysed yet (one by default), with their file to ' +
+      'read, their stored source if any, and counts (stats). missing: true means that the file is not on this machine.',
+    input: { count: z.number().int().min(1).max(50).default(1) },
+    run: (fc, a) => fulltextCandidates(fc, a.count ?? 1),
+  },
+
+  find_fulltexts: {
+    description: 'List the collected full texts whose title, url, note or source (title, authors, doi) contain the query ' +
+      '(all without one), with their status and the note of their analysis.',
+    input: {
+      query: z.string().default(''),
+      status: z.enum(FULLTEXT_STATUSES).optional(),
+      limit: z.number().int().min(1).max(5000).default(50),
+    },
+    run: (fc, a) => findFulltexts(fc, { query: a.query ?? '', status: a.status ?? null, limit: a.limit ?? 50 }),
+  },
+
+  add_fulltext: {
+    write: true,
+    description: 'Add one full text to those to analyse, from a text file of the project folder (convert a PDF first with ' +
+      'pdftotext -layout). The text is copied to work/fulltexts/<id>.txt. Its source is found by address, title or DOI ' +
+      'unless source_id is given. Refused (FULLTEXT_EXISTS) when its source, address or content is already there.',
+    input: {
+      file: z.string().min(1).describe('text file, e.g. work/pages/<name>.txt'),
+      url: z.string().url().optional().describe('where the text comes from; by default the first line of the file when it is a url'),
+      title: z.string().max(MAX_SOURCE_TITLE).optional().describe('by default the title of its source, or a line of the text'),
+      source_id: id.optional(),
+      replace: z.boolean().default(false).describe('put this copy in place of the one already there, to be analysed again'),
+    },
+    run: (fc, a) => addFulltext(fc, { file: a.file, url: a.url, title: a.title, sourceId: a.source_id, replace: a.replace ?? false }),
+  },
+
+  collect_fulltexts: {
+    write: true,
+    description: 'Add every new full text of a folder of saved texts, by default work/pages/ (the pages of read_page): ' +
+      'run it after collecting new ones. Abstracts and copies of a text already there are left out; long texts ' +
+      'not certain to be full texts are listed in doubtful, to add with add_fulltext. Subfolders are not read.',
+    input: {
+      dir: z.string().min(1).optional().describe('folder of .txt files; by default work/pages'),
+      dry_run: z.boolean().default(false),
+    },
+    run: (fc, a) => collectFulltexts(fc, { dir: a.dir, dryRun: a.dry_run ?? false }),
+  },
+
+  record_fulltext: {
+    write: true,
+    description: 'Record that a full text was analysed, or dismissed (not a full text, unreadable, not the article expected): ' +
+      'it is not drawn again. Recording again replaces the outcome and the note. title and source_id correct those stored.',
+    input: {
+      id,
+      outcome: z.enum(FULLTEXT_OUTCOMES),
+      note: z.string().min(1).max(MAX_FULLTEXT_NOTE).describe('what the analysis found and changed, or why the text is dismissed'),
+      title: z.string().max(MAX_SOURCE_TITLE).optional(),
+      source_id: id.nullable().optional(),
+    },
+    run: (fc, a) => recordFulltext(fc, { id: a.id, outcome: a.outcome, note: a.note, title: a.title, sourceId: a.source_id }),
+  },
+
+  reset_fulltexts: {
+    write: true,
+    description: 'Put full texts back among those to analyse (their outcome and note are dropped).',
+    input: { ids: z.array(id).min(1) },
+    run: (fc, a) => resetFulltexts(fc, a.ids),
   },
 
   // ---- restructuring helpers: structure and links only

@@ -49,7 +49,7 @@ export const STANCES = ['supports', 'nuances', 'contradicts'];
 export const VERDICTS = ['confirmed', 'corrected'];
 const SUPPORTING = "('supports', 'nuances')";
 
-const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_DB_PATH = process.env.FC_DB || path.join(ROOT_DIR, 'data', 'flashcards.db');
 
 export class FcError extends Error {
@@ -170,6 +170,21 @@ CREATE TABLE IF NOT EXISTS card_sources (
   PRIMARY KEY (card_id, source_id)
 );
 CREATE INDEX IF NOT EXISTS card_sources_source ON card_sources(source_id);
+
+-- The collected full texts, analysed one by one (server/fulltexts.js). Only what identifies a text is
+-- here: the text itself is in work/fulltexts/<id>.txt, out of git. outcome: null until analysed.
+CREATE TABLE IF NOT EXISTS fulltexts (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_id   INTEGER UNIQUE REFERENCES sources(id) ON DELETE SET NULL,
+  url         TEXT UNIQUE,
+  title       TEXT NOT NULL CHECK (length(trim(title)) > 0),
+  length      INTEGER NOT NULL,
+  hash        TEXT NOT NULL UNIQUE,
+  outcome     TEXT CHECK (outcome IN ('analyzed', 'dismissed')),
+  note        TEXT NOT NULL DEFAULT '',
+  added_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  analyzed_at TEXT
+);
 
 -- Cards judged not to need fact-checking: left out of source_candidates.
 CREATE TABLE IF NOT EXISTS card_no_source (
@@ -465,7 +480,7 @@ export function cardHash(c) {
 }
 
 export class FlashcardsTree {
-  constructor(dbPath = DEFAULT_DB_PATH, { editDir, snapshotDir, imageDir, toolsDir, sceneDir } = {}) {
+  constructor(dbPath = DEFAULT_DB_PATH, { editDir, snapshotDir, imageDir, toolsDir, sceneDir, fulltextDir } = {}) {
     if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     this.dbPath = dbPath;
     this.snapshotDir = snapshotDir ?? process.env.FC_SNAPSHOT_DIR
@@ -484,6 +499,8 @@ export class FlashcardsTree {
       : (process.env.FC_SVG_TOOLS_DIR ?? (projectDb ? path.join(ROOT_DIR, 'svg-tools') : null));
     this.sceneDir = sceneDir !== undefined ? sceneDir
       : (process.env.FC_SCENE_DIR ?? (projectDb ? path.join(ROOT_DIR, 'scenes') : null));
+    this.fulltextDir = fulltextDir !== undefined ? fulltextDir
+      : (process.env.FC_FULLTEXT_DIR ?? (projectDb ? path.join(ROOT_DIR, 'work', 'fulltexts') : null));
     this._migrateCardsAutoincrement();
     this.db.exec(SCHEMA);
     this._migrateQuestionText();

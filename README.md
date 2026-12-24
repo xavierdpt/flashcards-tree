@@ -85,6 +85,7 @@ it, and `bin/node`, `bin/fc`, `bin/serve`, `bin/dev` and the MCP server go throu
 | rendering shared by viewer and site | `marked`, with maths protected and marked for MathJax | `shared/render.js`, `shared/mathjax-config.js`, `shared/labels.js` |
 | backend | Node.js 26 + Express 5 | `server/index.js` (HTTP), `server/ops.js` (operations) |
 | database | SQLite via `better-sqlite3` 13 (FTS5 for full-text) | `server/db.js` (schema + rules), file `data/flashcards.db` |
+| collected full texts | tracking in the database, texts on disk (git-ignored) | `server/fulltexts.js`, folder `work/fulltexts/` |
 | editing sessions | files on disk | `server/edit-session.js`, `server/deck-file.js`, folder `data/edit/` |
 | static site | generated HTML + JSON data + CSS + small scripts (deck pages, search, references, game) | `server/export.js`, `server/site/` (`style.css`, `card-view.js`, `deck.js`, `search.js`, `references.js`, `game-logic.js`, `game.js`) |
 | publishing | git (temporary repository, force-push), on the host | `bin/publish` |
@@ -97,7 +98,7 @@ it, and `bin/node`, `bin/fc`, `bin/serve`, `bin/dev` and the MCP server go throu
 
 Environment variables: `FC_DB` (database file), `FC_EDIT_DIR` (editing-session folder),
 `FC_SNAPSHOT_DIR` (snapshot folder), `FC_SVG_DIR` and `FC_SVG_TOOLS_DIR` (card images and their
-generators), `FC_SCENE_DIR` (3D scenes), `PORT` (web server). Paths must be inside the project.
+generators), `FC_SCENE_DIR` (3D scenes), `FC_FULLTEXT_DIR` (collected full texts), `PORT` (web server). Paths must be inside the project.
 
 ## The database is versioned
 

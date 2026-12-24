@@ -19,3 +19,4 @@ export const MAX_SOURCE_NOTE = 1000;      // free note on a source
 export const MAX_JUSTIFICATION = 1000;    // why a source supports, nuances or contradicts a card
 export const MAX_LOCATOR = 200;           // page, table, figure, section
 export const MAX_FACT_CHECK_SUMMARY = 2000; // how a card was checked (queries on both sides)
+export const MAX_FULLTEXT_NOTE = 2000;     // what the analysis of a full text found
