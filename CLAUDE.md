@@ -183,7 +183,7 @@ abstracts although a full text exists. We are sorting them, fetching the texts t
 adding them to the pool of full texts. The status, the lists of sources left, what the signs of a full
 text are worth and the loose ends are in **`sorting.md`**: read it before continuing, and update it
 after each source settled. When the user asks to continue without saying what, continue this.
-**Order of the groups of `sorting.md`: C before B** (A is finished), one source at a time.
+**Next in `sorting.md`: group B** (A and C are finished), one source at a time.
 **During this task, don't analyse the texts: that comes later.** One exception: when a source goes from
 abstract only to full text, look in the text for the passages behind the cards that cite it, and if
 they show that a card or a citation needs fixing (a wrong or missing limit, a claim removed only
