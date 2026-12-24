@@ -248,6 +248,15 @@ export const ops = {
     run: (fc, a) => fc.unmarkNoImage(a.ids),
   },
 
+  sync_media: {
+    write: true,
+    description: 'Raise by 1 the version of every card whose images (svg/) or 3D scene (scenes/) were added, changed or ' +
+      'removed since the last call. Run it once an image or a scene is finished, and before a commit: check ' +
+      'reports the cards left, and the site is not exported until then. Returns {cards: [{id, version}]}.',
+    input: {},
+    run: (fc) => fc.syncMedia(),
+  },
+
   // ---- bibliographic references and fact-checking (references.md)
 
   source_candidates: {

@@ -47,6 +47,7 @@ test('a scene is the illustration of its card: candidates, verdicts, checks, orp
   assert.equal(fc.imageStats().with_image, 1);
   assert.deepEqual(fc.imageCandidates(50).cards.map((c) => c.id).sort(), ids.slice(1).sort());
   assert.equal(code(() => fc.markNoImage([ids[0]])), 'IMAGE_EXISTS');
+  fc.syncMedia();
   assert.deepEqual(fc.check().problems, []);
   fs.writeFileSync(path.join(imageDir, `${ids[0]}.svg`), SVG);
   assert.match(fc.check().problems.join('\n'), /both an image .* and a 3D scene/);
@@ -63,6 +64,7 @@ test('export: scenes, their player and three.js, only when a card has a scene', 
   assert.equal(exportSite(fc, path.join(dir, 'without')).scenes, 0);
   assert.ok(!fs.existsSync(path.join(dir, 'without', 'assets', 'three.js')));
   scene(ids[0]);
+  fc.syncMedia();
   const site = path.join(dir, 'with');
   assert.equal(exportSite(fc, site).scenes, 1);
   for (const f of ['assets/three.js', 'assets/scene-view.js', `scenes/${ids[0]}.js`]) assert.ok(fs.existsSync(path.join(site, f)), f);

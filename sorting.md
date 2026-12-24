@@ -26,7 +26,8 @@ the texts that exist and add them to the pool of full texts. The pool is analyse
 | **E.** to get by hand | 4 | an account is needed, reading is limited, or the site does not open: listed in **`articles_to_get.md`** with the reason to get them; the user decides |
 | **D.** already marked `abstract_paywalled` | 46 | skip for now; perhaps search for a copy on an author's site later |
 
-Group A is finished. Next step proposed, not started: group B or C, one source at a time in the same way.
+Group A is finished. **Next: group C, then group B**, one source at a time in the same way. A source of C whose
+PubMed page shows a free text is fetched at once; one that shows no sign gets the same search as group B.
 
 **A (0)**: finished on 2026-12-24. Of its 32 sources, 28 were found; 4 are in group E.
 

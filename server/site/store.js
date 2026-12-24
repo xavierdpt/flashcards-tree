@@ -1,6 +1,8 @@
 // What the reader keeps in the browser (localStorage), without the DOM: window.FcStore, tested with
 // a small fake storage in test/store.test.js.
-//   - fc-reasons: the cards disagreed with, {"<card id>": "<reason, may be empty>"};
+//   - fc-reasons: the cards disagreed with, {"<card id>": "<reason, may be empty>"}, with the
+//     version of the card the reader disagreed with: [version, "<reason>"], or the reason alone for
+//     version 1, as it was written before cards had versions;
 //   - fc-folders: the bookmark folders, {a: id of the current one, f: [[id, name, [card ids, in the
 //     order they were added]]]}. The empty name is the first folder, shown as "Bookmarks";
 //   - fc-reserve: room held while a text is typed (reserve() below), as spaces.
@@ -17,7 +19,7 @@
   var MAX_REASON = 255;
   var MAX_FOLDER = 60;
   // In JSON, a quote or a backslash takes two characters; clean() leaves nothing that takes more.
-  var REASON_ROOM = 2 * MAX_REASON + 20; // with the card id and the punctuation
+  var REASON_ROOM = 2 * MAX_REASON + 32; // with the card id, the version and the punctuation
   var FOLDER_ROOM = 2 * MAX_FOLDER + 80; // with the first folder, not written until then
 
   function fail(code, cause) {
@@ -118,24 +120,44 @@
 
     // ---- disagreements ----
 
-    /** {card id: reason} */
-    function reasons() {
+    /** As stored: {card id: reason or [version, reason]} */
+    function rawReasons() {
       var r = read(REASONS);
       if (!r || typeof r !== 'object' || Array.isArray(r)) r = {};
       oldIds(OLD_DISAGREED).forEach(function (id) { if (!(id in r)) r[id] = ''; });
       return r;
     }
 
-    function disagreed() { return Object.keys(reasons()).map(Number); }
+    function disagreed() { return Object.keys(rawReasons()).map(Number); }
 
-    function setReason(id, text, token) {
-      var r = reasons();
-      r[id] = clean(text, MAX_REASON);
+    /** {card id: {version, reason}}: `version` is the one the reader disagreed with. */
+    function disagreements() {
+      var raw = rawReasons(), out = {};
+      Object.keys(raw).forEach(function (id) {
+        var v = raw[id];
+        out[id] = Array.isArray(v) ? { version: Number(v[0]) || 1, reason: String(v[1] || '') } : { version: 1, reason: String(v || '') };
+      });
+      return out;
+    }
+
+    /** {card id: reason} */
+    function reasons() {
+      var all = disagreements();
+      Object.keys(all).forEach(function (id) { all[id] = all[id].reason; });
+      return all;
+    }
+
+    /** `version`: the version of the card disagreed with; without it, the one stored is kept. */
+    function setReason(id, text, version, token) {
+      var r = rawReasons();
+      var v = version || (id in r ? disagreements()[id].version : 1);
+      var reason = clean(text, MAX_REASON);
+      r[id] = v > 1 ? [v, reason] : reason;
       save(REASONS, r, OLD_DISAGREED, token);
     }
 
     function removeReason(id, token) {
-      var r = reasons();
+      var r = rawReasons();
       delete r[id];
       save(REASONS, r, OLD_DISAGREED, token);
     }
@@ -255,7 +277,7 @@
     return {
       read: read, write: function (key, value) { if (value == null) remove(key); else setText(key, JSON.stringify(value)); },
       reserve: reserve, release: release, suspend: suspend, resume: resume,
-      reasons: reasons, disagreed: disagreed, setReason: setReason, removeReason: removeReason, reserveReason: reserveReason,
+      disagreements: disagreements, reasons: reasons, disagreed: disagreed, setReason: setReason, removeReason: removeReason, reserveReason: reserveReason,
       folders: folders, currentFolder: currentFolder, toggleBookmark: toggleBookmark, setCurrent: setCurrent,
       addFolder: addFolder, renameFolder: renameFolder, deleteFolder: deleteFolder, moveCards: moveCards, removeCards: removeCards,
       reserveFolder: reserveFolder, usage: usage,

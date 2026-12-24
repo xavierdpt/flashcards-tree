@@ -3,9 +3,11 @@
 //     Its cards are listed last added first; they are moved to another folder by drag and drop (a
 //     selected card takes the whole selection with it), or with the "Move to…" list, for touch
 //     screens and the keyboard. Moving a card always takes it out of the folder it comes from.
-//   - The cards disagreed with, with their reasons, and their export: a JSON file of
-//     [{id, title, reason}], where the title is the text of the question, null for a card that is no
-//     longer on the site. Exporting stores nothing and removes nothing.
+//   - The cards disagreed with, with their reasons: first those updated since the reader disagreed
+//     (the version of the card is now greater than the one stored), which can be shown alone.
+//   - Their export: a JSON file of [{id, title, reason, version, current_version}], where the title is
+//     the text of the question, and version the one disagreed with; title and current_version are
+//     null for a card that is no longer on the site. Exporting stores nothing and removes nothing.
 //   - The questions come from the search index (data/search.json). Until it is loaded, the lists wait.
 // The page is drawn again after each change, here or in another tab; the texts being typed stay.
 (function () {
@@ -38,6 +40,7 @@
     var selected = {};     // card id -> true, in the current folder
     var shownFolder = null;
     var limits = { folder: PAGE_SIZE, reasons: PAGE_SIZE };
+    var onlyUpdated = false;
     var dragged = null;    // ids of the cards being dragged
     var typing = null;     // {id: folder id or null for a new one, form}
 
@@ -224,13 +227,23 @@
 
     // ---- disagreements ----
 
-    function reasonRow(id, reason) {
+    function isUpdated(id, d) { return !!cards[id] && cards[id].version > d.version; }
+
+    function reasonRow(id, d) {
+      var reason = d.reason;
+      var updated = isUpdated(id, d);
       var li = el('li', 'card current');
       li.setAttribute('data-id', id);
       li.appendChild(body(id));
+      if (updated) li.appendChild(el('p', 'updated-since', C.updatedText(L, d.version, cards[id].version)));
       if (reason) li.appendChild(el('p', 'why', reason));
       var row = el('div', 'toolbar');
       row.appendChild(button(L.edit, function () { C.openReason(li, id, L); }));
+      if (updated) {
+        row.appendChild(button(L.stillDisagree, function () {
+          attempt('disagree', function () { S.setReason(id, reason, cards[id].version); }, 'removeFull');
+        }));
+      }
       row.appendChild(button(L.remove, function () {
         attempt('disagree', function () { S.removeReason(id); }, 'removeFull');
       }, 'btn small quiet'));
@@ -239,13 +252,13 @@
     }
 
     function exportJson() {
-      var all = S.reasons();
+      var all = S.disagreements();
       var parser = new DOMParser();
       var list = Object.keys(all).map(function (id) {
         var card = cards[id];
-        return { id: Number(id), reason: all[id],
+        return { id: Number(id), reason: all[id].reason, version: all[id].version, current: card ? card.version : null,
           title: card ? parser.parseFromString(card.question, 'text/html').body.textContent.replace(/\s+/g, ' ').trim() : null };
-      }).map(function (x) { return { id: x.id, title: x.title, reason: x.reason }; });
+      }).map(function (x) { return { id: x.id, title: x.title, reason: x.reason, version: x.version, current_version: x.current }; });
       var url = URL.createObjectURL(new Blob([JSON.stringify(list, null, 2) + '\n'], { type: 'application/json' }));
       var a = el('a');
       a.href = url;
@@ -274,11 +287,27 @@
       newFolder.textContent = '';
       newFolder.appendChild(typing && typing.id == null ? typing.form : button(L.folderNew, function () { type(null); }));
 
-      var all = S.reasons();
+      var all = S.disagreements();
       var disagreed = Object.keys(all).map(Number);
+      var updated = cards ? disagreed.filter(function (id) { return isUpdated(id, all[id]); }) : [];
       exportRow.textContent = '';
       exportRow.appendChild(button(L.exportJson, exportJson, 'btn primary', !cards || !disagreed.length));
       exportRow.appendChild(el('span', 'muted', disagreed.length ? disagreed.length + ' ' + (disagreed.length === 1 ? L.card : L.cards) : L.disagreementsNone));
+      if (updated.length) {
+        var only = el('label');
+        var box = el('input');
+        box.type = 'checkbox';
+        box.checked = onlyUpdated;
+        box.addEventListener('change', function () {
+          onlyUpdated = box.checked;
+          limits.reasons = PAGE_SIZE;
+          draw();
+          exportRow.querySelector('input').focus({ preventScroll: true });
+        });
+        only.appendChild(box);
+        only.appendChild(document.createTextNode(' ' + L.onlyUpdated + ' (' + updated.length + ')'));
+        exportRow.appendChild(only);
+      } else onlyUpdated = false;
 
       drawToolbar(d, folder);
       if (cards) {
@@ -286,7 +315,8 @@
         if (!folder.cards.length) bookmarks.appendChild(el('li', 'muted', L.folderEmpty));
         var open = {};
         reasons.querySelectorAll('.mark-panel').forEach(function (p) { open[p.closest('[data-id]').getAttribute('data-id')] = p; });
-        fill(reasons, disagreed, function (id) {
+        var others = onlyUpdated ? [] : disagreed.filter(function (id) { return updated.indexOf(id) < 0; });
+        fill(reasons, updated.concat(others), function (id) {
           var li = reasonRow(id, all[id]);
           if (open[id]) li.querySelector('.question').after(open[id]);
           return li;
@@ -307,7 +337,7 @@
       C.load(root.getAttribute('data-src')).then(function (index) {
         var byId = {};
         index.nodes.forEach(function (n) { nodes[n.id] = n; });
-        index.cards.forEach(function (c) { byId[c.id] = { question: c.question, deck: c.deck }; });
+        index.cards.forEach(function (c) { byId[c.id] = { question: c.question, deck: c.deck, version: c.version || 1 }; });
         cards = byId;
         loading.hidden = true;
         draw();

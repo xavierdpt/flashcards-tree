@@ -132,8 +132,8 @@ JSON. To look at an export locally, run `python3 -m http.server` in its folder.
 The **Search** button in the header opens `search.html` (`server/site/search.js`, tested in
 `test/search.test.js`), a search over the questions of all the cards, with a filter for the cards
 that have an image or a 3D scene, one for the fact-checked cards (those with a verdict, hence
-references, and not edited since), one for the bookmarked cards and one for the cards the reader
-disagrees with; the filters add up. Every other category and deck page links to it for its own subtree
+references, and not edited since), one for the bookmarked cards, one for the cards the reader
+disagrees with and one for those updated since; the filters add up. Every other category and deck page links to it for its own subtree
 (`?in=<id>`). The address keeps the search, so reloading runs it again. The results are
 the cards themselves, with their reveal buttons: each result loads its deck's JSON when it nears the
 screen. The search looks in the plain-text version of each question, stored with the card (`cards.question_text`). It is
@@ -152,12 +152,19 @@ the filters checked).
 The thumb down marks a card the reader **disagrees** with, and opens a panel for an optional reason (255
 characters at most). The filter "Disagreed" lists these cards.
 
+Every card has a **version** (`cards.version`), which starts at 1 and is raised by each change to its text or
+its citations (by triggers of the database) and to its images or 3D scene (by `fc_sync_media`, which compares
+the files with the table `card_media`). A disagreement keeps the version the reader saw. When the card has
+a later one, My cards, the panel of the card and the search filter "Updated since I disagreed" say so; the reader
+then removes the disagreement or, with "I still disagree", keeps it for the new version.
+
 The **My cards** button in the header opens `my-cards.html` (`server/site/my-cards.js`): the bookmark folders
 (create, rename, delete, move cards from one to another by drag and drop or with a list), and the cards
-disagreed with, which can be exported to a JSON file, `[{id, title, reason}]`, where the title is the text of the question.
+disagreed with, which can be exported to a JSON file, `[{id, title, reason, version, current_version}]`, where the title is the text of the question.
+Those updated since come first, and can be shown alone.
 
 All this stays in the browser, in `localStorage`, through `server/site/store.js` (tested in
-`test/store.test.js`): keys `fc-folders` and `fc-reasons`, kept small, with ids that follow a card moved
+`test/store.test.js`): keys `fc-folders` and `fc-reasons` (the reason, or `[version, reason]` after version 1), kept small, with ids that follow a card moved
 to another deck. The arrays of the first version (`fc-bookmarks`, `fc-disagreements`) are merged in. The room a text
 may need is reserved before it can be typed (`fc-reserve`), and a full or disabled storage is reported beside
 the control used. The storage is shared by all the sites of the same `<user>.github.io`.

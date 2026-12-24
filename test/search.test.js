@@ -30,6 +30,7 @@ function site() {
   const french = deck(craft, 'Couture', ['Qu’est-ce qu’un ourlet cousu à la main, réalisé ?'], 'fr');
   const [seam, hem] = fc.cardsOf(sewing).map((c) => c.id);
   fs.writeFileSync(path.join(imageDir, `${hem}-q.svg`), SVG); // an image in any slot counts
+  fc.syncMedia(); // the card is now at version 2
   const dir = path.join(base, 'site');
   exportSite(fc, dir);
   const json = fs.readFileSync(path.join(dir, 'data', 'search.json'));
@@ -43,7 +44,9 @@ test('search: search.html has the form with the exact size of the index, which h
   const page = read('search.html');
   assert.match(page, new RegExp(`data-root="${s.root}" data-src="data/search.json\\?v=[0-9a-f]{10}" data-bytes="${s.json.length}"`));
   for (const f of ['labels.js', 'card-view.js', 'search.js']) assert.ok(page.includes(`src="assets/${f}"`), f);
-  assert.deepEqual([...page.matchAll(/data-filter="(\w+)"/g)].map((m) => m[1]), ['media', 'checked', 'bookmarked', 'disagreed']);
+  assert.deepEqual([...page.matchAll(/data-filter="(\w+)"/g)].map((m) => m[1]), ['media', 'checked', 'bookmarked', 'disagreed', 'updated']);
+  assert.deepEqual(JSON.parse(s.json).cards.filter((c) => c.version).map((c) => [c.id, c.version]), [[s.hem, 2]]); // 1 is left out
+  assert.deepEqual([s.seam, s.hem].map((id) => s.index.cards.find((c) => c.id === id).version), [1, 2]);
   assert.doesNotMatch(s.json.toString(), /secret/);
 });
 

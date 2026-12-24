@@ -121,7 +121,10 @@ CREATE TABLE IF NOT EXISTS cards (
   -- the question as plain text, for the search of the site: made from the question
   -- (searchText in shared/render.js), or written by hand when question_text_custom is 1
   question_text        TEXT NOT NULL DEFAULT '',
-  question_text_custom INTEGER NOT NULL DEFAULT 0
+  question_text_custom INTEGER NOT NULL DEFAULT 0,
+  -- raised by 1 by each change to the text, the citations (triggers cards_version_*) or the media
+  -- (syncMedia) of the card: the site tells the readers which cards changed since they disagreed
+  version              INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS cards_deck ON cards(deck_id, position);
 
@@ -130,6 +133,14 @@ CREATE TABLE IF NOT EXISTS card_no_image (
   card_id    INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
   reason     TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- The images and scenes of the cards as they were when last counted in cards.version (syncMedia).
+CREATE TABLE IF NOT EXISTS card_media (
+  card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  slot    TEXT NOT NULL CHECK (slot IN ('question', 'answer', 'explanation', 'scene')),
+  hash    TEXT NOT NULL,
+  PRIMARY KEY (card_id, slot)
 );
 
 -- Bibliographic references (references.md). A source is stored once and cited by any number of
@@ -299,6 +310,16 @@ const RULE_TRIGGERS = {
   sources_length_upd: `BEFORE UPDATE ON sources WHEN length(NEW.title) > ${MAX_SOURCE_TITLE}
     OR length(NEW.venue) > ${MAX_SOURCE_FIELD} OR length(NEW.authors) > ${MAX_SOURCE_FIELD} OR length(NEW.note) > ${MAX_SOURCE_NOTE}
     BEGIN SELECT RAISE(ABORT, 'SOURCE_TOO_LARGE: a source field is over its limit'); END`,
+  cards_version_text: `AFTER UPDATE OF question, short_answer, explanation ON cards
+    WHEN NEW.question <> OLD.question OR NEW.short_answer <> OLD.short_answer OR NEW.explanation <> OLD.explanation
+    BEGIN UPDATE cards SET version = version + 1 WHERE id = NEW.id; END`,
+  cards_version_cite: `AFTER INSERT ON card_sources
+    BEGIN UPDATE cards SET version = version + 1 WHERE id = NEW.card_id; END`,
+  cards_version_uncite: `AFTER DELETE ON card_sources
+    BEGIN UPDATE cards SET version = version + 1 WHERE id = OLD.card_id; END`,
+  cards_version_recite: `AFTER UPDATE OF stance, justification, locator ON card_sources
+    WHEN NEW.stance <> OLD.stance OR NEW.justification <> OLD.justification OR NEW.locator <> OLD.locator
+    BEGIN UPDATE cards SET version = version + 1 WHERE id = NEW.card_id; END`,
   card_sources_length_ins: `BEFORE INSERT ON card_sources WHEN length(NEW.justification) > ${MAX_JUSTIFICATION}
     OR length(NEW.locator) > ${MAX_LOCATOR}
     BEGIN SELECT RAISE(ABORT, 'JUSTIFICATION_TOO_LARGE: the justification or the locator is over its limit'); END`,
@@ -502,7 +523,10 @@ export class FlashcardsTree {
     this.fulltextDir = fulltextDir !== undefined ? fulltextDir
       : (process.env.FC_FULLTEXT_DIR ?? (projectDb ? path.join(ROOT_DIR, 'work', 'fulltexts') : null));
     this._migrateCardsAutoincrement();
+    const countedMedia = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'card_media'").get();
     this.db.exec(SCHEMA);
+    this._migrateCardVersion();
+    if (!countedMedia) this._storeMedia(); // the files already there belong to the present versions
     this._migrateQuestionText();
     this._migrateSourceAccess();
     // Re-create only the triggers whose SQL changed (a new limit): opening the database must not
@@ -529,6 +553,8 @@ export class FlashcardsTree {
       .replace('IF NOT EXISTS cards', 'cards_autoincrement');
     const cols = 'id, deck_id, position, question, short_answer, explanation, created_at, updated_at';
     this.tx(() => {
+      // triggers of other tables that name cards would make the renaming fail; they are re-created below
+      for (const name of Object.keys(RULE_TRIGGERS)) this.db.exec(`DROP TRIGGER IF EXISTS ${name}`);
       this.db.exec(`${create}
         INSERT INTO cards_autoincrement(${cols}) SELECT ${cols} FROM cards;
         DROP TABLE cards;
@@ -548,6 +574,12 @@ export class FlashcardsTree {
       }
       for (const id of this.db.prepare("SELECT id FROM cards WHERE question_text = ''").pluck().all()) this.setQuestionText(id, '');
     });
+  }
+
+  /** Databases created before cards had a version: every card starts at 1. */
+  _migrateCardVersion() {
+    if (this.db.pragma('table_info(cards)').some((c) => c.name === 'version')) return;
+    this.db.exec('ALTER TABLE cards ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
   }
 
   /** Databases created before sources had an access: adds it ("unknown") and the day it was checked. */
@@ -674,6 +706,56 @@ export class FlashcardsTree {
     });
   }
 
+  // The images and scenes are files, written outside the database: their changes are counted in the
+  // version of the card by syncMedia(), once an image or a scene is finished.
+
+  /** The media files of the existing cards: "<card id> <slot>" -> hash. */
+  _mediaFiles() {
+    const exists = this.db.prepare('SELECT 1 FROM cards WHERE id = ?').pluck();
+    const hash = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
+    const files = new Map();
+    for (const key of imageKeys(this.imageDir)) {
+      const { id, slot } = parseImageKey(key);
+      if (exists.get(id)) files.set(`${id} ${slot}`, hash(this.readImage(id, slot).svg));
+    }
+    for (const id of sceneIds(this.sceneDir)) if (exists.get(id)) files.set(`${id} scene`, hash(this.readScene(id).source));
+    return files;
+  }
+
+  /** Cards whose images or scene were added, changed or removed since they were last counted. */
+  mediaChanges() {
+    const files = this._mediaFiles();
+    const stored = new Map(this.db.prepare('SELECT card_id, slot, hash FROM card_media').all()
+      .filter((r) => (r.slot === 'scene' ? this.sceneDir : this.imageDir)) // no folder: nothing to compare with
+      .map((r) => [`${r.card_id} ${r.slot}`, r.hash]));
+    const changed = [...new Set([...files.keys(), ...stored.keys()])].filter((k) => files.get(k) !== stored.get(k));
+    return [...new Set(changed.map((k) => Number(k.split(' ')[0])))].sort((a, b) => a - b);
+  }
+
+  /** Remember the present media files of the cards `ids` (default: every card with a file). */
+  _storeMedia(ids = null) {
+    this.tx(() => {
+      const del = this.db.prepare(`DELETE FROM card_media WHERE card_id = ? AND ((slot = 'scene' AND ?) OR (slot <> 'scene' AND ?))`);
+      for (const id of ids ?? []) del.run(id, this.sceneDir ? 1 : 0, this.imageDir ? 1 : 0);
+      const ins = this.db.prepare('INSERT INTO card_media(card_id, slot, hash) VALUES (?, ?, ?)');
+      for (const [key, hash] of this._mediaFiles()) {
+        const [id, slot] = key.split(' ');
+        if (!ids || ids.includes(Number(id))) ins.run(Number(id), slot, hash);
+      }
+    });
+  }
+
+  /** Raise by 1 the version of the cards whose images or scene changed since the last call. */
+  syncMedia() {
+    return this.tx(() => {
+      const ids = this.mediaChanges();
+      const up = this.db.prepare('UPDATE cards SET version = version + 1 WHERE id = ? RETURNING id, version');
+      const cards = ids.map((id) => up.get(id));
+      this._storeMedia(ids);
+      return { cards };
+    });
+  }
+
   /** Image files (`svg/<key>.svg`, any slot) and scenes (`scenes/<id>.js`) of the cards among `ids` that no longer exist. */
   orphanedImages(ids) {
     const keys = imageKeys(this.imageDir);
@@ -713,6 +795,9 @@ export class FlashcardsTree {
       if (!exists.get(id)) warnings.push(`scene scenes/${id}.js belongs to no card (card deleted): delete it`);
       if (keys.has(imageKey(id))) problems.push(`card ${id} has both an image (svg/${id}.svg) and a 3D scene (scenes/${id}.js): keep one`);
       if (noImage.has(id)) problems.push(`card ${id} has a 3D scene but is marked "no image": unmark it (unmark_no_image) or delete the scene`);
+    }
+    for (const id of this.mediaChanges()) {
+      problems.push(`card ${id}: its images or 3D scene changed and its version was not raised: run sync_media once they are finished`);
     }
     return { problems, warnings };
   }
@@ -1193,7 +1278,7 @@ export class FlashcardsTree {
 
   cardsOf(deckId) {
     return this.db.prepare(
-      'SELECT id, position, question, question_text, question_text_custom, short_answer, explanation FROM cards WHERE deck_id = ? ORDER BY position, id')
+      'SELECT id, position, question, question_text, question_text_custom, short_answer, explanation, version FROM cards WHERE deck_id = ? ORDER BY position, id')
       .all(deckId);
   }
 
@@ -1838,13 +1923,14 @@ export class FlashcardsTree {
       this._card(id);
       fields = trimCard(fields);
       checkCard(fields, { partial: true, what: `card ${id}` });
-      for (const f of Object.keys(CARD_FIELDS)) {
-        if (fields[f] === undefined || f === 'question_text') continue;
-        this.db.prepare(`UPDATE cards SET ${f} = ?, updated_at = datetime('now') WHERE id = ?`).run(fields[f], id);
+      const set = Object.keys(CARD_FIELDS).filter((f) => fields[f] !== undefined && f !== 'question_text');
+      if (set.length) { // one UPDATE: the version is raised once
+        this.db.prepare(`UPDATE cards SET ${set.map((f) => `${f} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
+          .run(...set.map((f) => fields[f]), id);
       }
       if (fields.question !== undefined || fields.question_text !== undefined) this.setQuestionText(id, fields.question_text);
       const { deck_id: deckId, ...card } = this.db.prepare(
-        'SELECT id, deck_id, position, question, question_text, short_answer, explanation FROM cards WHERE id = ?').get(id);
+        'SELECT id, deck_id, position, question, question_text, short_answer, explanation, version FROM cards WHERE id = ?').get(id);
       return { deck_id: deckId, card: { ...card } };
     });
   }

@@ -65,7 +65,9 @@ never edited by hand: change the generator and build again.
 6. **Look at it**: `bin/node svg-tools/preview.mjs <id>`, then read `work/svg-preview/<id>.png` (the
    image at a phone's width). Check that it is correct, legible and uncluttered, and that it fits
    the card. Fix the generator and build again until it is right.
-7. `fc_check`: no problem and no warning about images.
+7. `fc_sync_media`, once the image is finished (not at each build): it raises the version of the card,
+   so that the readers who disagreed with it see it changed. Then `fc_check`: no problem and no warning
+   about images.
 8. **Report**: the card (id, question, full path of its deck), what the image shows, the tools
    used, and the cards marked "no image" with their reason.
 
@@ -236,13 +238,16 @@ edited, check that its image still matches it.
 
 - **Card moved** to another deck: nothing to do (stable id).
 - **Card edited**: check its image still fits; change the generator and build again if needed.
+- **Image changed or removed**: `fc_sync_media`. Until then `fc_check` reports a problem and the site is
+  not exported (`MEDIA_NOT_SYNCED`).
 - **Card deleted**: delete its images (`svg/<id>.svg`, `svg/<id>-q.svg`, `svg/<id>-a.svg`) and
   their generators (`fc_delete_cards` and `fc_edit_close` list them in `orphaned_images`;
   `fc_check` warns until they are gone).
 - **A "no image" verdict to revisit**: `fc_unmark_no_image` puts the cards back in the draws.
   `fc_mark_no_image` is refused for a card that has an image.
 - **Rebuild everything** (after changing a helper or a dependency):
-  `bin/node svg-tools/build.mjs --all`, then look at the images that changed (`git status svg/`).
+  `bin/node svg-tools/build.mjs --all`, then look at the images that changed (`git status svg/`), and run
+  `fc_sync_media`.
 - `fc_get_node` shows `image: "svg/<id>.svg"` or `no_image: <reason>`, and `question_image`,
   `answer_image`, on the cards concerned.
 

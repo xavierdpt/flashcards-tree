@@ -139,7 +139,8 @@ ${body}
 
 /** The search index (data/search.json): the nodes, and every card in tree order with its question,
  * and its question_text when it is handwritten or the question has maths (otherwise the page gets the
- * same text from the HTML, and the index stays small), and what the filters need: image, scene, checked. */
+ * same text from the HTML, and the index stays small), and what the filters need: image, scene, checked,
+ * and the version when it is not 1. */
 function searchIndex(fc, nodes, rootId, href) {
   const cards = [];
   const visit = (node) => {
@@ -153,6 +154,7 @@ function searchIndex(fc, nodes, rootId, href) {
           ...(Object.keys(SLOTS).some((slot) => fc.readImage(c.id, slot)) ? { image: true } : {}),
           ...(fc.readScene(c.id) ? { scene: true } : {}),
           ...(checked.has(c.id) ? { checked: true } : {}),
+          ...(c.version > 1 ? { version: c.version } : {}),
         });
       }
     }
@@ -174,7 +176,7 @@ function searchBody(root, L, index) {
 <input type="search" aria-label="${esc(L.searchQuestions)}" placeholder="${esc(L.searchQuestions)}">
 <button type="submit" class="btn primary">${esc(L.search)}</button>
 <div class="search-filters">
-${[filter('media', L.searchMedia), filter('checked', L.searchChecked), filter('bookmarked', L.searchBookmarked), filter('disagreed', L.searchDisagreed)].join('\n')}
+${[filter('media', L.searchMedia), filter('checked', L.searchChecked), filter('bookmarked', L.searchBookmarked), filter('disagreed', L.searchDisagreed), filter('updated', L.searchUpdated)].join('\n')}
 </div>
 </form>
 <div class="search-loading" hidden><progress max="1" value="0" aria-label="${esc(L.searchLoading)}"></progress><span class="muted">${esc(L.searchLoading)} <span data-percent></span></span></div>
@@ -186,6 +188,11 @@ ${[filter('media', L.searchMedia), filter('checked', L.searchChecked), filter('b
 export function exportSite(fc, dir, { now = new Date() } = {}) {
   const root = fc.root();
   if (!root) throw new FcError('EMPTY_TREE', 'the tree is empty: nothing to export');
+  const unsynced = fc.mediaChanges();
+  if (unsynced.length) {
+    throw new FcError('MEDIA_NOT_SYNCED', `the images or 3D scenes of card(s) ${unsynced.join(', ')} changed and their versions were ` +
+      'not raised: run sync_media, and commit the database');
+  }
   const target = path.resolve(dir);
   if (fs.existsSync(target) && fs.readdirSync(target).length) {
     throw new FcError('EXPORT_DIR_NOT_EMPTY', `${target} is not empty`);
@@ -284,6 +291,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
         }
         return {
           id: c.id,
+          version: c.version,
           question: renderMarkdown(c.question),
           answer: renderMarkdown(c.short_answer),
           explanation: c.explanation ? renderMarkdown(c.explanation) : '',

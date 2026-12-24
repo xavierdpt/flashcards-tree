@@ -85,7 +85,8 @@ is no fallback image, so the card's text must be enough on its own.
 1. Write `scenes/<card id>.js`. If the card has an SVG, delete it and its generator.
 2. `bin/node svg-tools/preview-scene.mjs <card id>`, then look at
    `work/svg-preview/<card id>-scene.png`: each step correct, labels readable, nothing cut off.
-3. `bin/run npm test` (every scene is built and posed at each step) and `fc_check`.
+3. `bin/run npm test` (every scene is built and posed at each step), then `fc_sync_media` once the scene is
+   finished (it raises the version of the card), and `fc_check`.
 4. Report the card, what each step shows, and that the user can try it in the viewer.
 
 When a card is deleted, delete its scene (`orphaned_images` lists it). Scenes are committed like

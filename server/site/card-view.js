@@ -263,19 +263,25 @@
     return p;
   }
 
+  /** "Updated since you disagreed (version 1 → 3)" */
+  function updatedText(L, from, to) { return L.updatedSince.replace('{from}', from).replace('{to}', to); }
+
   /**
    * The panel of a disagreement, in `host` (an element with a .question); closed when it is open.
    * On the pages, the card is marked at once and the reason is optional. In the game (`game`:
    * {canReplace, done()}), nothing is recorded before the button is clicked, then done() is called.
+   * `version` is that of the card shown, stored with the disagreement; when the card was updated
+   * since, the panel says so. Editing the reason keeps the version stored.
    */
-  function openReason(host, id, L, game) {
+  function openReason(host, id, L, game, version) {
     var open = host.querySelector('[data-panel="reason"]');
     if (open) { open.remove(); sweep(); return; }
     sweep();
     notice(host, '');
-    var before = S.reasons()[id];
+    var stored = S.disagreements()[id];
+    var before = stored && stored.reason;
     if (before == null && !game) {
-      try { S.setReason(id, ''); } catch (err) { notice(host, errorText(err, L, 'disagreeFull')); return; }
+      try { S.setReason(id, '', version); } catch (err) { notice(host, errorText(err, L, 'disagreeFull')); return; }
       changed('disagree');
     }
     var p = panel(host, 'reason');
@@ -301,6 +307,11 @@
       p.appendChild(label);
       p.appendChild(count);
     }
+    if (stored && version > stored.version) {
+      var updated = el('p', 'updated-since');
+      updated.textContent = updatedText(L, stored.version, version);
+      p.insertBefore(updated, p.firstChild);
+    }
     if (game && !game.canReplace) {
       var spare = el('p', 'muted');
       spare.textContent = L.noSpare;
@@ -314,8 +325,8 @@
       var confirm = action(game.canReplace ? L.disagreeReplace : L.disagreeKeep, function () {
         if (!failed) {
           try {
-            if (box) S.setReason(id, box.value, token);
-            else if (before == null) S.setReason(id, '');
+            if (box) S.setReason(id, box.value, version, token);
+            else S.setReason(id, before || '', version);
           } catch (err) { // the text stays; the next click goes on without recording it
             failed = true;
             alertLine.textContent = errorText(err, L, 'disagreeFull');
@@ -332,13 +343,23 @@
     } else {
       if (box) {
         actions.appendChild(action(L.save, function () {
-          try { S.setReason(id, box.value, token); } catch (err) {
+          try { S.setReason(id, box.value, null, token); } catch (err) {
             alertLine.textContent = errorText(err, L, 'reasonFull');
             return;
           }
           close();
           changed('disagree');
         }, 'btn small primary'));
+      }
+      if (stored && version > stored.version) {
+        actions.appendChild(action(L.stillDisagree, function () { // with the reason as it is typed
+          try { S.setReason(id, box ? box.value : before, version, token); } catch (err) {
+            alertLine.textContent = errorText(err, L, 'removeFull');
+            return;
+          }
+          close();
+          changed('disagree');
+        }));
       }
       actions.appendChild(action(L.close, close));
       actions.appendChild(action(L.disagreeRemove, function () {
@@ -433,9 +454,9 @@
   }
 
   /** The buttons at the top right of a card. */
-  function marksOf(id, lang, L, game) {
+  function marksOf(id, lang, L, game, version) {
     var marks = el('div', 'marks');
-    marks.appendChild(markButton('disagree', id, lang, function (host) { openReason(host, id, L, game); }));
+    marks.appendChild(markButton('disagree', id, lang, function (host) { openReason(host, id, L, game, version); }));
     marks.appendChild(markButton('bookmark', id, lang, function (host) {
       notice(host, '');
       try { S.toggleBookmark(id); } catch (err) { notice(host, errorText(err, L, 'bookmarkFull')); return; }
@@ -448,13 +469,13 @@
     return marks;
   }
 
-  /** A <li class="card"> for `card` ({id, question, answer, explanation, question_image, answer_image, image, scene, to_check});
+  /** A <li class="card"> for `card` ({id, version, question, answer, explanation, question_image, answer_image, image, scene, to_check});
    *  `options.disagree`, in the game: see openReason(). */
   function render(card, lang, options) {
     var L = labels(lang);
     var li = el('li', 'card');
     li.id = 'card-' + card.id;
-    li.appendChild(marksOf(card.id, lang, L, options && options.disagree));
+    li.appendChild(marksOf(card.id, lang, L, options && options.disagree, card.version));
     if (card.to_check) {
       var note = el('p', 'to-check-note');
       var label = el('span', 'to-check');
@@ -507,5 +528,5 @@
   }
 
   window.FcCards = { labels: labels, render: render, typeset: typeset, load: load, marked: marked, folderName: folderName, folderForm: folderForm,
-    openReason: openReason, errorText: errorText, changed: changed, zoomOpen: function () { return !!overlay; } };
+    openReason: openReason, updatedText: updatedText, errorText: errorText, changed: changed, zoomOpen: function () { return !!overlay; } };
 })();

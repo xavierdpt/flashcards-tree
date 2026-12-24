@@ -121,6 +121,12 @@ formula that people would name in words, a question that relies on its image), w
 handwritten text is never overwritten: when you change the question, update it too; setting it to
 `""` goes back to the automatic one. `fc_get_node` shows it only when it is handwritten.
 
+**Versions.** Every card has a `version`, raised automatically by each change to its text or its citations:
+the site shows readers which cards changed since they disagreed with them. Images and 3D scenes are
+files, so their changes are counted by **`fc_sync_media`**: run it once an image or a scene is finished,
+changed or deleted, and in any case before a commit (`fc_check` reports a problem and the site is not
+exported until then).
+
 ## Card illustrations
 
 A card can have one SVG image, shown under its explanation: `svg/<card id>.svg`, built from a
@@ -177,6 +183,7 @@ abstracts although a full text exists. We are sorting them, fetching the texts t
 adding them to the pool of full texts. The status, the lists of sources left, what the signs of a full
 text are worth and the loose ends are in **`sorting.md`**: read it before continuing, and update it
 after each source settled. When the user asks to continue without saying what, continue this.
+**Order of the groups of `sorting.md`: C before B** (A is finished), one source at a time.
 **During this task, don't analyse the texts: that comes later.** One exception: when a source goes from
 abstract only to full text, look in the text for the passages behind the cards that cite it, and if
 they show that a card or a citation needs fixing (a wrong or missing limit, a claim removed only
@@ -444,7 +451,7 @@ permission prompt; the others ask.
 | `fc_list_tags` | `prefix?` | `[{tag, count}]`, most used first: the tag vocabulary of the decks |
 | `fc_find_nodes_by_tags` | `tags[]`, `min_match`=1, `partial`=false, `limit`=20 | deck summaries `{id, title, kind, lang, path, tags, card_count, score, matched_tags}`, best first |
 | `fc_search_text` | `query`, `limit`=20 | full-text hits on titles, descriptions and card fields, with `snippet`; card hits add `card_id`, `card_position` |
-| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, position, question, question_text?, short_answer, explanation, image?, scene?, no_image?, no_source?, to_check?}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
+| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, version, position, question, question_text?, short_answer, explanation, image?, scene?, no_image?, no_source?, to_check?}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
 | `fc_get_tree` | `root_id?`, `depth?` | nested outline `{id, title, kind, lang, child_count \| tags + card_count, children}` |
 | `fc_create_node` | `parent_id` (omit only for the root), `kind` (`category` \| `deck`), `title`, `description`, `tags[]` (decks), `lang?`, `cards[{question, short_answer, explanation, question_text?, to_check?}]` (decks), `links[{to, note?}]` | the new node |
 | `fc_update_node` | `id`, `title?`, `description?`, `tags?` (decks; replaces the set), `lang?` | the updated node |
@@ -460,6 +467,7 @@ permission prompt; the others ask.
 | `fc_image_candidates` | `count`=15, `root_ids?[]` | `{stats{cards, with_image, no_image, unreviewed, scope?}, cards[{id, deck_id, deck, lang, question, short_answer, explanation}]}`: random cards with no image or 3D scene and no "no image" verdict, from the whole tree or the subtrees given (`stats.scope` counts them) |
 | `fc_mark_no_image` | `ids[]`, `reason`="" | `{marked[], reason, stats}`; refused (`IMAGE_EXISTS`) for a card with an image |
 | `fc_unmark_no_image` | `ids[]` | `{unmarked[], not_marked[], stats}` |
+| `fc_sync_media` | — | `{cards[{id, version}]}`: raises the version of the cards whose images or 3D scene changed since the last call |
 | `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_list_venues`, `fc_set_venues`, `fc_cite`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page`, `fc_list_tabs`, `fc_close_tabs`, `fc_fulltext_candidates`, `fc_find_fulltexts`, `fc_collect_fulltexts`, `fc_add_fulltext`, `fc_record_fulltext`, `fc_reset_fulltexts` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser; analysing the collected full texts |
 | `fc_retire_node` | `id`, `into`, `dry_run`=false | `{retired, into, children_moved[], links_moved_out[], links_moved_in[], links_dropped[{was, reason}]}` |
 | `fc_copy_links` | `from`, `to`, `direction`="out" \| "in", `ids?[]`, `move`=false, `dry_run`=false | `{copied[], skipped[{from_id, to_id, reason}], moved}` |

@@ -1,7 +1,7 @@
 // Card search (search.html): the cards whose question has every word typed (case and accents
 // ignored), optionally only those with an image or a 3D scene, only those that are fact-checked, only
-// those bookmarked in the current folder, or only those the reader disagrees with (both kept in the
-// browser, store.js).
+// those bookmarked in the current folder, only those the reader disagrees with, or only those updated
+// since the reader disagreed (all kept in the browser, store.js).
 //   - The address holds the search: ?in=<node id> limits it to a subtree (the links of the category
 //     and deck pages), q=<words> and <filter>=1 are written by each search, so that reloading, or
 //     coming back from a card, runs it again.
@@ -34,7 +34,7 @@
     return {
       nodes: nodes,
       cards: data.cards.map(function (c) {
-        return { id: c.id, deck: c.deck, question: c.question, image: !!c.image, scene: !!c.scene, checked: !!c.checked, text: normalize(c.text != null ? c.text : toText(c.question)) };
+        return { id: c.id, deck: c.deck, question: c.question, image: !!c.image, scene: !!c.scene, checked: !!c.checked, version: c.version || 1, text: normalize(c.text != null ? c.text : toText(c.question)) };
       }),
     };
   }
@@ -224,6 +224,11 @@
       var lists = [];
       if (filters.bookmarked.checked) lists.push(FcCards.marked('bookmark'));
       if (filters.disagreed.checked) lists.push(FcCards.marked('disagree'));
+      if (filters.updated.checked) {
+        var mine = root.FcStore.local.disagreements();
+        lists.push(index.cards.filter(function (c) { return mine[c.id] && c.version > mine[c.id].version; })
+          .map(function (c) { return c.id; }));
+      }
       if (!lists.length) return null;
       return lists[0].filter(function (id) { return lists.every(function (ids) { return ids.indexOf(id) >= 0; }); });
     }
@@ -257,7 +262,7 @@
       more.type = 'button';
       function next() {
         found.slice(shown, shown + PAGE_SIZE).forEach(function (card) {
-          var li = cardElement(card, { id: card.id, question: card.question, answer: '' });
+          var li = cardElement(card, { id: card.id, version: card.version, question: card.question, answer: '' });
           list.appendChild(li);
           waiting.set(li, card);
           observer.observe(li);

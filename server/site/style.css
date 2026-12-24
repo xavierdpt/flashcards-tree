@@ -90,6 +90,8 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 /* typed or chosen under the question: the reason of a disagreement, the bookmark folder */
 .mark-panel { margin: 10px 0; padding: 10px 12px; background: var(--bg); border-radius: 8px; font-size: 0.9rem; clear: right; }
 .mark-panel p { margin: 0 0 6px; }
+.updated-since { font-size: 0.85rem; font-weight: 700; }
+.my-cards .updated-since { margin: 6px 0; }
 .mark-panel label { display: block; }
 .mark-panel textarea { display: block; width: 100%; margin-top: 4px; resize: vertical; }
 .mark-panel textarea, .folder-form input { font: inherit; padding: 6px 10px; border: 1px solid var(--grey-light); border-radius: 6px; }

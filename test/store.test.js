@@ -43,6 +43,20 @@ test('reasons: optional, one line, 255 characters at most; removed', () => {
   assert.equal(clean('a😀b', 255), 'a😀b');
 });
 
+test('disagreements: the version disagreed with; those stored before versions are at version 1', () => {
+  const s = fake(5000, { 'fc-reasons': '{"3":"old"}', 'fc-disagreements': '[7]' });
+  const S = store(s);
+  assert.deepEqual(plain(S.disagreements()), { 3: { version: 1, reason: 'old' }, 7: { version: 1, reason: '' } });
+  S.setReason(9, 'why', 4);
+  S.setReason(9, 'because'); // editing the reason keeps the version
+  assert.deepEqual(plain(S.disagreements())[9], { version: 4, reason: 'because' });
+  S.setReason(3, S.reasons()[3], 2); // still disagrees, with version 2
+  assert.equal(s.data['fc-reasons'], '{"3":[2,"old"],"7":"","9":[4,"because"]}');
+  assert.deepEqual(plain(S.reasons()), { 3: 'old', 7: '', 9: 'because' });
+  S.removeReason(3);
+  assert.deepEqual(plain(S.disagreed()), [7, 9]);
+});
+
 test('reserving: whatever is typed fits in the room held, which is given back', () => {
   for (const text of ['x'.repeat(MAX_REASON), '"'.repeat(MAX_REASON), '\\'.repeat(400), '\u0001\ud800'.repeat(200), '😀'.repeat(200)]) {
     const s = fake(10000);
@@ -50,7 +64,7 @@ test('reserving: whatever is typed fits in the room held, which is given back', 
     S.setReason(1, 'first');
     const token = S.reserveReason(123456);
     s.setLimit(s.size()); // other data takes all the rest
-    S.setReason(123456, text, token);
+    S.setReason(123456, text, 123456, token);
     assert.equal(S.reasons()[123456], clean(text, MAX_REASON));
     assert.equal(s.data['fc-reserve'], undefined);
   }
@@ -87,11 +101,11 @@ test('a save that fails changes nothing and holds the room again', () => {
   const token = S.reserveReason(1);
   const before = { ...s.data };
   s.setLimit(20); // another tab took the room
-  assert.equal(code(() => S.setReason(1, 'hello', token)), 'FULL');
+  assert.equal(code(() => S.setReason(1, 'hello', 1, token)), 'FULL');
   assert.deepEqual(plain(S.disagreed()), [7]);
   assert.equal(s.data['fc-disagreements'], before['fc-disagreements']);
   s.setLimit(5000);
-  S.setReason(1, 'hello', token);
+  S.setReason(1, 'hello', 1, token);
   assert.deepEqual(plain(S.reasons()), { 1: 'hello', 7: '' });
   assert.equal(s.data['fc-disagreements'], undefined);
 });

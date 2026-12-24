@@ -122,6 +122,7 @@ test('deleting a card with an image reports the orphaned file; check warns about
   const { fc, ids, image, generator } = setup();
   image(ids[0]);
   generator(ids[0]);
+  fc.syncMedia();
   const imageWarnings = () => fc.check().warnings.filter((w) => /svg|generator/.test(w));
   assert.deepEqual(fc.check().problems, []);
   assert.deepEqual(imageWarnings(), []);
@@ -168,6 +169,8 @@ test('export: images go in the deck JSON (shown under the explanation), copied w
   const { fc, ids, image } = setup();
   image(ids[0]);
   image(ids[3]); // a card without explanation still shows its image
+  assert.equal(code(() => exportSite(fc, path.join(tmp('fc-img-site-'), 'site'))), 'MEDIA_NOT_SYNCED');
+  assert.deepEqual(fc.syncMedia(), { cards: [{ id: ids[0], version: 2 }, { id: ids[3], version: 2 }] });
   const site = path.join(tmp('fc-img-site-'), 'site');
   const r = exportSite(fc, site);
   assert.equal(r.images, 2);
@@ -218,6 +221,8 @@ test('question and answer images: get_node, check, orphans, export', () => {
   assert.equal(card.question_image, `svg/${ids[0]}-q.svg`);
   assert.equal(card.answer_image, `svg/${ids[0]}-a.svg`);
   assert.equal(card.image, undefined);
+  assert.match(fc.check().problems.join('\n'), /run sync_media/);
+  assert.deepEqual(fc.syncMedia().cards, [{ id: ids[0], version: 2 }]); // two images, counted once
   assert.deepEqual(fc.check().problems, []);
   assert.deepEqual(fc.check().warnings.filter((w) => /svg|generator/.test(w)), []);
   image(`${ids[1]}-a`, GOOD.replace('viewBox="0 0 320 200"', 'viewBox="0 0 320 400"'));
