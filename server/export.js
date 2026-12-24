@@ -7,7 +7,10 @@
 //                             linked from the header and from the cards
 //   search.html               the card search, with its filters; linked from the header, and from every
 //                             other category and deck page for its subtree (?in=<id>)
+//   my-cards.html             what the reader keeps in the browser: bookmark folders, cards disagreed
+//                             with, and their export to JSON; linked from the header
 //   data/tree.json            the outline of the tree: every node, with its card count, no cards
+//   data/cards.json           the card ids of every deck, for the game (the cards to leave out)
 //   data/search.json          the search index: the outline and the question of every card, loaded by
 //                             the first search
 //   data/decks/<id>.json      the cards of a deck, rendered to HTML: the only copy of the cards
@@ -15,6 +18,8 @@
 //   assets/style.css          the knowledge-tree-base palette (server/site/style.css)
 //   assets/mathjax-config.js  shared/mathjax-config.js, for MathJax from its CDN
 //   assets/labels.js          shared/labels.js, the interface words by language
+//   assets/store.js           what is kept in localStorage, without the DOM (tested in test/store.test.js)
+//   assets/my-cards.js        my-cards.html
 //   assets/card-view.js       builds a card (question, reveals, answer, explanation) from its JSON
 //   assets/deck.js            deck pages: loads the deck's JSON, one card at a time
 //   assets/search.js          the card search (search.html)
@@ -123,7 +128,7 @@ function page({ lang, title, siteTitle, body, math, scripts = [], refs = false }
 <link rel="stylesheet" href="assets/style.css">
 ${scripts.length ? `<script>document.documentElement.classList.add('js')</script>\n${scripts.map((f) => `<script defer src="assets/${f}"></script>\n`).join('')}` : ''}${math ? `<script src="assets/mathjax-config.js"></script>\n<script defer src="${MATHJAX_URL}"></script>\n` : ''}</head>
 <body>
-<header><a class="site" href="index.html">${esc(siteTitle)}</a><nav class="header-links"><a class="page-link" href="search.html">${esc(labels(lang).search)}</a>${refs ? `<a class="page-link" href="references.html">${esc(labels(lang).references)}</a>` : ''}<a class="game-link" href="game.html">${esc(labels(lang).game)}</a></nav></header>
+<header><a class="site" href="index.html">${esc(siteTitle)}</a><nav class="header-links"><a class="page-link" href="search.html">${esc(labels(lang).search)}</a><a class="page-link" href="my-cards.html">${esc(labels(lang).myCards)}</a>${refs ? `<a class="page-link" href="references.html">${esc(labels(lang).references)}</a>` : ''}<a class="game-link" href="game.html">${esc(labels(lang).game)}</a></nav></header>
 <main>
 ${body}
 </main>
@@ -308,7 +313,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
 
     fs.writeFileSync(path.join(target, href(node.id)), page({
       lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: cardMath || texts.some(hasMath),
-      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'card-view.js', 'deck.js'] : [], refs,
+      scripts: node.kind === 'deck' && node.cards.length ? ['labels.js', 'store.js', 'card-view.js', 'deck.js'] : [], refs,
     }));
   }
 
@@ -340,8 +345,14 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   {
     const L = labels(root.lang);
     fs.writeFileSync(path.join(target, 'search.html'), page({
-      lang: root.lang, title: L.search, siteTitle: root.title, refs, scripts: ['labels.js', 'card-view.js', 'search.js'],
+      lang: root.lang, title: L.search, siteTitle: root.title, refs, scripts: ['labels.js', 'store.js', 'card-view.js', 'search.js'],
       body: `${searchBody(root, L, search)}\n<footer class="muted">${esc(L.generated)} ${date}</footer>`,
+    }));
+    fs.writeFileSync(path.join(target, 'my-cards.html'), page({
+      lang: root.lang, title: L.myCards, siteTitle: root.title, refs, math: true,
+      scripts: ['labels.js', 'store.js', 'card-view.js', 'my-cards.js'],
+      body: `<h1>${esc(L.myCards)}</h1>\n<p class="muted">${esc(L.myCardsIntro)}</p>\n<noscript><p class="muted">${esc(L.needsJs)}</p></noscript>
+<div id="my-cards" data-src="data/search.json?v=${search.version}"></div>\n<footer class="muted">${esc(L.generated)} ${date}</footer>`,
     }));
   }
 
@@ -356,15 +367,17 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
     })),
   };
   fs.writeFileSync(path.join(target, 'data', 'tree.json'), JSON.stringify(tree));
+  fs.writeFileSync(path.join(target, 'data', 'cards.json'), JSON.stringify(Object.fromEntries(
+    [...nodes.values()].filter((n) => n.kind === 'deck').map((n) => [n.id, n.cards.map((c) => c.id)]))));
   fs.writeFileSync(path.join(target, 'game.html'), page({
     lang: 'en', title: 'Game', siteTitle: root.title, math: true, refs,
-    scripts: ['labels.js', 'card-view.js', 'game-logic.js', 'game.js'],
+    scripts: ['labels.js', 'store.js', 'card-view.js', 'game-logic.js', 'game.js'],
     body: `<h1>Game</h1>
 <div id="game" class="game"><p class="muted">Loading the tree…</p></div>
 <noscript><p class="muted">The game needs JavaScript.</p></noscript>`,
   }));
 
-  for (const f of ['style.css', 'card-view.js', 'deck.js', 'search.js', 'references.js', 'game-logic.js', 'game.js']) {
+  for (const f of ['style.css', 'store.js', 'card-view.js', 'my-cards.js', 'deck.js', 'search.js', 'references.js', 'game-logic.js', 'game.js']) {
     fs.copyFileSync(path.join(HERE, 'site', f), path.join(target, 'assets', f));
   }
   if (sceneTotal) {
@@ -374,5 +387,5 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   fs.writeFileSync(path.join(target, 'assets', 'mathjax-config.js'), `window.MathJax = ${JSON.stringify(mathjaxConfig, null, 2)};\n`);
   fs.writeFileSync(path.join(target, 'assets', 'labels.js'), `window.FC_LABELS = ${JSON.stringify(LABELS, null, 2)};\n`);
   fs.writeFileSync(path.join(target, '.nojekyll'), '');
-  return { dir: target, pages: nodes.size + 2 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
+  return { dir: target, pages: nodes.size + 3 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
 }

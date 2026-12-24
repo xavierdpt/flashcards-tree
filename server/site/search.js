@@ -1,6 +1,7 @@
 // Card search (search.html): the cards whose question has every word typed (case and accents
 // ignored), optionally only those with an image or a 3D scene, only those that are fact-checked, only
-// those bookmarked, or only those the reader disagrees with (both kept in the browser, card-view.js).
+// those bookmarked in the current folder, or only those the reader disagrees with (both kept in the
+// browser, store.js).
 //   - The address holds the search: ?in=<node id> limits it to a subtree (the links of the category
 //     and deck pages), q=<words> and <filter>=1 are written by each search, so that reloading, or
 //     coming back from a card, runs it again.
@@ -204,9 +205,13 @@
         if (!li.isConnected) return; // another search since
         var full = cardElement(found, cards[found.id]);
         if (li.classList.contains('show-answer')) full.classList.add('show-answer'); // clicked meanwhile
-        var focused = li.contains(document.activeElement);
+        var active = document.activeElement;
+        var focused = li.contains(active);
+        var panels = li.querySelectorAll('.mark-panel, .mark-message[data-notice]'); // opened meanwhile, maybe with a text
         li.replaceWith(full);
-        if (focused) full.querySelector(full.classList.contains('show-answer') ? '.where a' : '.reveal').focus({ preventScroll: true });
+        panels.forEach(function (p) { full.querySelector('.question').after(p); });
+        if (focused && full.contains(active)) active.focus({ preventScroll: true });
+        else if (focused) full.querySelector(full.classList.contains('show-answer') ? '.where a' : '.reveal').focus({ preventScroll: true });
         typeset(full, mathjax);
       }).catch(function (err) {
         console.error(err);
@@ -284,6 +289,13 @@
       }
       show();
     }
+
+    // the filter of the bookmarks names the current folder
+    var folder = el('span');
+    filters.bookmarked.parentNode.appendChild(folder);
+    function nameFolder() { folder.textContent = ' (' + FcCards.folderName(root.FcStore.local.currentFolder(), L) + ')'; }
+    root.addEventListener('fc-change', nameFolder);
+    nameFolder();
 
     form.addEventListener('submit', function (e) { e.preventDefault(); run(); });
     Object.keys(filters).forEach(function (name) {

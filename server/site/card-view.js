@@ -12,10 +12,11 @@
 //     and to its entry on references.html;
 //   - a card marked "to be fact-checked" (references.md, to_check) says so above its question, from
 //     the start;
-//   - a star at the top right bookmarks the card: the ids of the bookmarked cards are kept in the
-//     browser (localStorage, "fc-bookmarks"), and the search can be limited to them (search.js);
-//   - beside it, a thumb down marks the card as one the reader disagrees with, kept the same way
-//     ("fc-disagreements"), with its own filter in the search;
+//   - a star at the top right bookmarks the card in the current folder, and the arrow beside it
+//     chooses this folder or makes a new one; the search can be limited to the folder (search.js);
+//   - a thumb down marks the card as one the reader disagrees with, and opens a panel for an
+//     optional reason; in the game, it also replaces the card. Both are kept in the browser by
+//     store.js, and managed on my-cards.html (my-cards.js);
 //   - window.FcCards.labels(lang): the interface words (assets/labels.js, from shared/labels.js);
 //   - window.FcCards.typeset(element): MathJax on the maths of the element, once MathJax is ready
 //     (before that, MathJax typesets the whole page when it starts).
@@ -173,73 +174,287 @@
     parent.appendChild(d);
   }
 
-  // ---- marks: the cards bookmarked, and those the reader disagrees with. Each kind is a JSON array
-  // of card ids in localStorage, read again at each use, so that several tabs do not overwrite each
-  // other. The label of a button is the interface word named after its kind. ----
+  // ---- marks: the star bookmarks a card in the current folder, the thumb down records that the
+  // reader disagrees with it, with an optional reason. Everything is kept by store.js; what is typed
+  // is typed in panels under the question, which hold the room it needs in the storage. ----
+  var S = window.FcStore.local;
   var THUMB_DOWN = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">' +
     '<path d="M7 3.5h9.5v11L12 21.5c-1.6 0-2.4-1-2.1-2.5l.8-4H4.6c-1.3 0-2.2-1.2-1.9-2.4l1.8-7.4c.3-1 1.2-1.7 2.5-1.7zM19 3.5h2.5v11H19z"/></svg>';
   var MARKS = {
-    bookmark: { key: 'fc-bookmarks', off: '☆', on: '★' },
-    disagree: { key: 'fc-disagreements', off: THUMB_DOWN, on: THUMB_DOWN }, // filled by the style sheet when on
+    bookmark: { off: '☆', on: '★' },
+    disagree: { off: THUMB_DOWN, on: THUMB_DOWN }, // filled by the style sheet when on
   };
 
-  /** The ids of the cards with a mark, oldest mark first. */
-  function marked(kind) {
-    try {
-      var ids = JSON.parse(localStorage.getItem(MARKS[kind].key) || '[]');
-      return Array.isArray(ids) ? ids : [];
-    } catch (e) { return []; }
-  }
+  /** The ids of the cards bookmarked in the current folder, or of those disagreed with. */
+  function marked(kind) { return kind === 'bookmark' ? S.currentFolder().cards : S.disagreed(); }
+
+  function folderName(folder, L) { return folder.name || L.defaultFolder; }
 
   function drawMark(b, kind, ids) {
+    var L = labels(b.getAttribute('data-lang'));
     var on = ids.indexOf(Number(b.getAttribute('data-card'))) >= 0;
     b.setAttribute('aria-pressed', String(on));
     b.innerHTML = on ? MARKS[kind].on : MARKS[kind].off;
+    b.title = L[kind] + (kind === 'bookmark' ? ' (' + folderName(S.currentFolder(), L) + ')' : '');
+    b.setAttribute('aria-label', b.title);
   }
 
-  /** Update every button of a kind: a card can be both in the deck and in the search results. */
-  function drawMarks(kind) {
+  /** After a change: update every button of the kind (a card can be on the page twice), and tell the page. */
+  function changed(kind) {
     var ids = marked(kind);
     document.querySelectorAll('[data-mark="' + kind + '"]').forEach(function (b) { drawMark(b, kind, ids); });
-  }
-
-  function toggleMark(kind, id) {
-    var ids = marked(kind);
-    var kept = ids.filter(function (x) { return x !== id; });
-    if (kept.length === ids.length) kept.push(id);
-    try {
-      localStorage.setItem(MARKS[kind].key, JSON.stringify(kept));
-    } catch (e) { if (window.console) console.error(e); } // storage off or full: the button does not change
-    drawMarks(kind);
+    window.dispatchEvent(new CustomEvent('fc-change', { detail: kind }));
   }
 
   window.addEventListener('storage', function (e) { // changed in another tab
     Object.keys(MARKS).forEach(function (kind) {
-      if (e.key === MARKS[kind].key || e.key === null) drawMarks(kind);
+      if (e.key === null || window.FcStore.KEYS[kind].indexOf(e.key) >= 0) changed(kind);
     });
   });
 
-  function markButton(kind, id, L) {
+  /** What to tell the reader when a write failed; `full` names the message for a full storage. */
+  function errorText(err, L, full) {
+    if (err.code !== 'FULL' && err.code !== 'OFF') throw err;
+    return err.code === 'FULL' ? L[full] : L.storageOff;
+  }
+
+  function message(text) {
+    var p = el('p', 'mark-message');
+    p.setAttribute('role', 'alert');
+    p.textContent = text;
+    return p;
+  }
+
+  /** Show a message under the question of the card, in place of the previous one ('' for none). */
+  function notice(host, text) {
+    var old = host.querySelector('.mark-message[data-notice]');
+    if (old) old.remove();
+    if (!text) return;
+    var p = message(text);
+    p.setAttribute('data-notice', '');
+    host.querySelector('.question').after(p);
+  }
+
+  function action(text, onclick, cls) {
+    var b = el('button', cls || 'btn small');
+    b.type = 'button';
+    b.textContent = text;
+    b.addEventListener('click', onclick);
+    return b;
+  }
+
+  // The room held for a text is given back when it is saved or closed, or, for one that left the page
+  // with its card (another search, another turn of the game), the next time something is opened.
+  var held = []; // {node, token}
+  function hold(node, token) { held.push({ node: node, token: token }); }
+  function sweep() {
+    held = held.filter(function (h) {
+      if (h.node.isConnected) return true;
+      S.release(h.token);
+      return false;
+    });
+  }
+
+  function panel(host, name) {
+    var p = el('div', 'mark-panel');
+    p.setAttribute('data-panel', name);
+    p.addEventListener('keydown', function (e) { if (e.key === 'Escape') { p.remove(); sweep(); } });
+    host.querySelector('.question').after(p);
+    return p;
+  }
+
+  /**
+   * The panel of a disagreement, in `host` (an element with a .question); closed when it is open.
+   * On the pages, the card is marked at once and the reason is optional. In the game (`game`:
+   * {canReplace, done()}), nothing is recorded before the button is clicked, then done() is called.
+   */
+  function openReason(host, id, L, game) {
+    var open = host.querySelector('[data-panel="reason"]');
+    if (open) { open.remove(); sweep(); return; }
+    sweep();
+    notice(host, '');
+    var before = S.reasons()[id];
+    if (before == null && !game) {
+      try { S.setReason(id, ''); } catch (err) { notice(host, errorText(err, L, 'disagreeFull')); return; }
+      changed('disagree');
+    }
+    var p = panel(host, 'reason');
+    var token = null, box = null;
+    var alertLine = message('');
+    try { token = S.reserveReason(id); } catch (err) {
+      alertLine.textContent = errorText(err, L, before == null && !game ? 'markedFull' : 'reasonFull');
+    }
+    function close() { p.remove(); sweep(); }
+    if (token != null) {
+      hold(p, token);
+      var label = el('label');
+      label.textContent = L.reason;
+      box = el('textarea');
+      box.rows = 3;
+      box.maxLength = window.FcStore.MAX_REASON;
+      box.value = before || '';
+      var count = el('span', 'muted mark-count');
+      var draw = function () { count.textContent = box.value.length + ' / ' + box.maxLength; };
+      box.addEventListener('input', draw);
+      draw();
+      label.appendChild(box);
+      p.appendChild(label);
+      p.appendChild(count);
+    }
+    if (game && !game.canReplace) {
+      var spare = el('p', 'muted');
+      spare.textContent = L.noSpare;
+      p.appendChild(spare);
+    }
+    p.appendChild(alertLine);
+    var actions = el('div', 'mark-actions');
+    p.appendChild(actions);
+    if (game) {
+      var failed = false;
+      var confirm = action(game.canReplace ? L.disagreeReplace : L.disagreeKeep, function () {
+        if (!failed) {
+          try {
+            if (box) S.setReason(id, box.value, token);
+            else if (before == null) S.setReason(id, '');
+          } catch (err) { // the text stays; the next click goes on without recording it
+            failed = true;
+            alertLine.textContent = errorText(err, L, 'disagreeFull');
+            confirm.textContent = L.disagreeSkip;
+            return;
+          }
+          changed('disagree');
+        }
+        close();
+        game.done();
+      }, 'btn small primary');
+      actions.appendChild(confirm);
+      actions.appendChild(action(L.cancel, close));
+    } else {
+      if (box) {
+        actions.appendChild(action(L.save, function () {
+          try { S.setReason(id, box.value, token); } catch (err) {
+            alertLine.textContent = errorText(err, L, 'reasonFull');
+            return;
+          }
+          close();
+          changed('disagree');
+        }, 'btn small primary'));
+      }
+      actions.appendChild(action(L.close, close));
+      actions.appendChild(action(L.disagreeRemove, function () {
+        try { S.removeReason(id, token); } catch (err) {
+          alertLine.textContent = errorText(err, L, 'removeFull');
+          return;
+        }
+        close();
+        changed('disagree');
+      }, 'btn small quiet'));
+    }
+    if (box) box.focus();
+  }
+
+  /**
+   * A form for the name of a new folder, or of folder `folder`; `done` is called when it closes.
+   * Throws, before anything is typed, when the storage has no room for a name.
+   */
+  function folderForm(L, folder, done) {
+    sweep();
+    var token = S.reserveFolder(folder ? folder.id : null);
+    var form = el('form', 'folder-form');
+    var input = el('input');
+    input.type = 'text';
+    input.maxLength = window.FcStore.MAX_FOLDER;
+    input.value = folder ? folderName(folder, L) : '';
+    input.placeholder = L.folderName;
+    input.setAttribute('aria-label', L.folderName);
+    var submit = el('button', 'btn small primary');
+    submit.type = 'submit';
+    submit.textContent = folder ? L.save : L.create;
+    var alertLine = message('');
+    function close() { S.release(token); form.remove(); done(); }
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = window.FcStore.clean(input.value, input.maxLength);
+      if (!name) { input.focus(); return; }
+      try {
+        if (folder) S.renameFolder(folder.id, name, token); else S.addFolder(name, token);
+      } catch (err) { alertLine.textContent = errorText(err, L, 'folderFull'); return; }
+      close();
+      changed('bookmark');
+    });
+    form.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    [input, submit, action(L.cancel, close), alertLine].forEach(function (x) { form.appendChild(x); });
+    hold(form, token);
+    return form;
+  }
+
+  /** The menu beside the star: the current folder, or a new one. */
+  function openFolders(host, L) {
+    var open = host.querySelector('[data-panel="folders"]');
+    if (open) { open.remove(); sweep(); return; }
+    notice(host, '');
+    var p = panel(host, 'folders');
+    var title = el('p', 'muted');
+    title.textContent = L.folderChoose;
+    p.appendChild(title);
+    var list = el('div', 'mark-actions');
+    p.appendChild(list);
+    var d = S.folders();
+    d.folders.forEach(function (f) {
+      var b = action(folderName(f, L) + ' (' + f.cards.length + ')', function () {
+        try { S.setCurrent(f.id); } catch (err) { p.appendChild(message(errorText(err, L, 'bookmarkFull'))); return; }
+        p.remove();
+        changed('bookmark');
+      }, 'btn small' + (f.id === d.current ? ' primary' : ''));
+      b.setAttribute('aria-pressed', String(f.id === d.current));
+      list.appendChild(b);
+    });
+    var add = action(L.folderNew, function () {
+      var form;
+      try { form = folderForm(L, null, function () { p.remove(); }); } catch (err) {
+        add.replaceWith(message(errorText(err, L, 'folderFull')));
+        return;
+      }
+      add.replaceWith(form);
+      form.querySelector('input').focus();
+    }, 'btn small quiet');
+    list.appendChild(add);
+  }
+
+  function markButton(kind, id, lang, onclick) {
     var b = el('button', 'mark mark-' + kind);
     b.type = 'button';
     b.setAttribute('data-mark', kind);
     b.setAttribute('data-card', id);
-    b.setAttribute('aria-label', L[kind] || kind);
-    b.title = L[kind] || kind;
+    b.setAttribute('data-lang', lang || 'en');
     drawMark(b, kind, marked(kind));
-    b.addEventListener('click', function () { toggleMark(kind, id); });
+    b.addEventListener('click', function () { onclick(b.closest('.card')); });
     return b;
   }
 
-  /** A <li class="card"> for `card` ({id, question, answer, explanation, question_image, answer_image, image, scene, to_check}). */
-  function render(card, lang) {
+  /** The buttons at the top right of a card. */
+  function marksOf(id, lang, L, game) {
+    var marks = el('div', 'marks');
+    marks.appendChild(markButton('disagree', id, lang, function (host) { openReason(host, id, L, game); }));
+    marks.appendChild(markButton('bookmark', id, lang, function (host) {
+      notice(host, '');
+      try { S.toggleBookmark(id); } catch (err) { notice(host, errorText(err, L, 'bookmarkFull')); return; }
+      changed('bookmark');
+    }));
+    var menu = action('▾', function () { openFolders(menu.closest('.card'), L); }, 'mark mark-folders');
+    menu.title = L.folderChoose;
+    menu.setAttribute('aria-label', L.folderChoose);
+    marks.appendChild(menu);
+    return marks;
+  }
+
+  /** A <li class="card"> for `card` ({id, question, answer, explanation, question_image, answer_image, image, scene, to_check});
+   *  `options.disagree`, in the game: see openReason(). */
+  function render(card, lang, options) {
     var L = labels(lang);
     var li = el('li', 'card');
     li.id = 'card-' + card.id;
-    var marks = el('div', 'marks');
-    marks.appendChild(markButton('disagree', card.id, L));
-    marks.appendChild(markButton('bookmark', card.id, L));
-    li.appendChild(marks);
+    li.appendChild(marksOf(card.id, lang, L, options && options.disagree));
     if (card.to_check) {
       var note = el('p', 'to-check-note');
       var label = el('span', 'to-check');
@@ -291,5 +506,6 @@
     });
   }
 
-  window.FcCards = { labels: labels, render: render, typeset: typeset, load: load, marked: marked, zoomOpen: function () { return !!overlay; } };
+  window.FcCards = { labels: labels, render: render, typeset: typeset, load: load, marked: marked, folderName: folderName, folderForm: folderForm,
+    openReason: openReason, errorText: errorText, changed: changed, zoomOpen: function () { return !!overlay; } };
 })();

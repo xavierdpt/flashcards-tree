@@ -7,7 +7,8 @@
 //   - play: the scoreboard, the deck drawn for the current player (shown by its full path, since
 //     deck titles depend on their context), "play this deck" (10 points) or "choose another deck"
 //     (5 points, in a tree picker cut down to the game's decks), the game master's "remove this
-//     deck", then the card (card-view.js, deck loaded on demand) and Correct / Wrong;
+//     deck", then the card (card-view.js, deck loaded on demand) and Correct / Wrong; disagreeing
+//     with the card replaces it;
 //   - over: the ranking and the turns played.
 (function () {
   'use strict';
@@ -15,11 +16,13 @@
   var C = window.FcCards;
   var KEY_GAME = 'fc-game';
   var KEY_SETUP = 'fc-game-setup';
+  var S = window.FcStore && window.FcStore.local;
   var rng = Math.random;
 
   var root;          // the #game element
   var tree;          // G.makeTree(data/tree.json)
-  var setup;         // {players[], rounds, checked{deckId: true}, expanded{categoryId: true}}
+  var cardIds;       // data/cards.json: {deckId: [card ids]}
+  var setup;         // {players[], rounds, leaveOut, checked{deckId: true}, expanded{categoryId: true}}
   var state = null;  // the game (game-logic.js), null on the setup screen
   var ui = { picking: false, collapsed: {} }; // not saved
   var decks = {};    // deck id -> promise of its JSON
@@ -49,15 +52,22 @@
     return h('button', { type: 'button', text: text, onclick: onclick, class: cls || 'btn', disabled: !!disabled });
   }
 
-  function read(key) {
-    try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
-  }
-
+  /** Save; when it cannot be, the game still runs and a line above it says what will be lost. */
+  var warning = null;
   function write(key, value) {
-    try {
-      if (value == null) localStorage.removeItem(key);
-      else localStorage.setItem(key, JSON.stringify(value));
-    } catch (e) { /* private mode: the game still runs, without resume */ }
+    var text = '';
+    try { S.write(key, value); } catch (e) {
+      text = e.code === 'OFF' ? 'This browser does not let the site store data: reloading the page will lose the game.'
+        : key === KEY_GAME ? 'This browser’s storage is full, so the game can no longer be saved: reloading the page will lose the latest turns. ' +
+          'You can make room in My cards.'
+          : 'This browser’s storage is full: this setup will not be remembered.';
+    }
+    if (!warning) {
+      warning = h('p', { class: 'error', role: 'alert' });
+      root.before(warning);
+    }
+    warning.textContent = text;
+    warning.hidden = !text;
   }
 
   function saveGame() { write(KEY_GAME, state); }
@@ -99,7 +109,7 @@
   // ---- setup ----
 
   function defaultSetup() {
-    return { players: ['', ''], rounds: 5, checked: {}, expanded: {} };
+    return { players: ['', ''], rounds: 5, leaveOut: true, checked: {}, expanded: {} };
   }
 
   function cardsOf(pool) {
@@ -108,6 +118,17 @@
     return cards;
   }
 
+  /** The cards the reader disagrees with in these decks, {deckId: [card ids]}, when the setup leaves them out. */
+  function excludedOf(pool) {
+    var out = {};
+    var disagreed = {};
+    if (setup.leaveOut) S.disagreed().forEach(function (id) { disagreed[id] = true; });
+    pool.forEach(function (d) { out[d] = (cardIds[d] || []).filter(function (id) { return disagreed[id]; }); });
+    return out;
+  }
+
+  function countIn(byDeck) { return Object.keys(byDeck).reduce(function (n, d) { return n + byDeck[d].length; }, 0); }
+
   function renderSetup() {
     var players = h('ol', { class: 'players' });
     function drawPlayers() {
@@ -115,10 +136,10 @@
       setup.players.forEach(function (name, i) {
         players.appendChild(h('li', null, [
           h('input', { type: 'text', value: name, placeholder: 'Player ' + (i + 1), 'aria-label': 'Player ' + (i + 1),
-            oninput: function (e) { setup.players[i] = e.target.value; saveSetup(); } }),
+            oninput: function (e) { setup.players[i] = e.target.value; saveSetup(); drawCounter(); } }),
           button('↑', function () { move(i, -1); }, 'btn small', i === 0),
           button('↓', function () { move(i, 1); }, 'btn small', i === setup.players.length - 1),
-          button('✕', function () { setup.players.splice(i, 1); saveSetup(); drawPlayers(); }, 'btn small', setup.players.length === 1),
+          button('✕', function () { setup.players.splice(i, 1); saveSetup(); drawPlayers(); drawCounter(); }, 'btn small', setup.players.length === 1),
         ]));
       });
     }
@@ -135,10 +156,26 @@
     function drawPicker() {
       picker.innerHTML = '';
       (tree.byId[tree.root].children || []).forEach(function (id) { picker.appendChild(pickerRow(id, drawPicker)); });
-      var pool = G.poolOf(tree, setup.checked);
-      counter.textContent = 'Selected: ' + plural(pool.length, 'deck') + ', ' +
-        plural(G.totalQuestions(pool, cardsOf(pool)), 'question') + '.';
+      drawCounter();
     }
+    /** What the game can hold, without the cards left out. */
+    function drawCounter() {
+      var pool = G.poolOf(tree, setup.checked);
+      var out = excludedOf(pool);
+      var cards = cardsOf(pool);
+      var questions = G.totalQuestions(pool, cards) - countIn(out);
+      var players = setup.players.filter(function (p) { return p.trim(); }).length;
+      var text = 'Selected: ' + plural(pool.filter(function (d) { return cards[d] > out[d].length; }).length, 'deck') +
+        ', ' + plural(questions, 'question') + '.';
+      if (players && setup.rounds >= 1) text += ' Rounds that can be played: ' + G.roundsPossible(questions, players, setup.rounds) + ' of ' + setup.rounds + '.';
+      counter.textContent = text;
+      left.textContent = setup.leaveOut ? ' (' + countIn(out) + ' in the selected decks)' : '';
+    }
+    var left = h('span', { class: 'muted' });
+    var leaveOut = h('label', { class: 'leave-out' }, [
+      h('input', { type: 'checkbox', checked: setup.leaveOut,
+        onchange: function (e) { setup.leaveOut = e.target.checked; saveSetup(); drawCounter(); } }),
+      ' Leave out the cards I disagree with', left]);
     drawPicker();
 
     function setAll(on) {
@@ -155,14 +192,14 @@
     }
 
     var rounds = h('input', { type: 'number', min: '1', step: '1', value: String(setup.rounds), class: 'rounds',
-      oninput: function (e) { setup.rounds = Number(e.target.value); saveSetup(); } });
+      oninput: function (e) { setup.rounds = Number(e.target.value); saveSetup(); drawCounter(); } });
     var error = h('p', { class: 'error', hidden: true });
 
     root.appendChild(h('section', { class: 'setup' }, [
       h('h2', { text: 'Players' }),
       h('p', { class: 'muted', text: 'In turn order.' }),
       players,
-      button('+ Add player', function () { setup.players.push(''); saveSetup(); drawPlayers(); }),
+      button('+ Add player', function () { setup.players.push(''); saveSetup(); drawPlayers(); drawCounter(); }),
       h('h2', { text: 'Rounds' }),
       h('label', null, [rounds, ' rounds (one turn for each player per round)']),
       h('h2', { text: 'Decks' }),
@@ -174,12 +211,13 @@
         button('Collapse all', function () { expandAll(false); }),
       ]),
       picker,
+      leaveOut,
       counter,
       error,
       button('Start the game', function () {
         var pool = G.poolOf(tree, setup.checked);
         try {
-          state = G.newGame({ players: setup.players, rounds: setup.rounds, pool: pool, cards: cardsOf(pool) }, rng);
+          state = G.newGame({ players: setup.players, rounds: setup.rounds, pool: pool, cards: cardsOf(pool), excluded: excludedOf(pool) }, rng);
         } catch (e) {
           error.textContent = e.message.replace(/^[A-Z_]+: /, '').replace(/^./, function (c) { return c.toUpperCase(); }) + '.';
           error.hidden = false;
@@ -271,6 +309,7 @@
   function drawPhase(panel) {
     var deck = state.current.deck;
     var canPick = G.pickable(state).length > 0;
+    if (ui.lastCard) panel.appendChild(h('p', { class: 'muted', text: 'That was the last card of the deck: another deck is drawn, at no cost.' }));
     panel.appendChild(h('div', { class: 'drawn' }, [
       h('p', { class: 'muted', text: 'Drawn deck' }),
       h('p', { class: 'deck' }, [deckLabel(deck)]),
@@ -332,6 +371,7 @@
   function questionPhase(panel) {
     var cur = state.current;
     var points = G.POINTS[cur.mode];
+    ui.lastCard = false;
     panel.appendChild(h('p', { class: 'deck' }, [deckLabel(cur.deck), ' ',
       h('span', { class: 'tag', text: (cur.mode === 'drawn' ? 'drawn deck: ' : 'picked deck: ') + points + ' points' })]));
     var list = h('ol', { class: 'cards game-card' });
@@ -350,7 +390,13 @@
       var id = G.chooseCard(state, deck.cards.map(function (c) { return c.id; }), rng);
       saveGame();
       var card = deck.cards.filter(function (c) { return c.id === id; })[0];
-      var li = C.render(card, 'en');
+      var li = C.render(card, 'en', { disagree: { canReplace: G.canReplace(state), done: function () {
+        var what = G.replaceCard(state, rng);
+        if (what === 'kept') return;
+        ui.lastCard = what === 'deck';
+        saveGame();
+        render();
+      } } });
       li.classList.add('current');
       list.appendChild(li);
       status.hidden = true;
@@ -386,8 +432,8 @@
         button('New game, same setup', function () {
           var pool = state.pool.filter(function (d) { return tree.byId[d] && tree.byId[d].cards > 0; });
           try {
-            state = G.newGame({ players: state.players.map(function (p) { return p.name; }), rounds: state.rounds,
-              pool: pool, cards: cardsOf(pool) }, rng);
+            state = G.newGame({ players: state.players.map(function (p) { return p.name; }), rounds: setup.rounds,
+              pool: pool, cards: cardsOf(pool), excluded: excludedOf(pool) }, rng);
           } catch (e) { window.alert(e.message); return; }
           ui = { picking: false, collapsed: {} };
           saveGame();
@@ -411,19 +457,18 @@
 
   function start() {
     root = document.getElementById('game');
-    if (!root || !G || !C) return;
-    fetch('data/tree.json').then(function (r) {
-      if (!r.ok) throw new Error('data/tree.json: HTTP ' + r.status);
-      return r.json();
-    }).then(function (json) {
-      tree = G.makeTree(json);
-      setup = read(KEY_SETUP) || defaultSetup();
+    if (!root || !G || !C || !S) return;
+    Promise.all([C.load('data/tree.json'), C.load('data/cards.json')]).then(function (loaded) {
+      tree = G.makeTree(loaded[0]);
+      cardIds = loaded[1];
+      setup = S.read(KEY_SETUP) || defaultSetup();
+      if (setup.leaveOut == null) setup.leaveOut = true; // a setup saved before there was a choice
       var known = {};
       Object.keys(setup.checked || {}).forEach(function (d) { if (tree.byId[d] && tree.byId[d].cards > 0) known[d] = true; });
       setup.checked = known;
       setup.expanded = setup.expanded || {};
       if (!setup.players || !setup.players.length) setup.players = ['', ''];
-      var saved = read(KEY_GAME);
+      var saved = S.read(KEY_GAME);
       state = saved && saved.version === G.VERSION ? saved : null;
       render();
     }).catch(function (err) {

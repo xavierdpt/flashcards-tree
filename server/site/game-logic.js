@@ -14,6 +14,12 @@
 //     whether the answer is correct: the player scores 10 or 5, or 0 when it is wrong.
 //   - The game master can remove the drawn deck from the game: it is out for everyone (neither
 //     drawn nor picked) until put back, and another deck is drawn for the same player at no cost.
+//   - Cards can be left out of the game from the start (those the reader disagrees with): they count
+//     as already asked. The rounds that can be played are worked out from the others.
+//   - Disagreeing with the card shown replaces it by another card of the same deck, for the same
+//     points; after the last card of the deck, another deck is drawn for the same player, as at the
+//     start of a turn. When the questions left are all needed to finish the round, the card stays:
+//     a disagreement never cancels a round.
 //   - The game ends after the last round, or at the last complete round: a round starts only if
 //     the pool has at least one unasked question per player (a turn asks exactly one question).
 //     If removing decks leaves too few questions to finish the round under way, that round is
@@ -147,8 +153,15 @@
     return pool.reduce(function (sum, d) { return sum + (cards[d] || 0); }, 0);
   }
 
+  /** The rounds that can be played with `questions`, at most `rounds`. */
+  function roundsPossible(questions, players, rounds) {
+    return players > 0 ? Math.min(rounds, Math.floor(questions / players)) : 0;
+  }
+
   /**
-   * A new game. setup: {players: [names], rounds, pool: [deck ids], cards: {deckId: card count}}.
+   * A new game. setup: {players: [names], rounds, pool: [deck ids], cards: {deckId: card count},
+   * excluded?: {deckId: [card ids]}}: the cards left out, which must be cards of the deck. With fewer
+   * questions than turns, the game has the rounds that can be played.
    * Refused (INVALID_GAME) without players, without rounds, or with fewer questions than players.
    */
   function newGame(setup, rng) {
@@ -159,19 +172,26 @@
     if (!(rounds >= 1) || Math.floor(rounds) !== rounds) fail('INVALID_GAME', 'the number of rounds must be a whole number, at least 1');
     var cards = {};
     var pool = [];
+    var asked = {};
+    var questions = 0;
     (setup.pool || []).forEach(function (d) {
-      if (pool.indexOf(d) < 0 && setup.cards[d] > 0) { pool.push(d); cards[d] = setup.cards[d]; }
+      var out = (setup.excluded && setup.excluded[d]) || [];
+      if (pool.indexOf(d) >= 0 || !(setup.cards[d] > out.length)) return;
+      pool.push(d);
+      cards[d] = setup.cards[d];
+      if (out.length) asked[d] = out.slice();
+      questions += cards[d] - out.length;
     });
-    if (totalQuestions(pool, cards) < names.length) {
+    if (questions < names.length) {
       fail('INVALID_GAME', 'the decks picked have fewer questions than there are players');
     }
     var s = {
       version: VERSION,
       players: names.map(function (n) { return { name: n, score: 0 }; }),
-      rounds: rounds,
+      rounds: roundsPossible(questions, names.length, rounds),
       pool: pool,
       cards: cards,
-      asked: {},
+      asked: asked,
       removed: [],
       picked: names.map(function () { return []; }),
       round: 1,
@@ -254,6 +274,24 @@
     beginTurn(s, rng);
   }
 
+  /** Whether the current card can be replaced: enough questions are left to finish the round without it. */
+  function canReplace(s) {
+    return s.phase === 'question' && remaining(s) >= s.players.length - s.turn;
+  }
+
+  /**
+   * Replace the current card, for the same player. Returns "card" (choose another one in the same
+   * deck), "deck" (it was the last one: another deck is drawn) or "kept" (no spare question).
+   */
+  function replaceCard(s, rng) {
+    expect(s, 'question');
+    if (s.current.card == null) fail('NO_CARD', 'no card has been chosen');
+    if (!canReplace(s)) return 'kept';
+    if (unasked(s, s.current.deck) > 0) { s.current.card = null; return 'card'; }
+    draw(s, rng);
+    return 'deck';
+  }
+
   /** Remove the drawn deck from the game and draw another one for the same player, at no cost. */
   function removeDeck(s, rng) {
     expect(s, 'draw');
@@ -293,7 +331,7 @@
     VERSION: VERSION, POINTS: POINTS,
     makeTree: makeTree, decksUnder: decksUnder, pathTitles: pathTitles,
     selectionState: selectionState, toggle: toggle, poolOf: poolOf, projectTree: projectTree,
-    newGame: newGame, accept: accept, pick: pick, chooseCard: chooseCard, answer: answer,
+    newGame: newGame, roundsPossible: roundsPossible, canReplace: canReplace, replaceCard: replaceCard, accept: accept, pick: pick, chooseCard: chooseCard, answer: answer,
     removeDeck: removeDeck, restoreDeck: restoreDeck,
     unasked: unasked, drawable: drawable, pickable: pickable, pickBlock: pickBlock, remaining: remaining,
     totalQuestions: totalQuestions, ranking: ranking,

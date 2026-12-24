@@ -86,6 +86,17 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .mark[aria-pressed="true"] svg { fill: currentColor; }
 .mark-bookmark:hover, .mark-bookmark[aria-pressed="true"] { color: var(--primary); }
 .mark-disagree:hover, .mark-disagree[aria-pressed="true"] { color: #c62828; }
+.mark-folders { padding: 2px 6px 2px 0; font-size: 1rem; }
+/* typed or chosen under the question: the reason of a disagreement, the bookmark folder */
+.mark-panel { margin: 10px 0; padding: 10px 12px; background: var(--bg); border-radius: 8px; font-size: 0.9rem; clear: right; }
+.mark-panel p { margin: 0 0 6px; }
+.mark-panel label { display: block; }
+.mark-panel textarea { display: block; width: 100%; margin-top: 4px; resize: vertical; }
+.mark-panel textarea, .folder-form input { font: inherit; padding: 6px 10px; border: 1px solid var(--grey-light); border-radius: 6px; }
+.mark-count { display: block; text-align: right; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.mark-actions, .folder-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.mark-message { color: #c62828; font-size: 0.9rem; font-weight: 600; }
+.mark-message:empty { display: none; }
 .deck-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
 .deck-nav[hidden] { display: none; }
 .nav { background: var(--primary); color: var(--white); min-width: 120px; }
@@ -114,6 +125,28 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .search-results .where a { color: var(--grey); }
 .media-badge { margin-left: 8px; background: var(--primary-light); color: var(--primary-dark); border-radius: 10px; padding: 0 8px; font-weight: 600; }
 
+/* my-cards.html (server/site/my-cards.js) */
+.my-cards h2 { font-size: 1.2rem; margin: 26px 0 8px; }
+.my-cards ul { list-style: none; padding: 0; margin: 0 0 10px; }
+/* in view while its cards are scrolled, so that they can be dragged from anywhere in the list */
+.my-cards .folder-list { position: sticky; top: 0; z-index: 1; max-height: 40vh; overflow: auto; padding: 6px 0 2px; background: var(--bg); }
+.folder-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; margin-bottom: 4px; background: var(--white); border-radius: 8px; border: 2px solid transparent; }
+.folder-list li.current { border-color: var(--primary); }
+.folder-list li.drop { background: var(--primary-light); border-style: dashed; border-color: var(--primary); }
+.folder-list .open { flex: 1; background: none; color: var(--text); text-align: left; overflow-wrap: anywhere; }
+.my-cards select { font: inherit; font-size: 0.85rem; padding: 3px 6px; border: 1px solid var(--grey-light); border-radius: 6px; }
+.js .my-cards .card { padding: 8px 14px; margin-bottom: 6px; min-height: 0; }
+.js .my-cards .bookmarked { display: flex; align-items: flex-start; gap: 10px; cursor: grab; }
+.my-cards .bookmarked.selected { background: var(--primary-light); }
+.my-cards .bookmarked > input { margin-top: 0.5em; }
+.my-cards .body { flex: 1; min-width: 0; }
+.js .my-cards .question { font-size: 1rem; }
+.my-cards .where { font-size: 0.8rem; }
+.my-cards .where a { color: var(--grey); }
+.my-cards .why { margin: 6px 0; overflow-wrap: anywhere; }
+.drag-count { position: absolute; top: -100px; left: 0; background: var(--primary); color: var(--white); border-radius: 12px; padding: 4px 12px; font-weight: 600; }
+.leave-out { display: block; margin: 10px 0 0; cursor: pointer; }
+
 /* the game (server/site/game.js) */
 .btn { background: var(--primary-light); color: var(--primary-dark); }
 .btn:hover:not(:disabled) { background: #bcdaf6; }
@@ -133,7 +166,7 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .players input, .rounds { font: inherit; padding: 4px 8px; border: 1px solid var(--grey-light); border-radius: 6px; }
 .rounds { width: 5em; }
 .toolbar, .choices, .verdict, .master { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
-.verdict[hidden] { display: none; }
+.verdict[hidden], .toolbar[hidden] { display: none; }
 .tree-picker, .tree-picker ul { list-style: none; padding-left: 0; margin: 0; }
 .tree-picker ul { padding-left: 22px; }
 .tree-picker { background: var(--white); border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(22, 33, 66, 0.08); max-height: 60vh; overflow: auto; }

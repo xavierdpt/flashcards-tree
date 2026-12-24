@@ -143,14 +143,23 @@ bar follows the download, against the size of the index written in `search.html`
 the file, so its `Content-Length` cannot be used), and takes at least 3 seconds (`MIN_LOAD_MS`) so
 that it does not flash by.
 
-The star at the top right of a card **bookmarks** it. The ids of the bookmarked cards are kept in the
-browser (`localStorage`, key `fc-bookmarks`, a JSON array), so they stay on that browser and follow a
-card that moves to another deck. To list them, check "Bookmarked" and search without words
-(a search without words gives every card, within the filters checked).
+The star at the top right of a card **bookmarks** it in the current folder. The arrow beside it chooses
+the current folder or makes a new one. A card can be in several folders, and the star, like the "Bookmarked"
+filter of the search, only looks at the current one (a search without words gives every card, within
+the filters checked).
 
-The thumb down beside the star marks a card the reader **disagrees** with, kept the same way (key
-`fc-disagreements`). The filter "Disagreed" lists these cards. A card unmarked in the
-results stays on screen until the next search, so that a slip can be undone.
+The thumb down marks a card the reader **disagrees** with, and opens a panel for an optional reason (255
+characters at most). The filter "Disagreed" lists these cards.
+
+The **My cards** button in the header opens `my-cards.html` (`server/site/my-cards.js`): the bookmark folders
+(create, rename, delete, move cards from one to another by drag and drop or with a list), and the cards
+disagreed with, which can be exported to a JSON file, `[{id, title, reason}]`, where the title is the text of the question.
+
+All this stays in the browser, in `localStorage`, through `server/site/store.js` (tested in
+`test/store.test.js`): keys `fc-folders` and `fc-reasons`, kept small, with ids that follow a card moved
+to another deck. The arrays of the first version (`fc-bookmarks`, `fc-disagreements`) are merged in. The room a text
+may need is reserved before it can be typed (`fc-reserve`), and a full or disabled storage is reported beside
+the control used. The storage is shared by all the sites of the same `<user>.github.io`.
 
 The **Game** button in the header opens `game.html`, a game for several players run by a game
 master (`server/site/game.js`, rules in `server/site/game-logic.js`, tested in
@@ -160,7 +169,10 @@ drawn at random. The player plays it for 10 points, or picks another deck for 5 
 picker limited to the game's decks and never a deck they already picked. The player then gets a
 card that has not been asked in this game, and the game master marks the answer correct (10 or
 5) or wrong (0). The game master can remove a deck from the game, and the player then gets
-another draw at no cost. The game ends after the last round, or at the last complete round once
+another draw at no cost. Cards the reader disagrees with are left out by default, and the number of rounds is cut
+down to what the remaining questions allow. Disagreeing with a card during the game replaces it by another
+one of the same deck (or draws another deck after its last card), unless every question left is needed to finish the
+round: the card then stays in play. The game ends after the last round, or at the last complete round once
 the questions run out. It is saved in the browser (`localStorage`), so reloading resumes it.
 
 Publishing, with `bin/publish` (`--dry-run` to stop before the push):

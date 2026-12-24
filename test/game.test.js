@@ -149,12 +149,14 @@ test('removing a deck: out for everyone, redrawn at no cost, can be put back', (
   assert.ok(plain(G.drawable(s)).includes(first));
 });
 
-test('the game stops at the last complete round when the questions run out', () => {
+test('the rounds are cut down to those that can be played', () => {
   const rng = seeded(5);
+  assert.deepEqual([G.roundsPossible(9, 2, 5), G.roundsPossible(10, 2, 5), G.roundsPossible(100, 2, 5), G.roundsPossible(3, 0, 5)], [4, 5, 5, 0]);
   const s = game(['Ann', 'Bob', 'Cid'], 10, [3], rng); // 4 questions, 3 players: one round only
+  assert.equal(s.rounds, 1);
   for (let i = 0; i < 3; i++) play(s, rng);
   assert.equal(s.phase, 'over');
-  assert.deepEqual(plain(s.end), { reason: 'questions', rounds: 1 });
+  assert.deepEqual(plain(s.end), { reason: 'rounds', rounds: 1 });
   assert.equal(G.remaining(s), 1); // the fourth question is never asked
 });
 
@@ -174,4 +176,75 @@ test('removing decks that leaves too few questions cancels the round under way',
 test('ranking: ties share a place', () => {
   const s = { players: [{ name: 'A', score: 5 }, { name: 'B', score: 10 }, { name: 'C', score: 5 }] };
   assert.deepEqual(plain(G.ranking(s)).map((r) => [r.name, r.place]), [['B', 1], ['A', 2], ['C', 2]]);
+});
+
+test('cards left out: neither counted nor asked; a deck without any other card is not in the game', () => {
+  const rng = seeded(4);
+  const make = (excluded, players = ['Ann', 'Bob']) => G.newGame({ players, rounds: 5, pool: [5, 7], cards: counts([5, 7]), excluded }, rng);
+  const s = make({ 5: [51, 52, 53], 7: [71] });
+  assert.deepEqual(plain(s.pool), [7]);
+  assert.equal(G.remaining(s), 9);
+  assert.equal(s.rounds, 4); // 9 questions, 2 players
+  const asked = [];
+  while (s.phase !== 'over') asked.push(play(s, rng));
+  assert.equal(new Set(asked).size, 8);
+  assert.ok(!asked.includes(71));
+  assert.throws(() => make({ 5: CARDS[5], 7: CARDS[7].slice(1) }), /fewer questions than there are players/);
+});
+
+/** Take the drawn deck and show a card. */
+function show(s, rng) {
+  G.accept(s);
+  return G.chooseCard(s, CARDS[s.current.deck], rng);
+}
+
+test('replacing a card: another one of the same deck, for the same player and points; it never comes back', () => {
+  const rng = seeded(2);
+  const s = game(['Ann', 'Bob'], 3, [7], rng);
+  const first = show(s, rng);
+  assert.equal(G.replaceCard(s, rng), 'card');
+  assert.deepEqual([s.phase, s.turn, s.current.deck, s.current.mode, s.current.card], ['question', 0, 7, 'drawn', null]);
+  const asked = [G.chooseCard(s, CARDS[7], rng)];
+  G.answer(s, true, rng);
+  while (s.phase !== 'over') asked.push(play(s, rng));
+  assert.ok(!asked.includes(first));
+  assert.deepEqual(s.players.map((p) => p.score), [30, 30]);
+});
+
+test('replacing the last card of a deck draws another deck, with the choice of another one', () => {
+  const rng = seeded(2);
+  const s = G.newGame({ players: ['Ann'], rounds: 2, pool: [3, 5, 7], cards: counts([3, 5, 7]), excluded: { 5: [51, 52] } }, rng);
+  s.current.deck = 5;
+  assert.equal(show(s, rng), 53);
+  assert.equal(G.replaceCard(s, rng), 'deck');
+  assert.deepEqual([s.phase, s.turn, s.round], ['draw', 0, 1]);
+  assert.notEqual(s.current.deck, 5);
+  assert.equal(G.pickBlock(s, 5), 'empty');
+  assert.equal(G.pickable(s).length, 1);
+});
+
+test('no spare question (2 players, 10 questions, 5 rounds): the card stays, no point is taken back', () => {
+  const rng = seeded(6);
+  // round 5: neither player can have the card replaced
+  const s = game(['Ann', 'Bob'], 5, [7], rng);
+  for (let i = 0; i < 8; i++) play(s, rng);
+  for (const player of [0, 1]) {
+    const card = show(s, rng);
+    assert.equal(s.turn, player);
+    assert.equal(G.canReplace(s), false);
+    assert.equal(G.replaceCard(s, rng), 'kept');
+    assert.equal(s.current.card, card);
+    G.answer(s, true, rng);
+  }
+  assert.deepEqual(plain(s.end), { reason: 'rounds', rounds: 5 });
+  assert.deepEqual(s.players.map((p) => p.score), [50, 50]);
+  // round 1: replaced, and the game stops after round 4
+  const t = game(['Ann', 'Bob'], 5, [7], rng);
+  show(t, rng);
+  assert.equal(G.replaceCard(t, rng), 'card');
+  G.chooseCard(t, CARDS[7], rng);
+  G.answer(t, true, rng);
+  while (t.phase !== 'over') play(t, rng);
+  assert.deepEqual(plain(t.end), { reason: 'questions', rounds: 4 });
+  assert.deepEqual(t.players.map((p) => p.score), [40, 40]);
 });
