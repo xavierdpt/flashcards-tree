@@ -23,7 +23,7 @@ asking first: the rule of CLAUDE.md against web searches does not apply to fact-
 | `card_to_check` | cards judged to need fact-checking and not checked yet, with a short reason: the site labels them "To be fact-checked" |
 | `card_fact_check` | a card's **verdict** (`confirmed`, `corrected`), the summary of the searches run, the date, and the card's text at that time |
 
-A source cited by several cards is one row of `sources`: `fc_get_source` lists every card that
+A source cited by several cards is one row of `sources`: `fc_get_source` with `include_cards: true` lists every card that
 cites it, with the stance and justification of each citation. Card ids never change, so
 citations and verdicts follow their card through moves, deepening, rebalancing and editing
 sessions. Deleting a card deletes its citations and its verdict; the source stays, and `fc_check`
@@ -42,7 +42,8 @@ reports it once no card cites it.
    keep their label on the site. To draw only cards already marked, pass `to_check: true`.
 3. **Pick at most 5 cards** among those that need checking: the ones whose claims are the most
    specific, surprising or disputed come first. The others come back in later draws.
-4. **Search, for and against**, each card (see "Searching both sides").
+4. **Search, for and against**, each card (see "Searching both sides"), Chinese and Japanese
+   resources included (see "Searching Chinese and Japanese resources").
 5. **Read the sources** you will cite (see "Reading a source"), then record them:
    `fc_find_sources` first (the source may already be stored), else `fc_add_source`; then
    `fc_cite` on the card, with the stance and the justification. Cite the contradicting sources
@@ -128,10 +129,41 @@ check or a cookie gate). Read those with **`fc_read_page`** instead: it opens th
 visible browser window on the user's screen and returns its text (see "Reading a source in the
 browser").
 
+### Searching Chinese and Japanese resources
+
+**Consider Chinese and Japanese resources for every card**, for and against, besides the searches in
+English (and in French for the French cards): they hold studies and guidelines that English queries
+don't return. Skip them only when they cannot bear on the claim (e.g. what a NICE guideline says).
+
+1. **Find the local terms first**, with a search on the vocabulary: a literal translation misses the
+   papers filed under another diagnosis. ME/CFS is 慢性疲劳综合征 in Chinese, but patients are also
+   labelled 神经衰弱 (neurasthenia) or 亚健康 ("sub-health"); in Japanese it is 慢性疲労症候群 or
+   筋痛性脳脊髄炎.
+2. **Search with these terms**, on the web and in the resources below.
+3. **Read and cite as usual** (see "Reading a source"): give the title in the original language with an
+   English translation, and the language in the `note`. Write the justification in the card's language.
+
+| resource | language | what |
+|---|---|---|
+| Chinese General Practice, 中国全科医学 (`www.chinagp.net`) | Chinese | journal of general medicine: abstracts in Chinese and English, PDFs |
+| Guidelines of the Chinese Medical Association, 中华医学会 (copies at `medi-guide.meditool.cn`) | Chinese | national guidelines, as PDFs |
+| CNKI, Wanfang | Chinese | the main indexes of Chinese journals; not tried yet |
+| J-STAGE (`www.jstage.jst.go.jp`) | Japanese | full texts of Japanese journals, mostly free |
+| CiNii Research (`cir.nii.ac.jp`) | Japanese | index of Japanese articles, marks those that are in Ichushi |
+| MHLW research reports (`mhlw-grants.niph.go.jp`) | Japanese | reports of studies funded by the health ministry |
+
+Name in the fact-check summary the local terms searched, and the resources that could not be
+(Ichushi needs a login). When nothing relevant comes back, say so there too.
+
 ## Reading a source
 
 Cite only what you have read: at least the abstract, and the part that states the fact when it
 is accessible. Never cite from a search result snippet.
+
+**A source is read for a card, not once and for all.** `access: full_text` means that the passages
+behind the facts already cited were read, not the rest. Before citing a stored source on another
+card, open it again and look for the parts that bear on *this* card: they are usually different
+ones, and the existing justifications don't mention them.
 
 **Look for a free full text** before settling for an abstract: the text of a page does not show its
 links. On PubMed, a `PMCID` under the title means a free copy at
@@ -168,6 +200,8 @@ settling for the abstract. Add a line when another site turns out to hide one:
 | Oxford University Press (`academic.oup.com`: JCEM, European Journal of Endocrinology, Sleep, ...) | the abstract and "Get access", even when an index says that the PDF is free | the articles of 1997 to 2014 tried are behind a paywall; a guideline of 2025 is open, after a robot check that the user passes in the window |
 | NEJM Evidence (`evidence.nejm.org`) | on PubMed, only the abstract | `https://evidence.nejm.org/doi/pdf/<doi>` |
 | Wiley (`onlinelibrary.wiley.com`), older articles | the abstract, with "PDF" and "Download PDF" buttons | not free: `/doi/pdf/<doi>` redirects to `/doi/abs/<doi>`, the abstract again (an article of 1977 tried). That redirect is the sign of a paywall: settle for the abstract |
+| FlipHTML5 (`fliphtml5.com/<a>/<b>`), flipbooks of booklets | a page around an embedded reader, with no text | the page images: `https://online.fliphtml5.com/<a>/<b>/files/large/<n>.webp`, `n` from 1 (the number of pages is `pageCount` in `javascript/config.js`). Download them into `work/` and read them as images |
+| Ichushi-Web (`search.jamas.or.jp`), the Japanese medical index | an ID and password page | not open without a subscription. CiNii Research (`https://cir.nii.ac.jp/articles?q=...`) is free and marks the records that are also in Ichushi; J-STAGE (`https://www.jstage.jst.go.jp/result/global/-char/ja?globalSearchKey=...`) searches the full texts, mostly free as PDFs. The text of old scans is unreliable: read the tables as images |
 | emc (`medicines.org.uk`), NIH ODS, Endocrine Society patient pages | the titles of collapsed sections | ask the user to click "Expand All" or to open the sections |
 
 The text of a scanned PDF comes from character recognition: check its figures against the abstract.
@@ -204,7 +238,7 @@ have been looked for are part of the work, along with the new cards: those with 
 `abstract_untried` or `unknown`. Each round starts with them:
 
 1. List them with `fc_find_sources`, `access: ["abstract_untried", "unknown"]`, `include_cards: true`
-   and `root_ids`, the subtree being fact-checked. Take up to 10, those whose `note` names a copy
+   and `root_ids`, the subtree being fact-checked. When we are doing one card at a time, keep `include_cards` at `false` (its default): the other cards citing a source are not needed. Use `include_cards: true` when a source has just moved from an abstract to a full text: every card citing it must then be checked again against the full text, so the citing cards are needed. Take up to 10, those whose `note` names a copy
    to try first, then the other `abstract_untried`, then the `unknown`.
 2. For each, look at its `note` and at `work/pages/log.jsonl` for what was tried, then try the free
    copies and the publisher's page and PDF (see "Look for a free full text").
@@ -315,6 +349,17 @@ Open the page with `fc_open_page`, tell the user what to do in the window (pass 
 without `url`. Never conclude that a passage is absent from a source on the strength of text
 that may be incomplete.
 
+**The PDFs the user saves** in the browser window (a "Download" button, a copy they fetched
+themselves past a robot check) land in the **container's download folder**, `/tmp/Downloads` in
+`fc-browser`, which the tools do not read. When the user says that a file is "in the downloads",
+or when a full text you asked for help with does not come back as a page, look there:
+`docker exec fc-browser ls -lt /tmp/Downloads`, then
+`docker cp fc-browser:/tmp/Downloads/. work/browser-downloads/` and read the file from
+`work/browser-downloads/` (`pdftotext -layout`; for a scan without a text layer, `pdftoppm -png`
+and read the pages as images). Check the title: the folder keeps older files, and the name a site
+gives a PDF rarely says what it is. Say in the source's `note` that the full text came that way,
+and set its `access` to `full_text`.
+
 **Every attempt is logged** in `work/pages/log.jsonl`, one JSON object per line: the time, the action
 (`open` or `read`), the url asked for, the outcome (`opened`, `read`, `blocked` by a robot check, `unreachable`, `http_error` with its status, `error`), and for a
 read the final url, title, length, saved file, full-text links, what was found (`content`) and whether the
@@ -389,7 +434,7 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 | `fc_update_source` | `id`, fields | the updated source |
 | `fc_list_venues` | `type?`, `unclassified`=false | the venues with their type, category and number of sources |
 | `fc_set_venues` | `names[]`, `type`, `category?` (journals) | sets the type and category of venues |
-| `fc_get_source` | `id` | the source and every card citing it |
+| `fc_get_source` | `id`, `include_cards` (required) | the source and its number of citations per stance; with `include_cards: true`, every card citing it; with `false`, nothing of these cards |
 | `fc_delete_source` | `id` | deletes a source no card cites |
 | `fc_cite` | `card_id`, `source_id`, `stance`, `justification`, `locator?` | adds or replaces the citation |
 | `fc_uncite` | `card_id`, `source_id` | removes the citation |

@@ -167,7 +167,7 @@ they state common sense; cards on software are not, unless you are unsure of the
 in `references.md`, "Marking cards to be fact-checked". Existing cards are not reviewed for this
 unless the user asks.
 
-**Still to do: fact-check "Human body"** (id 510, under "Health and personal care"). Its decks were
+**First priority: fact-check "Human body"** (id 510, under "Health and personal care"). Its decks were
 written from memory in December 2026, and most of their cards are still marked "to be
 fact-checked". When the user asks to continue, draw from it with
 `fc_source_candidates` (`root_ids: [510]`, `to_check: true`), whose `stats` give the current count.

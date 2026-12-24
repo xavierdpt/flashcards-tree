@@ -928,9 +928,10 @@ export class FlashcardsTree {
     return rows.map((r) => ({ ...r, cards: cites.all(r.id).map((c) => ({ ...c, deck: deckPath(c.deck_id) })) }));
   }
 
-  /** One source and every card that cites it, with the stance and the justification. */
-  getSource(id) {
+  /** One source and, with `includeCards`, every card that cites it, with the stance and the justification. */
+  getSource(id, { includeCards = true } = {}) {
     const src = this._source(id);
+    if (!includeCards) return this._sourceOut(src);
     const cards = this.db.prepare(`
       SELECT c.id AS card_id, c.deck_id, c.question, c.short_answer, cs.stance, cs.justification, cs.locator
       FROM card_sources cs JOIN cards c ON c.id = cs.card_id WHERE cs.source_id = ? ORDER BY c.deck_id, c.position`).all(id);

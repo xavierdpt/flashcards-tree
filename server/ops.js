@@ -355,9 +355,14 @@ export const ops = {
   },
 
   get_source: {
-    description: 'Read one source and every card that cites it, with the stance, the justification and the deck path.',
-    input: { id },
-    run: (fc, a) => fc.getSource(a.id),
+    description: 'Read one source, with its number of citations per stance. include_cards is required: true adds every ' +
+      'card that cites it (question, short answer, stance, justification, deck path); false shows nothing of these ' +
+      'cards, as when cards are fact-checked one by one without looking at the others.',
+    input: {
+      id,
+      include_cards: z.boolean().describe('required, no default: true to list the citing cards, false to leave them out'),
+    },
+    run: (fc, a) => fc.getSource(a.id, { includeCards: a.include_cards }),
   },
 
   delete_source: {

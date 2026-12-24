@@ -164,7 +164,11 @@ test('ops: the tools validate their input and run', async () => {
   await runOp(fc, 'mark_no_source', { ids: [ids[1]], reason: 'vocabulary' });
   const c = await runOp(fc, 'source_candidates', { count: 10 });
   assert.equal(c.cards.length, 2);
-  assert.equal((await runOp(fc, 'get_source', { id: s.id })).cards.length, 1);
+  assert.equal((await runOp(fc, 'get_source', { id: s.id, include_cards: true })).cards.length, 1);
+  const alone = await runOp(fc, 'get_source', { id: s.id, include_cards: false });
+  assert.equal(alone.cards, undefined);
+  assert.deepEqual(alone.cited_by, { supports: 1 });
+  assert.equal(await acode(runOp(fc, 'get_source', { id: s.id })), 'INVALID_INPUT'); // include_cards has no default
   assert.equal((await runOp(fc, 'find_sources', {})).length, 1);
   assert.equal((await runOp(fc, 'update_source', { id: s.id, year: 2024 })).year, 2024);
   assert.deepEqual((await runOp(fc, 'reset_fact_check', { ids: [ids[0]] })).reset, [ids[0]]);
