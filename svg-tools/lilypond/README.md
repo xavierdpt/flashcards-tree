@@ -32,6 +32,9 @@ A generator is a plain LilyPond file:
   zooms 2.5×), so small notation is fine as long as the shape of the pattern is still visible at
   card size: up to 180mm (a staff space of about 3 units on a phone). Check the preview
   (`--width 300`, and `--width 750` for the zoomed view) for crowding.
+- **Coloured notes**: `\tweak color #(rgb-color r g b) note` (0 to 1) is kept by `render.mjs`. For the deck on
+  improvising, `lib/improvisation.ily` holds the plain tune, `\t` (a note of the tune, in blue) and
+  `\improvised label chords upper lower` (a grand staff with chord names and an A/B label).
 - `render.mjs` runs LilyPond with the SVG backend and turns its page into a card image: the
   320-unit canvas, the `<title>`, the palette's text colour, no point-and-click links.
   `bin/node svg-tools/build.mjs <key>` runs it and checks the result; `bin/node svg-tools/preview.mjs

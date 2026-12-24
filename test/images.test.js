@@ -254,3 +254,11 @@ test('lilypond: the cropped SVG becomes a card image on the 320-unit canvas', ()
   assert.match(svg, /viewBox="0 0 320 92"/); // 13 * 304 / 52 = 76, plus 2 * 8 of margin
   assert.doesNotMatch(svg, /currentColor|textedit|<a\b/);
 });
+
+test('lilypond: a coloured notehead keeps its colour, and only the notehead', () => {
+  const lily = '<svg viewBox="0 0 52 13"><g color="rgb(11.7600%, 53.3300%, 89.8000%)"><g transform="scale(1)">'
+    + '<path d="M0 0h1" fill="currentColor"/></g></g><path d="M1 0h1" fill="currentColor"/></svg>';
+  const svg = toCardSvg(lily, 'Blue');
+  assert.match(svg, /<path d="M0 0h1" fill="#1e88e5"\/>/);
+  assert.match(svg, /<path d="M1 0h1" fill="#162142"\/>/);
+});

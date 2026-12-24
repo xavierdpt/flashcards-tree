@@ -10,6 +10,7 @@
 //   - the 320-unit canvas: viewBox "0 0 320 H", width/height in px, 8 units of margin;
 //   - a <title> taken from the generator's first "% title: ..." line (the alternative text);
 //   - the palette's text colour instead of currentColor (an <img> has no colour to inherit);
+//   - noteheads coloured in the source (\tweak color) keep their colour;
 //   - nothing external (point-and-click links are turned off).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -29,6 +30,19 @@ export function lilyTitle(source) {
   return /^%+\s*title:\s*(.+)$/m.exec(source)?.[1].trim() ?? '';
 }
 
+/** Replace currentColor by the colour of the enclosing <g color="rgb(..%)"> group, or the text colour. */
+function resolveColours(svg) {
+  const stack = [TEXT];
+  return svg.replace(/<g\b[^>]*>|<\/g>|currentColor/g, (m) => {
+    if (m === 'currentColor') return stack.at(-1);
+    if (m === '</g>') { stack.pop(); return m; }
+    if (m.endsWith('/>')) return m;
+    const rgb = /\bcolor="rgb\(([\d.]+)%, *([\d.]+)%, *([\d.]+)%\)"/.exec(m);
+    stack.push(rgb ? `#${rgb.slice(1).map((v) => Math.round(Number(v) * 2.55).toString(16).padStart(2, '0')).join('')}` : stack.at(-1));
+    return m.replace(/ color="[^"]*"/, '');
+  });
+}
+
 /** Turn LilyPond's cropped SVG into a card image (see the header). */
 export function toCardSvg(lily, title) {
   const root = /<svg\b[^>]*>/.exec(lily);
@@ -38,8 +52,7 @@ export function toCardSvg(lily, title) {
   const [x, y, w, h] = vb;
   const k = (CANVAS - 2 * MARGIN) / w;
   const height = Math.ceil(h * k + 2 * MARGIN);
-  const body = lily.slice(root.index + root[0].length, lily.lastIndexOf('</svg>'))
-    .replace(/currentColor/g, TEXT)
+  const body = resolveColours(lily.slice(root.index + root[0].length, lily.lastIndexOf('</svg>')))
     .replace(/<a\b[^>]*>|<\/a>/g, '')
     .trim();
   const f = (n) => Number(n.toFixed(4));
