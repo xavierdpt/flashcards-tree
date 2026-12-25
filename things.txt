@@ -14,6 +14,8 @@ Add search by keywords with autocomplete.
 
 Add the possibility to add notes without disagreeing (so notes become independent to disagreeing) and a yes/no boolean that can be used for anything.
 
+Search by verbatim facts and sources.
+
 ----------
 Other
 ----------

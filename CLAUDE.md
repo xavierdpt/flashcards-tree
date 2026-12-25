@@ -150,6 +150,9 @@ source**: it shows "Undisclosed source no. 1".
 - **Each fact has an `assessment`**, empty until it is fact-checked: what the evidence says about the fact. It is filled **only during
   fact-checking**, with `fc_assess_fact`, which takes the id of the fact and the assessment, and can't change anything else. Never
   fill it while writing cards: the doubts of that stage go in the `to_check`.
+- **A verbatim fact is not a `to_check`**, and a card can have both. The `to_check` belongs to one card: a temporary note, written with
+  the card, on what needs checking in it. The verbatim fact is the permanent record of what the source states, and its `assessment`
+  is the result of the checking.
 - A fact is stored once (`fc_add_facts`: a permanent code such as `F4-001`, its text, its source), then attached to every card
   that relates to it (`fc_attach_facts`, or `facts: ["F4-001"]` when creating a card). The database refuses any change or deletion of
   a fact (`FACT_FIXED`): check its text before storing it.
