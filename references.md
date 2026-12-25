@@ -53,7 +53,8 @@ reports it once no card cites it.
    too, not only the supporting ones.
 6. **Decide** (see "Verdicts"): confirm, correct or delete the card. Correct it with
    `fc_update_card`, or an editing session for several cards (CLAUDE.md), following
-   `writing_style.md`. Then `fc_record_fact_check` with the verdict, the summary, and the reason, which is published (see "The log").
+   `writing_style.md`. Then `fc_record_fact_check` with the verdict, the summary, the reason, which is published (see "The log"), and the
+   warnings (`advice`, see "Warnings"). Fill in what its result lists as `missing` (see "What a complete check records").
 7. `fc_check`: no problem, and no warning about the cards of this draw.
 8. **Report**: for each checked card, its id, question and deck path, the verdict, what changed,
    the sources cited (with stance); the cards deleted and why; the cards marked "no source" with
@@ -61,6 +62,27 @@ reports it once no card cites it.
 
 Repeat with a new draw when the user asks for more. If a draw has no card to check, mark them
 and say so.
+
+### What a complete check records
+
+Some of this data was added after most cards were checked, so the older checks lack it. **Fill it in as part of fact-checking**, not as a
+separate campaign unless the user asks:
+
+| what | on | tool | details |
+|---|---|---|---|
+| the verdict, the summary, and a **reason** for the log | the card | `fc_record_fact_check` | "Verdicts", "The log" |
+| the **warnings** | the card | `advice` of `fc_record_fact_check` (required), or `fc_set_advice` | "Warnings" |
+| the **stance** and its justification | each citation | `fc_cite` | "Stances and justifications" |
+| the **quotes**, up to 3 per card | the citations that matter most | `fc_quote` | "Quotes" |
+| **what the document studies** | each source | `subjects` of `fc_add_source`, or `fc_set_subjects` | "What a source studies" |
+| **how much was read** | each source | `access` of `fc_add_source` or `fc_update_source` | "Reading a source" |
+| the **assessment** of each verbatim fact | the facts of the card | `fc_assess_fact` | "Marking cards to be fact-checked" |
+| the **run** of its code, for a card on software | the card | `fc_record_software_check` | `software_checks.md` |
+
+- **For the cards of this draw**, nothing of it is optional when it applies: `fc_record_fact_check` returns `missing` until the warnings, a quote and the
+  subjects of every source are there. When no quote can be given (a source read only in a language of images, a scan), say so in the report.
+- **When a source is opened again**, for any card, fill in its `subjects` and the quotes of the citations read, even if the card was checked before.
+- **When a checked card is checked again**, complete it. `fc_fact_check_gaps` counts the cards that lack something and draws some of them.
 
 ## Which cards need fact-checking
 
@@ -112,8 +134,8 @@ that carries facts is corrected rather than deleted. **Record what you found abo
 verdict, for every fact of the card; an assessment covers the fact on all the cards that carry it. It is the only field of a fact that can
 be written, and is left empty until then. As for the card itself: if it has to go, its facts are first attached to another card.
 
-A card left without any mark is *unreviewed*, and shows no label: the label's absence does not mean
-that the card was checked. A card has at most one of the "to be fact-checked" mark, the "no source"
+A card left without any mark is *unreviewed*, and shows no label: it gives no signal. The checked cards have
+their own label ("Fact-checked"), so that they can't be confused. A card has at most one of the "to be fact-checked" mark, the "no source"
 mark and a verdict: `fc_mark_no_source` and `fc_record_fact_check` remove the first,
 `fc_mark_to_check` removes the second, and `fc_reset_fact_check` puts the first back.
 
@@ -341,6 +363,25 @@ Record the source with the fields a reader needs to find it:
 The citation as shown is casual: *link, venue, title, year*, e.g. "Cochrane Database of
 Systematic Reviews, *Vitamin C for preventing and treating the common cold*, 2013".
 
+### What a source studies
+
+`subjects` says what the **document itself** studies, so that readers can find the documents with human data. Record it in
+`fc_add_source` or `fc_update_source`, or for several sources with `fc_set_subjects`, once you have looked (the abstract is
+enough when it says it):
+
+| value | when |
+|---|---|
+| `humans`, `animals`, `lab` (one or more) | the document reports a study of its own: on people (trials, cohorts, surveys, cases, human tissue taken for the study), on living animals, or on cells and in test tubes. Cells of human origin grown in a laboratory are `lab` |
+| `["none"]`, shown as "other subject" | looked at, and it studies none of these: a law, a chemistry reference, a history, a study of software |
+| `["synthesis"]` | it runs no study of its own and rests on those of others: review, meta-analysis, guideline, textbook, reference page, whatever they are about |
+| `null`, shown as "not classified yet" | **nobody looked yet** (the default). Never use it for a document that was looked at |
+
+- Don't deduce it from the title or the `kind` alone: a "review" can report cases, and a title can leave out that the subjects are mice.
+- `references.html` filters the documents on it, "with" or "without" each of humans, animals, lab and summaries, and says how many are not
+  classified yet (`server/site/evidence.js`). The cards are not filtered on it.
+- Every source added from now on gets its `subjects`. Those stored before have none: `fc_find_sources` with `no_subjects: true` lists them. Go
+  through them only when the user asks.
+
 ### Venues
 
 `references.html` groups the sources by who publishes them, so the `venue` must be written the same
@@ -509,6 +550,20 @@ result means that several passages match: lengthen the start. Setting quotes rep
 version of the card, so that the readers who disagreed with it can look closer. Citations made before quotes existed have
 none: add them only when the user asks.
 
+## Warnings
+
+A card can be taken for **advice**: medical, legal, financial, on safety... Each kind has a warning, which the site shows under the answer of
+its cards ("This is not medical advice. Talk to a doctor..."). Decide card by card, from what a reader could **do** with it, not from its deck:
+
+- **give the kind** when someone could act on the card about their own case: a dose, a treatment, a symptom, a right, an investment, a dangerous
+  product. A card can have several;
+- **give none** (`[]`) when it only explains: how a hormone is made, what a law is called, a history. That is an answer too: it says that someone looked;
+- `null` means that nobody looked yet.
+
+The kinds are data, not code: `fc_list_advice` gives them, and `fc_define_advice` adds one when none suits, with its text in English and in French. Say in it
+what the card is not, and whom to ask. Reuse the existing kinds first, and tell the user about a new one. The pages under "Health and personal care" also have
+their own line, whatever their cards.
+
 ## Verdicts
 
 Weigh the sources by their kind and quality, not by their number.
@@ -545,11 +600,12 @@ has to be called for it, and nothing can avoid it. The site publishes the last 1
 | kind | when | reason |
 |---|---|---|
 | `confirmed`, `corrected` | `fc_record_fact_check`; with the text before the check (since the previous verdict) and after, and the sources | required |
-| `changed` | the text of a card with a verdict changes, which makes its check out of date (`fc_update_card`, `fc_edit_close`) | required |
+| `changed` | the text of a card with a verdict or a software check changes, which makes its check out of date (`fc_update_card`, `fc_edit_close`) | required |
 | `evidence` | a citation of a card with a verdict is added, removed, or gets another stance or justification | required to remove (`fc_uncite`) |
 | `reset` | `fc_reset_fact_check` | required |
 | `deleted` | a card with a verdict, a citation or a "to be fact-checked" mark is deleted | required |
 | `assessed` | the assessment of a verbatim fact changes | none: the assessment says it |
+| `tested` | `fc_record_software_check` (`software_checks.md`) | required |
 
 - **Without a reason, the change is refused** (`REASON_REQUIRED`) and nothing is written. The other changes (writing, moving,
   reordering, images, new cards) are not logged.
@@ -579,9 +635,10 @@ has to be called for it, and nothing can avoid it. The site publishes the last 1
 | `fc_source_candidates` | `count`=15, `root_ids?[]`, `to_check`=false | random cards neither checked nor marked "no source" (with `to_check`: only those marked "to be fact-checked"), from the whole tree or the subtrees given, with stats |
 | `fc_mark_no_source` / `fc_unmark_no_source` | `ids[]`, `reason` | set / remove the "no source" mark |
 | `fc_mark_to_check` / `fc_unmark_to_check` | `ids[]`, `reason` (mark only) | set / remove the "to be fact-checked" mark |
-| `fc_find_sources` | `query`="", `limit`=50, `include_cards`=false, `access[]?`, `root_ids[]?` | stored sources matching title, venue, authors, url or doi; all without query; with the citing cards on request; only those with one of the `access` values given, or cited in the subtrees given |
-| `fc_add_source` | `title`, `venue`, `year?`, `url?`, `doi?`, `authors`, `kind`, `note`, `access?`, `access_checked?` | the new source; `SOURCE_EXISTS` names the stored one with the same url or doi |
+| `fc_find_sources` | `query`="", `limit`=50, `include_cards`=false, `access[]?`, `root_ids[]?`, `no_subjects`=false | stored sources matching title, venue, authors, url or doi; all without query; with the citing cards on request; only those with one of the `access` values given, or cited in the subtrees given |
+| `fc_add_source` | `title`, `venue`, `year?`, `url?`, `doi?`, `authors`, `kind`, `note`, `access?`, `access_checked?`, `subjects?` | the new source; `SOURCE_EXISTS` names the stored one with the same url or doi |
 | `fc_update_source` | `id`, fields | the updated source |
+| `fc_set_subjects` | `sources[{ids[], subjects}]` | records what several sources study; returns how many are left to look at |
 | `fc_list_venues` | `type?`, `unclassified`=false | the venues with their type, category and number of sources |
 | `fc_set_venues` | `names[]`, `type`, `category?` (journals) | sets the type and category of venues |
 | `fc_get_source` | `id`, `include_cards` (required) | the source and its number of citations per stance; with `include_cards: true`, every card citing it; with `false`, nothing of these cards |
@@ -589,7 +646,10 @@ has to be called for it, and nothing can avoid it. The site publishes the last 1
 | `fc_cite` | `card_id`, `source_id`, `stance`, `justification`, `locator?` | adds or replaces the citation |
 | `fc_quote` | `card_id`, `source_id`, `quotes[{start, end?, origin, locator?}]`, `file?` | sets the quotes of the citation (`[]` removes them), checked word for word in the source |
 | `fc_uncite` | `card_id`, `source_id`, `reason` (checked card) | removes the citation and its quotes |
-| `fc_record_fact_check` | `card_id`, `verdict`, `summary`, `reason` | records the verdict and the card's text; the reason is published in the log |
+| `fc_record_fact_check` | `card_id`, `verdict`, `summary`, `reason`, `advice[]` | records the verdict, the warnings and the card's text; the reason is published in the log; returns `missing` |
+| `fc_list_advice` / `fc_define_advice` | — / `code`, `texts{en, fr, ...}` | the kinds of warnings / adds or changes one |
+| `fc_set_advice` | `ids[]`, `advice[]` or null | sets the warnings of cards |
+| `fc_fact_check_gaps` | `root_ids[]?`, `count`=5 | the fact-checked cards that lack warnings, quotes or the subjects of a source |
 | `fc_check_log` | `card_id?`, `kind?`, `limit`=20 | the log, newest first, with the texts before and after |
 | `fc_reset_fact_check` | `ids[]`, `reason` | drops verdicts (citations stay), and marks the cards "to be fact-checked" |
 | `fc_read_page` | `url?`, `tab?`, `wait_seconds`=180, `offset`=0, `limit`=20000 | text of a page read in a new tab of the visible browser, its `full_text_links`, `outcome`, `tab` and `tab_open`; without url, the tab given or the one in front |
@@ -611,9 +671,10 @@ has to be called for it, and nothing can avoid it. The site publishes the last 1
   in the card's header line its state (confirmed, corrected, in progress, no source needed, to be fact-checked). The
   **References** button in the header lists every source with the cards citing it; a card's
   "source ↗" opens that list at its source.
-- **Site**: "To be fact-checked" above the question of the cards marked so or edited since their
-  check, wherever the card is shown (deck page, search results, game), and their count on the deck
-  page; under the explanation, a folded "References" list; `references.html` (linked from the
+- **Site**: the state of a card above its question, wherever it is shown (deck page, search results, game): "Fact-checked" with
+  the date, "To be fact-checked" (marked so, under way, or edited since the check), "No check needed", and nothing for the others, whatever their
+  subject; the count of each on
+  the deck page; under the explanation, a folded "References" list; `references.html` (linked from the
   header once a card cites something) lists every cited source with its citing cards, each
   linking to the card on its deck page. It has a section per type of venue, the journals divided by
   category, then a folded row per venue with its sources, newest first, and a filter on title,

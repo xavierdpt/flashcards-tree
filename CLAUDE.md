@@ -72,8 +72,8 @@ tree to hold the requested content is part of the work, not an extra.
 
 Work from your own knowledge and from what the user provides. Do not search the web, and do not
 write or run programs to check or extend the content, unless the user explicitly asks for it, or
-confirms it when you propose it. (Generating card images and fact-checking are the exceptions: see
-`svg_images.md` and `references.md`.) When you are not sure a card is correct, say so to the user
+confirms it when you propose it. (Generating card images, fact-checking and testing cards on software are the exceptions: see
+`svg_images.md`, `references.md` and `software_checks.md`.) When you are not sure a card is correct, say so to the user
 instead of writing it.
 
 **Keep content general, not tool-specific.** Much of the content comes from studying one
@@ -152,8 +152,13 @@ source**: it shows "Undisclosed source no. 1".
 - **To check them** (every fact of a list is in the tree, with exactly its text, on a card):
   `bin/facts check <source> <list.md>`. `bin/facts report <source> work/facts.md` writes every fact with the cards that carry it.
 
+**Automatic software checks.** A card on software is checked by running its code, whenever it is feasible: in the container, never on the host.
+Test the cards on software that you write, and record each run with `fc_record_software_check`; the site then labels the card "Auto software
+check" and shows what was run. Existing cards are tested when the user asks. Never record a run that did not happen. The rules are in
+**`software_checks.md`**: read it before testing a card.
+
 **The log of the fact-checking.** The database logs by itself every verdict, and every change that touches a card in fact-checking
-(`references.md`, "The log"); the site publishes the last 1,000 entries. Changing the text of a fact-checked card, removing one of its
+(`references.md`, "The log"); the site publishes the last 1,000 entries. Changing the text of a card that was fact-checked or tested, removing one of its
 citations, resetting its check, or deleting a card that is checked, cited or marked needs a `reason` (`REASON_REQUIRED` otherwise), in
 `fc_update_card`, `fc_delete_cards`, `fc_edit_close`, `fc_uncite` and `fc_reset_fact_check`. It is published: write it for a reader.
 
@@ -190,6 +195,9 @@ candidates with `fc_source_candidates`, mark those that need no checking with
 `fc_mark_no_source`, search **both** supporting and contradicting evidence for the others, cite
 what you read, then confirm, correct or delete each card. The workflow, the search rules, the
 verdicts and the tools: **`references.md`**. Read it before fact-checking.
+
+A complete check also records the **warnings** of the card ("this is not medical advice"), **quotes**, and what each source **studies**: see "What a
+complete check records" in `references.md`. Older checks lack them, and are completed when their cards or sources come up again.
 
 Fact-checking is a **separate task**, done only when the user asks for it. Cards are always
 created without references.
@@ -463,7 +471,8 @@ files, which browsers refuse from `file://`), then open `index.html`. The site a
 mode (`game.html`, the **Game** button in the header); how it works is in `README.md`.
 
 **User guide**: the pages of `docs/` explain the site to its readers. When a feature, a label or the fact-checking process
-changes, update the page that describes it in the same piece of work.
+changes, update the page that describes it in the same piece of work. The guide explains and gives no computed numbers: those go in the
+statistics (`server/stats.js`).
 
 **Retiring a document** (a plan, a progress tracker, a source map, or any other file of the
 project that is no longer used) means archiving it, not deleting it: it moves to the
@@ -508,7 +517,7 @@ permission prompt; the others ask.
 | `fc_attach_facts` / `fc_detach_facts` | `card_id`, `codes[]` | `{card_id, facts[]}`; a fact can't leave its last card |
 | `fc_assess_fact` | `fact_id` (`facts[].id`, not the code), `assessment` | the fact; only during fact-checking; writes the assessment only (`""` clears it) |
 | `fc_find_facts` | `query`="", `unattached`=false, `unassessed`=false, `limit`=50 | `{total, unattached, assessed, facts[{id, code, text, source_id, source?, assessment, assessed_at, cards[]}]}` |
-| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_list_venues`, `fc_set_venues`, `fc_cite`, `fc_quote`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_check_log`, `fc_read_page`, `fc_open_page`, `fc_list_tabs`, `fc_close_tabs`, `fc_fulltext_candidates`, `fc_find_fulltexts`, `fc_collect_fulltexts`, `fc_add_fulltext`, `fc_record_fulltext`, `fc_reset_fulltexts` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser; analysing the collected full texts |
+| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_set_subjects`, `fc_get_source`, `fc_delete_source`, `fc_list_venues`, `fc_set_venues`, `fc_cite`, `fc_quote`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_list_advice`, `fc_define_advice`, `fc_set_advice`, `fc_fact_check_gaps`, `fc_check_log`, `fc_software_candidates`, `fc_record_software_check`, `fc_reset_software_check`, `fc_read_page`, `fc_open_page`, `fc_list_tabs`, `fc_close_tabs`, `fc_fulltext_candidates`, `fc_find_fulltexts`, `fc_collect_fulltexts`, `fc_add_fulltext`, `fc_record_fulltext`, `fc_reset_fulltexts` | see `references.md` and `software_checks.md` | sources, citations and fact-check verdicts; reading sources in a visible browser; analysing the collected full texts |
 | `fc_retire_node` | `id`, `into`, `dry_run`=false | `{retired, into, children_moved[], links_moved_out[], links_moved_in[], links_dropped[{was, reason}]}` |
 | `fc_copy_links` | `from`, `to`, `direction`="out" \| "in", `ids?[]`, `move`=false, `dry_run`=false | `{copied[], skipped[{from_id, to_id, reason}], moved}` |
 | `fc_snapshot` | `label` | `{file, nodes, cards, links, created_at}`: copy in `data/snapshots/<label>.db`; never overwrites |

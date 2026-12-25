@@ -1,9 +1,9 @@
 // The user guide: guide.html and one page per file of docs/, linked at the bottom of every page.
 //   - A page is a Markdown file: "# Title", then "> summary" (shown in the list of the guide), then its
 //     sections. GUIDE_SECTIONS gives their order.
-//   - {{name}} is a number of the site, computed at each export (guideNumbers).
+//   - The pages explain and give no number of the site: those are on stats.html (stats.js).
 //   - A link to another page of the guide is written to its file (limits.md#section), so that it also
-//     works on GitHub; one to a card is written card:<id> (plain text once the card is gone). A page, a section or a number that does not exist stops the export.
+//     works on GitHub; one to a card is written card:<id> (plain text once the card is gone). A page or a section that does not exist stops the export.
 // The guide is in English only (SFT8.md, Q2).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,29 +24,14 @@ const GUIDE = { title: 'User guide', intro: 'How to use this site, and how far t
 const htmlName = (slug) => `guide-${slug}.html`;
 const idOf = (html) => html.replace(/<[^>]*>|&[#\w]+;/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** The numbers a page can use. `cards`: every card of the site; `sources`: those cited. */
-export function guideNumbers({ cards, sources, isChecked, needsCheck }) {
-  const num = (n) => n.toLocaleString('en');
-  const percent = (n, of) => `${of ? ((100 * n) / of).toLocaleString('en', { maximumFractionDigits: 0 }) : 0} %`;
-  const count = (list, test) => list.filter(test).length;
-  const checked = count(cards, isChecked);
-  const full = count(sources, (s) => s.access === 'full_text');
-  const facts = [...new Map(cards.flatMap((c) => c.facts ?? []).map((f) => [f.id, f])).values()];
-  return {
-    cards: num(cards.length), checked: num(checked), checked_percent: percent(checked, cards.length), to_check: num(count(cards, needsCheck)),
-    sources: num(sources.length), shared_sources: num(count(sources, (s) => s.cards.length > 1)), full_text: num(full), full_text_percent: percent(full, sources.length),
-    facts: num(facts.length), facts_assessed: num(count(facts, (f) => f.assessment)),
-  };
-}
-
 /** The pages of the guide: [{file, title, body}], the list first. */
-export function guidePages(numbers, esc, { dir = DOCS, sections = GUIDE_SECTIONS, cardHref = () => null } = {}) {
+export function guidePages(esc, { dir = DOCS, sections = GUIDE_SECTIONS, cardHref = () => null } = {}) {
   const bad = (slug, what) => { throw new FcError('INVALID_GUIDE', `docs/${slug}.md: ${what}`); };
   const pages = Object.values(sections).flat().map((slug) => {
     const src = fs.readFileSync(path.join(dir, `${slug}.md`), 'utf8');
     const m = /^# (.+)\n\n((?:> .*\n)+)\n/.exec(src);
     if (!m) bad(slug, 'it must begin with "# Title", then "> summary"');
-    const text = src.slice(m[0].length).replace(/\{\{(\w+)\}\}/g, (_, name) => numbers[name] ?? bad(slug, `there is no number {{${name}}}`));
+    const text = src.slice(m[0].length);
     const ids = new Set();
     const body = renderMarkdown(text).replace(/<(h[2-4])>(.*?)<\/\1>/g, (_, tag, inner) => {
       ids.add(idOf(inner));

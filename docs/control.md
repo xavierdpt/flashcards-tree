@@ -1,6 +1,6 @@
 # How changes are controlled and logged
 
-> The AI cannot edit the cards freely: it goes through tools that check each change, refuse some, and keep a log of the fact-checking.
+> The AI does not edit the cards freely: it goes through tools that check each change, refuse some, and keep a log of the fact-checking.
 
 ## Tools instead of free editing
 
@@ -9,13 +9,18 @@ checked when it is not. To limit this, Claude does not edit the cards directly. 
 standard called MCP (Model Context Protocol). Each tool does one thing, such as changing a card, citing a source or recording the result of a
 check, and the rules are enforced by the database behind them.
 
-For example:
+For example, the tools refuse to:
 
-- a card **cannot be called checked** without at least one source that supports or nuances it;
-- the last source that supports a checked card **cannot be removed**;
-- a quote is **refused** when its words are not found in the text of the source;
-- a verbatim fact **can never be changed**, only assessed;
-- the text of a checked card cannot be changed, nor its check cancelled, **without giving a reason**.
+- call a card checked without at least one source that supports or nuances it;
+- remove the last source that supports a checked card;
+- record a software check without the program that was run and what it gave;
+- store a quote whose words are not found in the text of the source;
+- change the text of a verbatim fact: they only let the AI write its assessment;
+- change the text of a checked card, or cancel its check, without a reason.
+
+**This is a barrier, not a lock.** The data is in a file, and whoever can write to that file can change anything in it, Claude included. But no
+tool does it: Claude would have to go out of its way, by bypassing the tools and removing the rules of the database, which its
+instructions forbid. A mistake or a shortcut is stopped; a deliberate bypass is not.
 
 When the text of a checked card changes, its check no longer counts: the label "To be fact-checked" comes back until the new text is
 checked.
@@ -31,6 +36,7 @@ The [fact-checking log](log.html) shows what the checks found and changed. It ha
 | **Sources changed** | A source was added to a checked card, removed from it, or given another position |
 | **To be checked again** | A check was cancelled |
 | **Deleted** | A card that was being checked, or was checked, was deleted |
+| **Auto software check** | The code of a card was run, and the card corrected if it was wrong |
 | **Verbatim fact assessed** | The evidence on a fact was summed up |
 
 The entries are written by the database itself, at the moment of the change, with the text before and after. The AI gives the reason, but it
@@ -49,6 +55,3 @@ and are less complete than the others.
 The tools control **how** a card is changed, not whether the change is right. The AI can still give a bad reason, or read a source wrongly, and the
 log will record it faithfully. That is its use: a wrong decision leaves a trace that you can read, and
 [tell us about](marks.md#telling-us).
-
-These rules also limit mistakes more than they prevent a deliberate bypass: whoever holds the files of the project can always change them
-by other means.

@@ -30,8 +30,9 @@ A disagreement stays in your browser: we do not see it. If you think that a card
 [issues page of the project](https://github.com/xavierdpt/flashcards-tree/issues), with the address of the card and your reason. A source that
 supports your view helps a lot.
 
-To send several at once, use "Export to JSON" in [My cards](my-cards.html), and paste the content of the file. **The issues are public**, and
-this file also holds your notes and your flags: read it first, and remove what you want to keep to yourself.
+To send several at once, use "Export to JSON" in [My cards](my-cards.html), with **"Disagreements only"** checked, as it is at first, and paste the content
+of the file. It holds the cards you disagree with and your reasons: your notes and your flags are not in it. **The issues are public**, so read
+your reasons again before sending them.
 
 ## My cards
 
@@ -40,5 +41,6 @@ this file also holds your notes and your flags: read it first, and remove what y
 - **the bookmark folders**: create, rename or delete them, and move cards from one to another by dragging them or with "Move to...";
 - **the cards you disagree with**, those that changed since first;
 - **your notes** and **your flagged cards**;
-- **the export** of your disagreements, notes and flags to a file;
+- **the export** to a file, of your disagreements only, or of your notes and flags as well. It is not a backup: it leaves out your bookmarks and
+  your game, and cannot be imported;
 - **"Move to another device"**: see [Your data](data.md#moving-to-another-device).

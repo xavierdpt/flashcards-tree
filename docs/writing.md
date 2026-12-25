@@ -6,7 +6,7 @@
 
 A person chooses the subject. Claude, an AI, then writes the cards from:
 
-- **what it knows**, from its training. This is where most of the content comes from;
+- **what it knows**, from its training;
 - **the documents it is given**, when there are some: an article, a manual, the source code of a program, a list of facts;
 - **the cards that already exist**, so as not to repeat or contradict them.
 

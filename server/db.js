@@ -18,11 +18,12 @@ import Database from 'better-sqlite3';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { SUBJECTS } from '../shared/evidence.js';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
-  MAX_FACT_CHECK_SUMMARY, MAX_CARD_QUOTES, MAX_LOG_REASON, MAX_LOG_SIZE, MAX_JUSTIFICATION, MAX_QUOTE, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
+  MAX_FACT_CHECK_SUMMARY, MAX_ADVICE_TEXT, MAX_CARD_QUOTES, MAX_CHECK_ENVIRONMENT, MAX_CHECK_OUTPUT, MAX_CHECK_PROGRAM, MAX_LOG_REASON, MAX_LOG_SIZE, MAX_JUSTIFICATION, MAX_QUOTE, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
   MAX_FACT_ASSESSMENT, MAX_FACT_SOURCE, MAX_FACT_TEXT,
 } from './limits.js';
 import { sceneFile, sceneIds, sceneProblems, sceneTitle } from '../shared/scene.js';
@@ -70,6 +71,11 @@ export const CARD_FIELDS = {
 
 // Tables, indexes and full-text indexes: created once.
 /** The columns of `sources` added to older databases by _migrateSourceAccess. */
+// What the document studies: null until someone looked, else a list of SUBJECTS, as text in their order.
+const SUBJECT_LISTS = ['none', 'synthesis', ...[1, 2, 3, 4, 5, 6, 7].map((bits) => SUBJECTS.slice(0, 3).filter((_, i) => bits & (1 << i)).join(','))];
+const SUBJECTS_COLUMN = `subjects TEXT CHECK (subjects IN (${SUBJECT_LISTS.map((l) => `'${l}'`).join(', ')}))`;
+const subjectList = (text) => (text ? text.split(',') : null);
+
 const ACCESS_COLUMNS = [
   `access TEXT NOT NULL DEFAULT 'unknown' CHECK (access IN (${SOURCE_ACCESS.map((a) => `'${a}'`).join(', ')}))`,
   'access_checked TEXT', // YYYY-MM-DD: the day the access was last checked
@@ -166,7 +172,8 @@ CREATE TABLE IF NOT EXISTS sources (
   note       TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  ${ACCESS_COLUMNS.join(',\n  ')}
+  ${ACCESS_COLUMNS.join(',\n  ')},
+  ${SUBJECTS_COLUMN}
 );
 CREATE UNIQUE INDEX IF NOT EXISTS sources_url ON sources(url);
 CREATE UNIQUE INDEX IF NOT EXISTS sources_doi ON sources(doi) WHERE doi IS NOT NULL;
@@ -273,7 +280,7 @@ CREATE INDEX IF NOT EXISTS card_facts_fact ON card_facts(fact_id);
 CREATE TABLE IF NOT EXISTS check_log (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   at        TEXT NOT NULL DEFAULT (datetime('now')),
-  kind      TEXT NOT NULL CHECK (kind IN ('confirmed', 'corrected', 'changed', 'evidence', 'reset', 'deleted', 'assessed')),
+  kind      TEXT NOT NULL CHECK (kind IN ('confirmed', 'corrected', 'changed', 'evidence', 'reset', 'deleted', 'assessed', 'tested')),
   origin    TEXT NOT NULL DEFAULT 'logged' CHECK (origin IN ('logged', 'reconstructed')),
   card_id   INTEGER,
   source_id INTEGER,
@@ -287,6 +294,28 @@ CREATE TABLE IF NOT EXISTS check_log (
 );
 CREATE INDEX IF NOT EXISTS check_log_card ON check_log(card_id);
 CREATE INDEX IF NOT EXISTS check_log_size ON check_log(id, size);
+-- The advice a card could be taken for, and is not: each kind has a warning, shown on its cards, as JSON
+-- {language: text}. "none" on a card: someone looked, and it needs no warning; no row: nobody looked yet.
+CREATE TABLE IF NOT EXISTS advice_kinds (
+  code  TEXT PRIMARY KEY CHECK (code <> 'none'),
+  texts TEXT NOT NULL CHECK (json_valid(texts))
+);
+CREATE TABLE IF NOT EXISTS card_advice (
+  card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+  kind    TEXT NOT NULL,
+  PRIMARY KEY (card_id, kind)
+);
+-- The automatic check of a card on software: the code that was run, on what, and what it gave
+-- (software_checks.md). card_hash: the text of the card at that time, as in card_fact_check.
+CREATE TABLE IF NOT EXISTS card_software_check (
+  card_id     INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+  verdict     TEXT NOT NULL CHECK (verdict IN ('confirmed', 'corrected')),
+  environment TEXT NOT NULL CHECK (length(trim(environment)) > 0 AND length(environment) <= ${MAX_CHECK_ENVIRONMENT}),
+  program     TEXT NOT NULL CHECK (length(trim(program)) > 0 AND length(program) <= ${MAX_CHECK_PROGRAM}),
+  output      TEXT NOT NULL CHECK (length(trim(output)) > 0 AND length(output) <= ${MAX_CHECK_OUTPUT}),
+  card_hash   TEXT NOT NULL,
+  checked_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
 -- The text a card had before its check under way: the "before" of the verdict to come.
 CREATE TABLE IF NOT EXISTS card_text_before (
   card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
@@ -328,7 +357,8 @@ END;
 // change in server/limits.js then applies to an existing database; `check` reports any content
 // that breaks a lowered limit.
 const CHECKED = (id) => `EXISTS (SELECT 1 FROM card_fact_check WHERE card_id = ${id})`;
-const IN_CHECKING = (id) => `(${CHECKED(id)} OR EXISTS (SELECT 1 FROM card_sources WHERE card_id = ${id})
+const TESTED = (id) => `EXISTS (SELECT 1 FROM card_software_check WHERE card_id = ${id})`;
+const IN_CHECKING = (id) => `(${CHECKED(id)} OR ${TESTED(id)} OR EXISTS (SELECT 1 FROM card_sources WHERE card_id = ${id})
       OR EXISTS (SELECT 1 FROM card_to_check WHERE card_id = ${id}))`;
 const TEXT_CHANGED = 'NEW.question <> OLD.question OR NEW.short_answer <> OLD.short_answer OR NEW.explanation <> OLD.explanation';
 const TEXT_JSON = (c) => `json_object('question', ${c}.question, 'short_answer', ${c}.short_answer, 'explanation', ${c}.explanation)`;
@@ -340,20 +370,49 @@ const LOG_VERDICT = `INSERT INTO check_log(kind, card_id, reason, before, after,
       SELECT NEW.verdict, NEW.card_id, ${REASON}, (SELECT text FROM card_text_before WHERE card_id = NEW.card_id), ${TEXT_JSON('c')},
         NEW.summary, ${SOURCES_JSON('NEW.card_id')} FROM cards c WHERE c.id = NEW.card_id;
       DELETE FROM card_text_before WHERE card_id = NEW.card_id;`;
+// the text before is that of the last run; a fact check under way keeps its own
+const LOG_TESTED = `INSERT INTO check_log(kind, card_id, reason, before, after, summary)
+      SELECT 'tested', NEW.card_id, ${REASON}, CASE NEW.verdict WHEN 'corrected' THEN (SELECT text FROM card_text_before WHERE card_id = NEW.card_id) END,
+        ${TEXT_JSON('c')}, NEW.environment || char(10) || NEW.program || char(10) || NEW.output FROM cards c WHERE c.id = NEW.card_id;
+      DELETE FROM card_text_before WHERE card_id = NEW.card_id AND NOT ${CHECKED('NEW.card_id')}
+        AND NOT EXISTS (SELECT 1 FROM card_sources WHERE card_id = NEW.card_id) AND NOT EXISTS (SELECT 1 FROM card_to_check WHERE card_id = NEW.card_id);`;
 const EVIDENCE = (c) => `json_object('stance', ${c}.stance, 'justification', ${c}.justification)`;
 
+/** The kinds of advice a new database starts with; the others are added with define_advice. */
+const FIRST_ADVICE = {
+  medical: { en: 'This is not medical advice. Talk to a doctor or a pharmacist before any decision about your health.',
+    fr: 'Ceci n’est pas un avis médical. Parlez-en à un médecin ou à un pharmacien avant toute décision sur votre santé.' },
+  legal: { en: 'This is not legal advice. The law depends on the country and changes: ask a lawyer about your own case.',
+    fr: 'Ceci n’est pas un avis juridique. Le droit dépend du pays et change : consultez un avocat pour votre situation.' },
+  financial: { en: 'This is not financial advice. Ask a qualified adviser before committing your money.',
+    fr: 'Ceci n’est pas un conseil financier. Consultez un conseiller qualifié avant d’engager votre argent.' },
+  safety: { en: 'These are not safety instructions. Follow those of the manufacturer, and the rules that apply where you are.',
+    fr: 'Ce ne sont pas des consignes de sécurité. Suivez celles du fabricant et les règles en vigueur là où vous êtes.' },
+};
+
 const RULE_TRIGGERS = {
+  card_advice_kind: `BEFORE INSERT ON card_advice WHEN NEW.kind <> 'none' AND NOT EXISTS (SELECT 1 FROM advice_kinds WHERE code = NEW.kind)
+    BEGIN SELECT RAISE(ABORT, 'INVALID_ADVICE: there is no such kind of advice: define it first (define_advice)'); END`,
+  card_advice_alone: `BEFORE INSERT ON card_advice WHEN EXISTS
+    (SELECT 1 FROM card_advice WHERE card_id = NEW.card_id AND (kind = 'none' OR NEW.kind = 'none') AND kind <> NEW.kind)
+    BEGIN SELECT RAISE(ABORT, 'INVALID_ADVICE: "none" stands alone'); END`,
   // the log of the fact-checking: nothing it covers can be done without leaving an entry
-  log_text_reason: `BEFORE UPDATE OF question, short_answer, explanation ON cards WHEN (${TEXT_CHANGED}) AND ${CHECKED('OLD.id')}
+  log_text_reason: `BEFORE UPDATE OF question, short_answer, explanation ON cards WHEN (${TEXT_CHANGED}) AND (${CHECKED('OLD.id')} OR ${TESTED('OLD.id')})
     BEGIN ${NEEDS_REASON}; END`,
   log_text_before: `AFTER UPDATE OF question, short_answer, explanation ON cards WHEN (${TEXT_CHANGED}) AND ${IN_CHECKING('OLD.id')}
     BEGIN INSERT OR IGNORE INTO card_text_before(card_id, text) VALUES (OLD.id, ${TEXT_JSON('OLD')}); END`,
-  log_text: `AFTER UPDATE OF question, short_answer, explanation ON cards WHEN (${TEXT_CHANGED}) AND ${CHECKED('OLD.id')}
+  log_text: `AFTER UPDATE OF question, short_answer, explanation ON cards WHEN (${TEXT_CHANGED}) AND (${CHECKED('OLD.id')} OR ${TESTED('OLD.id')})
     BEGIN INSERT INTO check_log(kind, card_id, reason, before, after) VALUES ('changed', OLD.id, ${REASON}, ${TEXT_JSON('OLD')}, ${TEXT_JSON('NEW')}); END`,
   log_verdict_reason_ins: `BEFORE INSERT ON card_fact_check BEGIN ${NEEDS_REASON}; END`,
   log_verdict_reason_upd: `BEFORE UPDATE ON card_fact_check BEGIN ${NEEDS_REASON}; END`,
   log_verdict_ins: `AFTER INSERT ON card_fact_check BEGIN ${LOG_VERDICT} END`,
   log_verdict_upd: `AFTER UPDATE ON card_fact_check BEGIN ${LOG_VERDICT} END`,
+  log_tested_reason_ins: `BEFORE INSERT ON card_software_check BEGIN ${NEEDS_REASON}; END`,
+  log_tested_reason_upd: `BEFORE UPDATE ON card_software_check BEGIN ${NEEDS_REASON}; END`,
+  log_tested_ins: `AFTER INSERT ON card_software_check BEGIN ${LOG_TESTED} END`,
+  log_tested_upd: `AFTER UPDATE ON card_software_check BEGIN ${LOG_TESTED} END`,
+  log_untested: `BEFORE DELETE ON card_software_check WHEN EXISTS (SELECT 1 FROM cards WHERE id = OLD.card_id)
+    BEGIN ${NEEDS_REASON}; INSERT INTO check_log(kind, card_id, reason) VALUES ('reset', OLD.card_id, ${REASON}); END`,
   log_reset: `BEFORE DELETE ON card_fact_check WHEN EXISTS (SELECT 1 FROM cards WHERE id = OLD.card_id)
     BEGIN ${NEEDS_REASON}; INSERT INTO check_log(kind, card_id, reason) VALUES ('reset', OLD.card_id, ${REASON}); END`,
   log_delete: `BEFORE DELETE ON cards WHEN ${IN_CHECKING('OLD.id')}
@@ -650,6 +709,13 @@ function sourceFields(input, { partial = false } = {}) {
     if (d !== null && !isDate(d)) throw new FcError('INVALID_SOURCE', `access_checked "${d}" is not a date (YYYY-MM-DD)`);
     out.access_checked = d;
   }
+  if (input.subjects !== undefined) {
+    const list = input.subjects && SUBJECTS.filter((s) => input.subjects.includes(s)).join(',');
+    if (list !== null && (!SUBJECT_LISTS.includes(list) || new Set(input.subjects).size !== list.split(',').length)) {
+      throw new FcError('INVALID_SOURCE', 'subjects must be null (not looked at), or a list of humans, animals and lab, or ["none"] or ["synthesis"] alone');
+    }
+    out.subjects = list;
+  }
   return out;
 }
 
@@ -684,12 +750,19 @@ export class FlashcardsTree {
       : (process.env.FC_FACT_SOURCES ?? (projectDb ? path.join(ROOT_DIR, 'sttm', 'fact_sources.json') : null));
     this._migrateCardsAutoincrement();
     const countedMedia = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'card_media'").get();
+    const hadAdvice = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'advice_kinds'").get();
     this.db.exec(SCHEMA);
+    if (!hadAdvice) {
+      const add = this.db.prepare('INSERT INTO advice_kinds(code, texts) VALUES (?, ?)');
+      this.db.transaction(() => { for (const [k, t] of Object.entries(FIRST_ADVICE)) add.run(k, JSON.stringify(t)); })();
+    }
     this._migrateCardVersion();
     if (!countedMedia) this._storeMedia(); // the files already there belong to the present versions
     this._migrateQuestionText();
     this._migrateSourceAccess();
     this._migrateFactAssessment();
+    this._migrateSourceSubjects();
+    this._migrateLogKinds();
     // Re-create only the triggers whose SQL changed (a new limit): opening the database must not
     // write to it, or every open would leave the versioned file modified.
     const stored = this.db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = ?").pluck();
@@ -749,6 +822,29 @@ export class FlashcardsTree {
     if (has()) return;
     this.tx(() => {
       for (const c of ACCESS_COLUMNS) this.db.exec(`ALTER TABLE sources ADD COLUMN ${c}`);
+    });
+  }
+
+  /** Databases created before sources had subjects: adds them, not looked at yet. */
+  _migrateSourceSubjects() {
+    if (this.db.pragma('table_info(sources)').some((c) => c.name === 'subjects')) return;
+    this.db.exec(`ALTER TABLE sources ADD COLUMN ${SUBJECTS_COLUMN}`);
+  }
+
+  /** Databases whose log has no kind "tested": the table is made again with the same entries. */
+  _migrateLogKinds() {
+    const sql = this.db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'check_log'").pluck().get();
+    if (sql.includes("'tested'")) return;
+    const create = /CREATE TABLE IF NOT EXISTS check_log \([\s\S]*?\n\);/.exec(SCHEMA)[0].replace('IF NOT EXISTS check_log', 'check_log_new');
+    const cols = 'id, at, kind, origin, card_id, source_id, fact_id, reason, before, after, summary, sources';
+    this.tx(() => {
+      for (const name of Object.keys(RULE_TRIGGERS)) this.db.exec(`DROP TRIGGER IF EXISTS ${name}`); // created again below
+      this.db.exec(`${create}
+        INSERT INTO check_log_new(${cols}) SELECT ${cols} FROM check_log;
+        DROP TABLE check_log;
+        ALTER TABLE check_log_new RENAME TO check_log;
+        CREATE INDEX check_log_card ON check_log(card_id);
+        CREATE INDEX check_log_size ON check_log(id, size);`);
     });
   }
 
@@ -996,7 +1092,7 @@ export class FlashcardsTree {
   /** Citations by card id: [{source_id, stance, justification, locator, quotes?, url, venue, title, year}]. */
   _citations(cardIds = null) {
     const rows = this.db.prepare(`
-      SELECT cs.card_id, cs.source_id, cs.stance, cs.justification, cs.locator, s.url, s.venue, s.title, s.year
+      SELECT cs.card_id, cs.source_id, cs.stance, cs.justification, cs.locator, s.url, s.venue, s.title, s.year, s.subjects
       FROM card_sources cs JOIN sources s ON s.id = cs.source_id
       ${cardIds ? 'WHERE cs.card_id IN (SELECT value FROM json_each(?))' : ''}
       ORDER BY cs.card_id, CASE cs.stance WHEN 'supports' THEN 0 WHEN 'nuances' THEN 1 ELSE 2 END, s.year DESC, s.id`)
@@ -1006,7 +1102,7 @@ export class FlashcardsTree {
     for (const { card_id: cid, ...r } of rows) {
       if (!map.has(cid)) map.set(cid, []);
       const q = quotes.get(`${cid}/${r.source_id}`);
-      map.get(cid).push(q ? { ...r, quotes: q } : r);
+      map.get(cid).push({ ...r, subjects: subjectList(r.subjects), ...(q ? { quotes: q } : {}) });
     }
     return map;
   }
@@ -1325,9 +1421,26 @@ export class FlashcardsTree {
     });
   }
 
+  /** What several sources study, at once: [{ids[], subjects}]. */
+  setSubjects(entries) {
+    return this.tx(() => {
+      const set = [];
+      for (const { ids, subjects } of entries) {
+        const { subjects: s } = sourceFields({ subjects }, { partial: true });
+        for (const id of ids) {
+          this._source(id);
+          if (set.includes(id)) throw new FcError('INVALID_INPUT', `source ${id} is listed twice`);
+          this.db.prepare("UPDATE sources SET subjects = ?, updated_at = datetime('now') WHERE id = ?").run(s, id);
+          set.push(id);
+        }
+      }
+      return { set: set.length, left: this.db.prepare('SELECT count(*) FROM sources WHERE subjects IS NULL').pluck().get() };
+    });
+  }
+
   _sourceOut(row) {
     const counts = this.db.prepare(`SELECT stance, count(*) n FROM card_sources WHERE source_id = ? GROUP BY stance`).all(row.id);
-    return { ...row, cited_by: Object.fromEntries(counts.map((c) => [c.stance, c.n])) };
+    return { ...row, subjects: subjectList(row.subjects), cited_by: Object.fromEntries(counts.map((c) => [c.stance, c.n])) };
   }
 
   /**
@@ -1336,17 +1449,18 @@ export class FlashcardsTree {
    * the site). `access`: only the sources with one of these accesses.
    * `rootIds`: only the sources cited by a card of the subtrees rooted at these nodes.
    */
-  findSources(query = '', limit = 50, { includeCards = false, access = null, rootIds = null } = {}) {
+  findSources(query = '', limit = 50, { includeCards = false, access = null, rootIds = null, noSubjects = false } = {}) {
     const accesses = access && JSON.stringify([access].flat());
     const decks = rootIds && JSON.stringify(this._decksUnder(rootIds));
     const q = `%${String(query).trim().toLowerCase()}%`;
     const rows = this.db.prepare(`
       SELECT s.*, (SELECT count(*) FROM card_sources WHERE source_id = s.id) AS citations FROM sources s
-      WHERE (lower(s.title) LIKE ? OR lower(s.venue) LIKE ? OR lower(s.authors) LIKE ? OR lower(s.url) LIKE ?
+      WHERE ${noSubjects ? 's.subjects IS NULL AND ' : ''}(lower(s.title) LIKE ? OR lower(s.venue) LIKE ? OR lower(s.authors) LIKE ? OR lower(s.url) LIKE ?
         OR lower(coalesce(s.doi, '')) LIKE ?) AND (? IS NULL OR s.access IN (SELECT value FROM json_each(?)))
         AND (? IS NULL OR s.id IN (SELECT cs.source_id FROM card_sources cs JOIN cards c ON c.id = cs.card_id
           WHERE c.deck_id IN (SELECT value FROM json_each(?))))
-      ORDER BY lower(s.venue), lower(s.title) LIMIT ?`).all(q, q, q, q, q, accesses, accesses, decks, decks, limit);
+      ORDER BY lower(s.venue), lower(s.title) LIMIT ?`).all(q, q, q, q, q, accesses, accesses, decks, decks, limit)
+      .map((r) => ({ ...r, subjects: subjectList(r.subjects) }));
     if (!includeCards) return rows;
     const cites = this.db.prepare(`
       SELECT c.id AS card_id, c.deck_id, c.question, cs.stance, cs.justification, cs.locator
@@ -1477,7 +1591,7 @@ export class FlashcardsTree {
   }
 
   /** Record (or replace) the verdict of a card's fact check, with the card's current text. */
-  recordFactCheck({ cardId, verdict, summary, reason }) {
+  recordFactCheck({ cardId, verdict, summary, reason, advice }) {
     return this._withReason(reason, () => {
       const card = this._card(cardId);
       if (!VERDICTS.includes(verdict)) throw new FcError('INVALID_VERDICT', `verdict must be one of ${VERDICTS.join(', ')}`);
@@ -1496,7 +1610,9 @@ export class FlashcardsTree {
         card_hash = excluded.card_hash, checked_at = datetime('now')`).run(cardId, verdict, s, cardHash(card));
       this.db.prepare('DELETE FROM card_to_check WHERE card_id = ?').run(cardId);
       const { card_hash: _, ...fc } = this.db.prepare('SELECT * FROM card_fact_check WHERE card_id = ?').get(cardId);
-      return { ...fc, citations: cites, stats: this.sourceStats() };
+      if (advice !== undefined) this.setAdvice([cardId], advice);
+      const missing = this._missing([cardId]).get(cardId);
+      return { ...fc, citations: cites, ...(missing.length ? { missing } : {}), stats: this.sourceStats() };
     });
   }
 
@@ -1508,6 +1624,133 @@ export class FlashcardsTree {
       this._setToCheck(reset, String(reason).trim());
       return { reset, not_checked: ids.filter((i) => !reset.includes(i)), stats: this.sourceStats() };
     });
+  }
+
+  /**
+   * Record that the code of a card was run (software_checks.md). `fix`: the fields of the card that the run
+   * showed to be wrong, corrected in the same transaction, which makes the verdict "corrected".
+   */
+  recordSoftwareCheck({ cardId, environment, program, output, reason, fix = {} }) {
+    const f = { environment: [environment, MAX_CHECK_ENVIRONMENT], program: [program, MAX_CHECK_PROGRAM], output: [output, MAX_CHECK_OUTPUT] };
+    const v = Object.fromEntries(Object.entries(f).map(([k, [text, max]]) => {
+      const t = String(text ?? '').replace(/^\n+|\s+$/g, '');
+      if (!t.trim()) throw new FcError('INVALID_SOFTWARE_CHECK', `the ${k} is empty: a check needs what was run, on what, and what it gave`);
+      if (t.length > max) throw new FcError('SOFTWARE_CHECK_TOO_LARGE', `the ${k} is ${t.length} characters, the maximum is ${max}`);
+      return [k, t];
+    }));
+    return this._withReason(reason, () => {
+      const before = this._card(cardId);
+      const text = (c) => JSON.stringify([c.question, c.short_answer, c.explanation]);
+      const fields = Object.fromEntries(Object.entries(fix).filter(([, x]) => x !== undefined));
+      if (Object.keys(fields).length) this.updateCard(cardId, fields);
+      const card = this._card(cardId);
+      const corrected = text(card) !== text(before);
+      if (corrected) {
+        this.db.prepare('INSERT OR IGNORE INTO card_text_before(card_id, text) VALUES (?, ?)')
+          .run(cardId, JSON.stringify({ question: before.question, short_answer: before.short_answer, explanation: before.explanation }));
+      }
+      this.db.prepare(`INSERT INTO card_software_check(card_id, verdict, environment, program, output, card_hash) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(card_id) DO UPDATE SET verdict = excluded.verdict, environment = excluded.environment, program = excluded.program,
+        output = excluded.output, card_hash = excluded.card_hash, checked_at = datetime('now')`)
+        .run(cardId, corrected ? 'corrected' : 'confirmed', v.environment, v.program, v.output, cardHash(card));
+      return { card_id: cardId, version: card.version, software_check: this._softwareChecks([cardId]).get(cardId) };
+    });
+  }
+
+  /** Forget the automatic checks of cards. */
+  resetSoftwareCheck(ids, { reason } = {}) {
+    return this._withReason(reason, () => {
+      const del = this.db.prepare('DELETE FROM card_software_check WHERE card_id = ?');
+      const reset = ids.filter((i) => del.run(i).changes > 0);
+      return { reset, not_checked: ids.filter((i) => !reset.includes(i)) };
+    });
+  }
+
+  /** Automatic checks by card id: {verdict, environment, program, output, checked_at, stale?}; stale: the card changed since. */
+  _softwareChecks(cardIds = null) {
+    return new Map(this.db.prepare(`SELECT s.*, c.question, c.short_answer, c.explanation FROM card_software_check s JOIN cards c ON c.id = s.card_id
+      ${cardIds ? 'WHERE s.card_id IN (SELECT value FROM json_each(?))' : ''}`).all(...(cardIds ? [JSON.stringify(cardIds)] : []))
+      .map(({ card_id: id, card_hash: h, question, short_answer: a, explanation, ...r }) =>
+        [id, { ...r, ...(h !== cardHash({ question, short_answer: a, explanation }) ? { stale: true } : {}) }]));
+  }
+
+  /** `count` random cards of the subtrees rooted at `rootIds` whose code was not run, or not since they changed. */
+  softwareCandidates(rootIds, count = 10) {
+    const done = [...this._softwareChecks()].filter(([, s]) => !s.stale).map(([id]) => id);
+    const args = [JSON.stringify(this._decksUnder(rootIds)), JSON.stringify(done)];
+    const where = 'c.deck_id IN (SELECT value FROM json_each(?)) AND c.id NOT IN (SELECT value FROM json_each(?))';
+    return {
+      left: this.db.prepare(`SELECT count(*) FROM cards c WHERE ${where}`).pluck().get(...args),
+      cards: this.db.prepare(`SELECT c.id, c.deck_id, c.question, c.short_answer, c.explanation FROM cards c WHERE ${where} ORDER BY random() LIMIT ?`)
+        .all(...args, count).map((r) => ({ ...r, deck: this.path(r.deck_id).map((p) => p.title).join(' > ') })),
+    };
+  }
+
+  // ---------- warnings: the advice a card is not (references.md, "Warnings") ----------
+
+  /** The kinds: [{code, texts: {en, ...}, cards}]. */
+  listAdvice() {
+    return this.db.prepare(`SELECT code, texts, (SELECT count(*) FROM card_advice WHERE kind = code) AS cards FROM advice_kinds ORDER BY code`).all()
+      .map((r) => ({ ...r, texts: JSON.parse(r.texts) }));
+  }
+
+  /** Add a kind, or change its texts. */
+  defineAdvice(code, texts) {
+    if (!/^[a-z][a-z0-9-]{1,29}$/.test(code) || code === 'none') throw new FcError('INVALID_ADVICE', 'the code is lowercase kebab-case, and not "none"');
+    const clean = Object.fromEntries(Object.entries(texts).map(([l, t]) => [normalizeLang(l), String(t).trim()]));
+    if (!clean[DEFAULT_LANG]) throw new FcError('INVALID_ADVICE', `the text in "${DEFAULT_LANG}" is missing: the other languages fall back on it`);
+    for (const [l, t] of Object.entries(clean)) {
+      if (!t || t.length > MAX_ADVICE_TEXT) throw new FcError('INVALID_ADVICE', `the text in "${l}" has ${t.length} characters: from 1 to ${MAX_ADVICE_TEXT}`);
+    }
+    this.db.prepare('INSERT INTO advice_kinds(code, texts) VALUES (?, ?) ON CONFLICT(code) DO UPDATE SET texts = excluded.texts').run(code, JSON.stringify(clean));
+    return this.listAdvice().find((k) => k.code === code);
+  }
+
+  /** Set the warnings of cards: a list of kinds, [] when someone looked and none is needed, null for nobody looked. */
+  setAdvice(ids, kinds) {
+    return this.tx(() => {
+      const add = this.db.prepare('INSERT INTO card_advice(card_id, kind) VALUES (?, ?)');
+      for (const id of ids) {
+        this._card(id);
+        this.db.prepare('DELETE FROM card_advice WHERE card_id = ?').run(id);
+        if (kinds) for (const k of kinds.length ? new Set(kinds) : ['none']) add.run(id, k);
+      }
+      return { set: ids, advice: kinds };
+    });
+  }
+
+  /** Warnings by card id: a list of kinds, empty for "none needed"; no entry when nobody looked. */
+  _advice() {
+    const map = new Map();
+    for (const { card_id: id, kind } of this.db.prepare('SELECT card_id, kind FROM card_advice ORDER BY card_id, kind').all()) {
+      if (!map.has(id)) map.set(id, []);
+      if (kind !== 'none') map.get(id).push(kind);
+    }
+    return map;
+  }
+
+  /** What a fact-checked card still lacks: "advice", "quotes", "subjects of source <id>". */
+  _missing(cardIds = null) {
+    const advice = this._advice(), cites = this._citations(cardIds);
+    return new Map([...cites].map(([id, list]) => [id, [
+      ...(advice.has(id) ? [] : ['advice']), ...(list.some((c) => c.quotes) ? [] : ['quotes']),
+      ...list.filter((c) => !c.subjects).map((c) => `subjects of source ${c.source_id}`),
+    ]]));
+  }
+
+  /** Fact-checked cards that lack some of the data recorded with a check: counts, and `count` of them at random. */
+  factCheckGaps({ rootIds = null, count = 5 } = {}) {
+    const decks = rootIds && new Set(this._decksUnder(rootIds));
+    const rows = this.db.prepare(`SELECT c.id, c.deck_id, c.question FROM card_fact_check f JOIN cards c ON c.id = f.card_id ORDER BY random()`).all()
+      .filter((r) => !decks || decks.has(r.deck_id));
+    const missing = this._missing();
+    const lacks = (r, what) => missing.get(r.id)?.some((m) => m.startsWith(what));
+    const incomplete = rows.filter((r) => missing.get(r.id)?.length);
+    return {
+      fact_checked: rows.length, incomplete: incomplete.length,
+      without: { advice: rows.filter((r) => lacks(r, 'advice')).length, quotes: rows.filter((r) => lacks(r, 'quotes')).length, subjects: rows.filter((r) => lacks(r, 'subjects')).length },
+      cards: incomplete.slice(0, count).map((r) => ({ ...r, deck: this.path(r.deck_id).map((p) => p.title).join(' > '), missing: missing.get(r.id) })),
+    };
   }
 
   /** Fact-checking problems (rules broken) and warnings (work to finish), for check(). */
@@ -1536,6 +1779,9 @@ export class FlashcardsTree {
       if (cardHash(r) !== r.card_hash) {
         warnings.push(`card ${r.card_id} changed since its fact check: check it again (record_fact_check) or reset it (reset_fact_check)`);
       }
+    }
+    for (const [id, s] of this._softwareChecks()) {
+      if (s.stale) warnings.push(`card ${id} changed since its automatic software check: run it again (record_software_check) or reset it (reset_software_check)`);
     }
     for (const r of all(`SELECT DISTINCT card_id FROM card_sources WHERE card_id NOT IN (SELECT card_id FROM card_fact_check)`)) {
       warnings.push(`card ${r.card_id} has citations but no fact-check verdict: finish it (record_fact_check)`);
@@ -1713,6 +1959,8 @@ export class FlashcardsTree {
       const cites = this._citations(cardIds);
       const facts = this._factsOf(cardIds);
       const checks = this._factChecks();
+      const tested = this._softwareChecks();
+      const advice = this._advice();
       const noSource = this._noSource();
       const toCheck = this._toCheck();
       const cards = this.cardsOf(id).map(({ question_text: text, question_text_custom: custom, ...c }) => ({
@@ -1725,6 +1973,8 @@ export class FlashcardsTree {
         ...(noImage.has(c.id) ? { no_image: noImage.get(c.id) || true } : {}),
         ...(facts.has(c.id) ? { facts: facts.get(c.id) } : {}),
         ...(cites.has(c.id) ? { citations: cites.get(c.id) } : {}),
+        ...(advice.has(c.id) ? { advice: advice.get(c.id) } : {}),
+        ...(tested.has(c.id) ? { software_check: tested.get(c.id) } : {}),
         ...(checks.has(c.id) ? { fact_check: {
           verdict: checks.get(c.id).verdict, checked_at: checks.get(c.id).checked_at,
           ...(checks.get(c.id).card_hash !== cardHash(c) ? { stale: true } : {}),

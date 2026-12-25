@@ -12,8 +12,8 @@
 //     and to its entry on references.html;
 //   - the verbatim facts of the card (CLAUDE.md, "Verbatim facts") come after the explanation, each
 //     with the number of its source, whose name is not disclosed: they stay as the source states them, whatever fact-checking changes above;
-//   - a card marked "to be fact-checked" (references.md, to_check) says so above its question, from
-//     the start;
+//   - a card says above its question, from the start, whether its code was run (`tested`), and whether it was
+//     fact-checked, is to be, or needs no check (`state`); under its answer, what advice it is not (`advice`); without a label, nobody reviewed it yet;
 //   - a star at the top right bookmarks the card in the current folder, and the arrow beside it
 //     chooses this folder or makes a new one; the search can be limited to the folder (search.js);
 //   - a thumb down marks the card as one the reader disagrees with, and opens a panel for an
@@ -184,6 +184,12 @@
       li.appendChild(badge);
       li.appendChild(document.createTextNode(' '));
       li.appendChild(el('span', 'cite', r.cite));
+      if (r.subjects) {
+        var studied = el('span', 'subjects');
+        studied.textContent = r.subjects.map(function (s) { return L.subjects[s]; }).join(' + ');
+        li.appendChild(document.createTextNode(' '));
+        li.appendChild(studied);
+      }
       var more = el('a', 'ref-more', '↗');
       more.href = 'references.html#source-' + r.source;
       more.title = L.allCitations || '';
@@ -658,6 +664,21 @@
     parent.appendChild(a);
   }
 
+  /** The automatic check of a card on software: what was run, on what, and what it gave. */
+  function software(parent, t, L) {
+    if (!t) return;
+    var d = el('details', 'software-check');
+    var sum = el('summary');
+    sum.textContent = L.testRun + ' (' + t.environment + ')';
+    d.appendChild(sum);
+    var run = el('pre'), name = el('p', 'muted'), out = el('pre');
+    run.textContent = t.program;
+    name.textContent = L.testOutput;
+    out.textContent = t.output;
+    [run, name, out].forEach(function (e) { d.appendChild(e); });
+    parent.appendChild(d);
+  }
+
   /** The verbatim facts of a card: what their source states, whatever the card says. */
   function verbatim(parent, facts, L) {
     if (!facts || !facts.length) return;
@@ -686,30 +707,36 @@
     parent.appendChild(box);
   }
 
-  /** A <li class="card"> for `card` ({id, version, question, answer, explanation, question_image, answer_image, image, scene, to_check, facts});
+  /** A <li class="card"> for `card` ({id, version, question, answer, explanation, question_image, answer_image, image, scene, state, checked_on, tested, advice, facts});
    *  `options.disagree`, in the game: see openReason(). */
   function render(card, lang, options) {
     var L = labels(lang);
     var li = el('li', 'card');
     li.id = 'card-' + card.id;
     li.appendChild(marksOf(card.id, lang, L, options && options.disagree, card.version));
-    if (card.to_check) {
-      var note = el('p', 'to-check-note');
-      var label = el('span', 'to-check');
-      label.textContent = L.toCheck;
+    [['tested', card.tested && card.tested.date], [card.state, card.checked_on]].forEach(function (x) {
+      if (!x[0] || (x[0] === 'tested' && !card.tested)) return;
+      var note = el('p', 'state-note');
+      var label = el('span', 'state state-' + x[0]);
+      label.textContent = L.states[x[0]];
       note.appendChild(label);
-      note.appendChild(document.createTextNode(' ' + L.toCheckNote));
+      note.appendChild(document.createTextNode(' ' + L.stateNotes[x[0]].replace('{date}', x[1] || '')));
       explain(note, 'the-state-of-a-card', L);
       li.appendChild(note);
-    }
+    });
     var q = el('div', 'question', card.question);
     image(q, card.question_image, 'card-image-inline', L);
     li.appendChild(q);
     li.appendChild(button('answer', L.showAnswer));
     var a = el('div', 'answer', card.answer);
     image(a, card.answer_image, 'card-image-inline', L);
+    (card.advice || []).forEach(function (text) { // shown with the answer: what it could be taken for
+      var warning = el('p', 'advice');
+      warning.textContent = text;
+      a.appendChild(warning);
+    });
     li.appendChild(a);
-    if (card.explanation || card.image || card.scene || (card.references && card.references.length) || (card.facts && card.facts.length)) {
+    if (card.explanation || card.image || card.scene || (card.references && card.references.length) || (card.facts && card.facts.length) || card.tested) {
       li.appendChild(button('explanation', L.showExplanation));
       var ex = el('div', 'explanation');
       var h = el('h3');
@@ -719,6 +746,7 @@
       image(ex, card.image, null, L);
       scene(ex, card.scene, L);
       verbatim(ex, card.facts, L);
+      software(ex, card.tested, L);
       references(ex, card.references, L, card.history && card.id);
       li.appendChild(ex);
     }

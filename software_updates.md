@@ -1,6 +1,6 @@
 Software updates
 
-SFT1 Allow to filter on publications that have references on human related studies or animal studies when searching.
+SFT1 (model, display and filter done, on the documents of the References page and not on the cards; the documents are still to be classified) Allow to filter on publications that have references on human related studies or animal studies when searching.
 - animal + human
 - animal only
 - human only

@@ -133,7 +133,7 @@ JSON. To look at an export locally, run `python3 -m http.server` in its folder.
 The **Search** button in the header opens `search.html` (`server/site/search.js`, tested in
 `test/search.test.js`), a search over the questions of all the cards, with a filter for the cards
 that have an image or a 3D scene, one for the fact-checked cards (those with a verdict, hence
-references, and not edited since), one for the bookmarked cards, one for the cards the reader
+references, and not edited since), one for those whose code was run (`software_checks.md`), one for the bookmarked cards, one for the cards the reader
 disagrees with, one for those updated since, one for those with a note and one for those flagged; the filters add up. Every other category and deck page links to it for its own subtree
 (`?in=<id>`). The address keeps the search, so reloading runs it again. The results are
 the cards themselves, with their reveal buttons: each result loads its deck's JSON when it nears the
@@ -168,8 +168,9 @@ then removes the disagreement or, with "I still disagree", keeps it for the new 
 
 The **My cards** button in the header opens `my-cards.html` (`server/site/my-cards.js`): the bookmark folders
 (create, rename, delete, move cards from one to another by drag and drop or with a list), the cards
-disagreed with (those updated since come first, and can be shown alone), those with a note and those flagged. These three
-lists can be exported to one JSON file, `[{id, title, disagreed, reason, version, current_version, note, flagged}]`, where the
+disagreed with (those updated since come first, and can be shown alone), those with a note and those flagged. They are
+exported to a JSON file: with "Disagreements only", checked at first and made to be sent, `[{id, title, reason, version, current_version}]`, without notes nor
+flags; otherwise the three lists, `[{id, title, disagreed, reason, version, current_version, note, flagged}]`, where the
 title is the text of the question.
 
 My cards also **moves everything to another device** (`server/site/sync.js`, tested in `test/sync.test.js`): bookmarks,
@@ -181,8 +182,8 @@ since, with a note that this may be inaccurate (a download is recorded when it s
 data (key `sync`).
 
 The **user guide** (`guide.html`, linked at the bottom of every page) has one page per Markdown file of `docs/`, listed in
-`GUIDE_SECTIONS` (`server/guide.js`, which also gives the format). `{{checked}}` and the like are replaced by the numbers of the site
-at each export; a link or a number that does not exist stops it. The labels of the cards link to its sections. The pages under
+`GUIDE_SECTIONS` (`server/guide.js`, which also gives the format). The pages give no
+number of the site: those are on `stats.html`. A link to a page or a section that does not exist stops the export. The labels of the cards link to its sections. The pages under
 "Health and personal care" say that they are not medical advice (`MEDICAL_ROOT`).
 
 `log.html` (`server/check-log.js`, `server/site/check-log.js`) shows the last 1,000 entries of the log of the fact-checking, with what

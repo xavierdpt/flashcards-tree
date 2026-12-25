@@ -177,6 +177,8 @@ section.card ul { margin: 0; padding-left: 18px; }
 .quotes q { font-style: italic; }
 .quotes .cut { font-style: normal; color: var(--grey); }
 .quotes cite { font-size: 0.8rem; font-style: normal; color: var(--grey); white-space: normal; }
+.subjects { display: inline-block; border: 1px solid var(--grey-light); border-radius: 10px; padding: 0 8px; font-size: 0.68rem; font-weight: 600; color: var(--grey); }
+.unclassified { border-style: dashed; font-weight: 400; }
 .cite a { color: var(--primary); }
 .sources { list-style: none; padding: 0; }
 .source { margin-bottom: 12px; }

@@ -9,6 +9,27 @@ dose, a date, a mechanism, an official recommendation. A definition, a theorem o
 
 Cards are checked a few at a time, usually five in a round. The most specific, surprising or disputed ones go first.
 
+### Software, music and crafts
+
+The method below is for facts that rest on studies, above all on health. Other subjects are treated differently, because an error there does
+not carry the same risk: a command that fails or a seam that puckers shows itself, and seldom harms anyone.
+
+- **Software**: published studies are of little use here, and trying is better. When it is feasible, the AI writes a small program that would fail if the card were
+  wrong, and runs it. The card then has the label **"Auto software check"**, and shows the program and what it gave. This carries more weight than reading,
+  because real code was run. It is not possible for everything, such as a program that needs special equipment.
+- **Music and crafts**: the cards are not compared with sources one by one. The best test is your own instrument or your own hands.
+
+**Not everything is tracked**: some cards on software were tried before this label existed, and nothing says so. The subject of a card does not settle the
+matter either: a card on crafts can state
+something that needs fact-checking, on dust, chemicals or history for example. As long as we have not looked at a card to decide, it has no label, whatever
+its subject.
+
+### These choices are subjective
+
+There is no strict rule behind them. Which subjects are followed closely, which cards are tried out, and what gets checked next are decided by the
+person who runs the site, according to what seems important, or simply interesting, at the time. Another person, or the same one on another day,
+could choose differently. So don't read a label as a measure of how risky or how reliable a subject is: it only says what was done.
+
 ## The steps
 
 ### 1. Search for the card, and against it
@@ -54,7 +75,8 @@ A small study, a press article or a commercial page never settles a question alo
 | cannot be found | nothing is recorded: the card is not called checked |
 
 Each source is then cited with its position (supports, nuances, contradicts) and the reason for it, **including the sources that go against the
-card**. The searches that were made and the way the evidence was weighed are recorded too.
+card**. The passages to look for are quoted when possible, what each source studies (people, animals...) is noted, and the card gets a
+[warning](labels.md#warnings) when it could be taken for advice. The searches that were made and the way the evidence was weighed are recorded too.
 
 ## An example
 

@@ -6,7 +6,8 @@
 //   - The cards disagreed with, with their reasons: first those updated since the reader disagreed
 //     (the version of the card is now greater than the one stored), which can be shown alone.
 //   - The cards with a note, and those flagged. A card can be in several lists.
-//   - Their export: a JSON file of [{id, title, disagreed, reason, version, current_version, note,
+//   - Their export. "Disagreements only", the default, is made to be sent: a JSON file of [{id, title, reason,
+//     version, current_version}], with no note nor flag. Without it, the three lists: a JSON file of [{id, title, disagreed, reason, version, current_version, note,
 //     flagged}], where the title is the text of the question, and version the one disagreed with;
 //     reason and version are null without a disagreement, note is null without a note, and title and
 //     current_version are null for a card that is no longer on the site. Exporting stores nothing and removes nothing.
@@ -44,6 +45,7 @@
     var shownFolder = null;
     var limits = { folder: PAGE_SIZE, reasons: PAGE_SIZE, notes: PAGE_SIZE, flags: PAGE_SIZE };
     var onlyUpdated = false;
+    var onlyDisagreements = true; // what is exported: private notes only when the reader asks for them
     var dragged = null;    // ids of the cards being dragged
     var typing = null;     // {id: folder id or null for a new one, form}
 
@@ -61,6 +63,7 @@
     var notes = el('ul', 'note-list');
     var flags = el('ul', 'flag-list');
     var exportRow = el('div', 'toolbar');
+    var exportNote = el('p', 'export-note'); // what the file does not hold: it is not a backup
     var reasons = el('ul', 'reason-list');
     var stored = el('p', 'muted');
     var sync = el('section', 'sync');
@@ -69,7 +72,7 @@
     [el('h2', null, L.folders), folderList, newFolder, el('p', 'muted', L.dragHint), error, toolbar, status, loading, bookmarks]
       .forEach(function (e) { folders.appendChild(e); });
     [folders, el('h2', null, L.disagreements), filterRow, reasons, el('h2', null, L.notes), notes,
-      el('h2', null, L.flags), flags, el('h2', null, L.exportTitle), exportRow, el('h2', null, L.syncTitle), sync, stored].forEach(function (e) { root.appendChild(e); });
+      el('h2', null, L.flags), flags, el('h2', null, L.exportTitle), exportRow, exportNote, el('h2', null, L.syncTitle), sync, stored].forEach(function (e) { root.appendChild(e); });
 
     /** Run a change of the store, and say why when it fails. */
     function attempt(kind, change, full) {
@@ -302,26 +305,40 @@
       return Object.keys(ids).map(Number);
     }
 
-    function exportJson() {
-      var all = S.disagreements(), written = S.notes(), flagged = S.flagged();
-      var parser = new DOMParser();
-      var list = exported().map(function (id) {
-        var card = cards[id], d = all[id];
-        return {
-          id: id,
-          title: card ? parser.parseFromString(card.question, 'text/html').body.textContent.replace(/\s+/g, ' ').trim() : null,
-          disagreed: !!d, reason: d ? d.reason : null, version: d ? d.version : null, current_version: card ? card.version : null,
-          note: written[id] || null, flagged: flagged.indexOf(id) >= 0,
-        };
-      });
+    function titleOf(id) {
+      return cards[id] ? new DOMParser().parseFromString(cards[id].question, 'text/html').body.textContent.replace(/\s+/g, ' ').trim() : null;
+    }
+
+    function download(list, name) {
       var url = URL.createObjectURL(new Blob([JSON.stringify(list, null, 2) + '\n'], { type: 'application/json' }));
       var a = el('a');
       a.href = url;
-      a.download = 'flashcards-my-cards-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.download = 'flashcards-' + name + '-' + new Date().toISOString().slice(0, 10) + '.json';
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    }
+
+    /** The disagreements alone: this file is made to be sent, so it holds nothing else of the reader's. */
+    function exportDisagreements() {
+      var all = S.disagreements();
+      download(S.disagreed().map(function (id) {
+        return { id: id, title: titleOf(id), reason: all[id].reason, version: all[id].version, current_version: cards[id] ? cards[id].version : null };
+      }), 'disagreements');
+    }
+
+    /** Everything, for the reader: private notes and flags included. */
+    function exportAll() {
+      var all = S.disagreements(), written = S.notes(), flagged = S.flagged();
+      download(exported().map(function (id) {
+        var d = all[id];
+        return {
+          id: id, title: titleOf(id),
+          disagreed: !!d, reason: d ? d.reason : null, version: d ? d.version : null, current_version: cards[id] ? cards[id].version : null,
+          note: written[id] || null, flagged: flagged.indexOf(id) >= 0,
+        };
+      }), 'my-cards');
     }
 
     // ---- drawing ----
@@ -346,10 +363,23 @@
       var disagreed = Object.keys(all).map(Number);
       var updated = cards ? disagreed.filter(function (id) { return isUpdated(id, all[id]); }) : [];
       var written = S.notes(), noted = S.noted(), flagged = S.flagged().reverse(); // last flagged first
-      var count = exported().length;
+      var count = onlyDisagreements ? disagreed.length : exported().length;
       exportRow.textContent = '';
-      exportRow.appendChild(button(L.exportJson, exportJson, 'btn primary', !cards || !count));
-      exportRow.appendChild(el('span', 'muted', count + ' ' + (count === 1 ? L.card : L.cards) + ' (' + L.exportNote + ')'));
+      exportRow.appendChild(button(L.exportJson, onlyDisagreements ? exportDisagreements : exportAll, 'btn primary', !cards || !count));
+      var choice = el('label');
+      var alone = el('input');
+      alone.type = 'checkbox';
+      alone.checked = onlyDisagreements;
+      alone.addEventListener('change', function () {
+        onlyDisagreements = alone.checked;
+        draw();
+        exportRow.querySelector('input').focus({ preventScroll: true });
+      });
+      choice.appendChild(alone);
+      choice.appendChild(document.createTextNode(' ' + L.exportOnlyDisagreements));
+      exportRow.appendChild(choice);
+      exportRow.appendChild(el('span', 'muted', count + ' ' + (count === 1 ? L.card : L.cards)));
+      exportNote.textContent = (onlyDisagreements ? L.exportOnlyNote : L.exportNote) + ' ' + L.exportNotAll;
       filterRow.textContent = '';
       filterRow.appendChild(el('span', 'muted', disagreed.length ? disagreed.length + ' ' + (disagreed.length === 1 ? L.card : L.cards) : L.disagreementsNone));
       if (updated.length) {

@@ -1,19 +1,34 @@
 # Reading the labels and the references
 
-> What the labels on a card mean, what a missing label does not mean, and how to use the references.
+> What the labels on the cards mean, and how to use the references.
 
 ## The state of a card
 
-| What you see | What it means |
+Labels above the question say where a card stands:
+
+| Label | What it means |
 |---|---|
-| **To be fact-checked** above the question | The card needs checking against published sources, and this is not done, or not finished. It is also shown when a card was changed after it was checked. |
-| **References** under the explanation, and no label | The card was compared with the sources listed, then confirmed or corrected. |
-| No label and no references | **Nobody has checked this card**, or it was judged not to need a source: a definition, a convention, a piece of mathematics. |
+| **Auto software check** | The code or the commands of the card were really run, on the date given. "What was run", under the explanation, shows the program, the version of the software and the result, so that you can do it again. |
+| **Fact-checked** | The card was compared with published sources on the date given, then confirmed or corrected. They are listed under its explanation. |
+| **To be fact-checked** | The card needs checking, and this is not done, or not finished. It is also shown when a card was changed after it was checked. |
+| **No check needed** | The card was judged to rest on a definition, a calculation or reasoning, not on studies. It was not compared with sources, and this judgement can be wrong too. |
 
-The last line matters most. **A card without a label is not a verified card.** To see only the cards that were
-checked, use the filter "Fact-checked only" of the [search](search.html).
+**No label means no signal, good or bad.** We have not reviewed the card yet, to decide whether it needs a check. It may well need one: read it as
+what an AI wrote, mostly from memory.
 
-Today, {{checked}} cards out of {{cards}} are checked ({{checked_percent}}), and {{to_check}} are labelled "To be fact-checked".
+Only the first two mean that the content was verified, and even then [with limits](limits.md#what-can-go-wrong-in-a-checked-card). "Auto software check" is
+the stronger of the two: the program itself answered, instead of a text about it. To see only these cards, use the filters of the
+[search](search.html).
+
+The top of each deck counts its cards for each label. For the whole site, see the [statistics](stats.html).
+
+## Warnings
+
+Some cards could be taken for advice. A warning under the answer says what they are not: medical advice, legal advice, financial advice, or safety
+instructions, for example, and whom to ask instead.
+
+The warnings are added card by card, when a card is checked. **A card without a warning is not advice either**: see
+[Not professional advice](limits.md#not-professional-advice).
 
 ## The references
 
@@ -35,6 +50,29 @@ In the list of all references, **abstract only** means that the source was judge
 article was not read. A summary leaves out limits and details, so give these citations less weight. The absence of this
 mention does not prove that the whole text was read: for the oldest citations, it was not recorded.
 
+### What a source studies
+
+A small label beside a source says what the document itself studies:
+
+- **humans**, **animals**, **lab** (cells, test tubes), or several of them: it reports a study of its own;
+- **other subject**: we looked, and it studies something else, such as a law or a chemical property;
+- **summary of studies**: it runs no study of its own and gathers those of others, like a review or an official guideline;
+- **not classified yet**: nobody has looked. On the cards, these sources have no label.
+
+What is shown in an animal is not always true in people. In the [list of all references](references.html), four menus keep only the documents "with"
+or "without" each of these:
+
+| To find | Humans | Animals |
+|---|---|---|
+| the studies on people, whatever else they include | with | any |
+| the studies on people only | with | without |
+| those on both | with | with |
+| the studies on animals only | without | with |
+| the others: lab, summaries, other subjects | without | without |
+
+A review or a guideline does not count as a study on people, even when it is about them: choose "Summaries of studies" to find those. The page
+says how many documents it leaves out because nobody has classified them yet, and "Not classified yet only" shows them.
+
 ## Quotes
 
 Some references have a quote, to help you find the passage if you have the text of the source:
@@ -53,7 +91,7 @@ them may correct them. They are not endorsed: they are there to be examined.
   deciding how to include them. You can ask for a name on the
   [issues page of the project](https://github.com/xavierdpt/flashcards-tree/issues).
 - **Assessment**: what the evidence says about the fact, once it has been checked. A fact without an assessment has not been
-  checked. Today, {{facts_assessed}} out of {{facts}} have one.
+  checked.
 
 ## Versions
 

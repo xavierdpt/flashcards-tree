@@ -18,6 +18,11 @@ export const MAX_SOURCE_FIELD = 300;      // venue (journal or site name), autho
 export const MAX_SOURCE_NOTE = 1000;      // free note on a source
 export const MAX_JUSTIFICATION = 1000;    // why a source supports, nuances or contradicts a card
 export const MAX_LOCATOR = 200;           // page, table, figure, section
+export const MAX_ADVICE_TEXT = 300;         // the warning of a kind of advice, in one language
+// automatic software checks (software_checks.md)
+export const MAX_CHECK_ENVIRONMENT = 200;  // what it was run on: "SBCL 2.5.2, Linux"
+export const MAX_CHECK_PROGRAM = 4000;     // the code or the commands run
+export const MAX_CHECK_OUTPUT = 2000;      // what they gave
 export const MAX_LOG_REASON = 500;        // why a change that is logged was made
 export const MAX_LOG_SIZE = 50_000_000;   // bytes of the fact-checking log: past it, the oldest entries go
 export const PUBLISHED_LOG = 1000;        // entries of the fact-checking log on the site

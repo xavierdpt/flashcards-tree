@@ -5,7 +5,7 @@ import { diffArrays } from 'diff';
 import { FcError } from './db.js';
 import { MAX_LOG_SIZE, PUBLISHED_LOG } from './limits.js';
 
-export const LOG_KINDS = ['confirmed', 'corrected', 'changed', 'evidence', 'reset', 'deleted', 'assessed'];
+export const LOG_KINDS = ['confirmed', 'corrected', 'changed', 'evidence', 'reset', 'deleted', 'assessed', 'tested'];
 const FIELDS = ['question', 'short_answer', 'explanation'];
 const CONTEXT = 8; // words kept around a change
 
@@ -14,7 +14,7 @@ const TEXT = {
   en: {
     title: 'Fact-checking log', intro: 'What the checks found and changed, newest first. Red: what the card said before. Green: what it says now.',
     seeded: 'The entries marked “illustrative” come from before this log existed. They were rebuilt from the history of the project: the texts and dates are real, but the reasons were taken afterwards from the notes of the checks, and some changes are missing.',
-    kinds: { confirmed: 'Confirmed', corrected: 'Corrected', changed: 'Text changed, to be checked again', evidence: 'Sources changed', reset: 'To be checked again', deleted: 'Deleted', assessed: 'Verbatim fact assessed' },
+    kinds: { confirmed: 'Confirmed', corrected: 'Corrected', changed: 'Text changed, to be checked again', evidence: 'Sources changed', reset: 'To be checked again', deleted: 'Deleted', assessed: 'Verbatim fact assessed', tested: 'Auto software check' },
     fields: { question: 'Question', short_answer: 'Short answer', explanation: 'Explanation', assessment: 'Assessment' },
     display: 'Display', views: { stacked: 'One above the other', side: 'Side by side', inline: 'In the text' },
     all: 'Everything', filter: 'Show', more: 'Show more', none: 'No entry.', reconstructed: 'illustrative', unknown: 'The text before the correction was not kept.', sources: 'sources', source: 'source',
@@ -23,7 +23,7 @@ const TEXT = {
   fr: {
     title: 'Journal des vérifications', intro: 'Ce que les vérifications ont trouvé et changé, du plus récent au plus ancien. Rouge : ce que la carte disait avant. Vert : ce qu’elle dit maintenant.',
     seeded: 'Les entrées marquées « illustratif » datent d’avant ce journal. Elles ont été reconstituées à partir de l’historique du projet : les textes et les dates sont réels, mais les raisons ont été tirées après coup des notes de vérification, et des changements manquent.',
-    kinds: { confirmed: 'Confirmée', corrected: 'Corrigée', changed: 'Texte modifié, à revérifier', evidence: 'Sources modifiées', reset: 'À revérifier', deleted: 'Supprimée', assessed: 'Fait tel quel évalué' },
+    kinds: { confirmed: 'Confirmée', corrected: 'Corrigée', changed: 'Texte modifié, à revérifier', evidence: 'Sources modifiées', reset: 'À revérifier', deleted: 'Supprimée', assessed: 'Fait tel quel évalué', tested: 'Vérification logicielle automatique' },
     fields: { question: 'Question', short_answer: 'Réponse courte', explanation: 'Explication', assessment: 'Évaluation' },
     display: 'Présentation', views: { stacked: 'L’un au-dessus de l’autre', side: 'Côte à côte', inline: 'Dans le texte' },
     all: 'Tout', filter: 'Afficher', more: 'Afficher plus', none: 'Aucune entrée.', reconstructed: 'illustratif', unknown: 'Le texte d’avant la correction n’a pas été conservé.', sources: 'sources', source: 'source',
@@ -92,7 +92,7 @@ export function publishedLog(fc, { href, questionOf, sourceTitle, limit = PUBLIS
     if (r.kind === 'changed' || r.kind === 'evidence') {
       if (!waiting.has(r.card_id)) waiting.set(r.card_id, []);
       waiting.get(r.card_id).push(r);
-    } else if (r.kind === 'confirmed' || r.kind === 'corrected') {
+    } else if (r.kind === 'confirmed' || r.kind === 'corrected' || r.kind === 'tested') {
       out.push({ ...r, steps: waiting.get(r.card_id) ?? [] });
       waiting.delete(r.card_id);
     } else out.push(r);

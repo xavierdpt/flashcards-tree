@@ -19,9 +19,9 @@ const TEXT = {
     perCard: 'Words per card, on average', maths: 'With maths', noExplanation: 'Without explanation', longest: 'Longest card', updated: 'Updated since they were written', edited: 'Most updated card', version: 'version',
     media: 'Images and 3D scenes', images: 'Images', slots: { question: 'under a question', answer: 'under an answer', explanation: 'under an explanation' }, animated: 'Animated images',
     imageSize: 'Size of the images', largestImage: 'Largest image', scenes: '3D scenes', sceneSize: 'Size of the 3D scenes',
-    checking: 'Fact-checking', checked: 'Fact-checked cards', confirmed: 'Confirmed as written', corrected: 'Corrected', toCheck: 'To be fact-checked', noSource: 'Need no source', facts: 'Verbatim facts', assessed: 'assessed',
-    citations: 'Citations', stances: { supports: 'support the card', nuances: 'nuance it', contradicts: 'contradict it' }, quotes: 'Quotes', sources: 'Sources', kinds: 'Sources by kind', fullText: 'Sources read in full text',
-    years: 'Oldest and newest source', topSource: 'Most cited source', topCard: 'Card with the most sources', venues: 'Publishers', topVenues: 'Publishers with the most sources',
+    checking: 'Fact-checking', checked: 'Fact-checked cards', confirmed: 'Confirmed as written', corrected: 'Corrected', toCheck: 'To be fact-checked', tested: 'Auto software check', unchecked: 'Not reviewed yet (no label)', noSource: 'No check needed', advice: 'Cards by warning', noAdvice: 'none needed', adviceUnknown: 'not looked at yet', facts: 'Verbatim facts', assessed: 'assessed',
+    citations: 'Citations', stances: { supports: 'support the card', nuances: 'nuance it', contradicts: 'contradict it' }, quotes: 'Quotes', sources: 'Sources', kinds: 'Sources by kind', fullText: 'Sources read in full text', subjects: 'Sources by what they study',
+    years: 'Oldest and newest source', shared: 'Sources cited by several cards', topSource: 'Most cited source', topCard: 'Card with the most sources', venues: 'Publishers', topVenues: 'Publishers with the most sources',
     site: 'The site', pages: 'Pages', files: 'Files', size: 'Total size', byType: 'Size by type of file', index: 'Search index', largestDeck: 'Largest deck, as a file', database: 'Database it is made from',
     hours: 'h', minutes: 'min', cited: 'citations',
   },
@@ -33,9 +33,9 @@ const TEXT = {
     perCard: 'Mots par carte, en moyenne', maths: 'Avec des maths', noExplanation: 'Sans explication', longest: 'Carte la plus longue', updated: 'Modifiées depuis leur rédaction', edited: 'Carte la plus modifiée', version: 'version',
     media: 'Images et scènes 3D', images: 'Images', slots: { question: 'sous une question', answer: 'sous une réponse', explanation: 'sous une explication' }, animated: 'Images animées',
     imageSize: 'Taille des images', largestImage: 'Plus grande image', scenes: 'Scènes 3D', sceneSize: 'Taille des scènes 3D',
-    checking: 'Vérification', checked: 'Cartes vérifiées', confirmed: 'Confirmées telles quelles', corrected: 'Corrigées', toCheck: 'À vérifier', noSource: 'Sans besoin de source', facts: 'Faits tels quels', assessed: 'évalués',
-    citations: 'Citations', stances: { supports: 'confirment la carte', nuances: 'la nuancent', contradicts: 'la contredisent' }, quotes: 'Extraits', sources: 'Sources', kinds: 'Sources par type', fullText: 'Sources lues en texte intégral',
-    years: 'Source la plus ancienne et la plus récente', topSource: 'Source la plus citée', topCard: 'Carte avec le plus de sources', venues: 'Éditeurs', topVenues: 'Éditeurs avec le plus de sources',
+    checking: 'Vérification', checked: 'Cartes vérifiées', confirmed: 'Confirmées telles quelles', corrected: 'Corrigées', toCheck: 'À vérifier', tested: 'Vérification logicielle automatique', unchecked: 'Pas encore examinées (sans étiquette)', noSource: 'Sans besoin de vérification', advice: 'Cartes par avertissement', noAdvice: 'aucun nécessaire', adviceUnknown: 'pas encore examinées', facts: 'Faits tels quels', assessed: 'évalués',
+    citations: 'Citations', stances: { supports: 'confirment la carte', nuances: 'la nuancent', contradicts: 'la contredisent' }, quotes: 'Extraits', sources: 'Sources', kinds: 'Sources par type', fullText: 'Sources lues en texte intégral', subjects: 'Sources par sujet d’étude',
+    years: 'Source la plus ancienne et la plus récente', shared: 'Sources citées par plusieurs cartes', topSource: 'Source la plus citée', topCard: 'Carte avec le plus de sources', venues: 'Éditeurs', topVenues: 'Éditeurs avec le plus de sources',
     site: 'Le site', pages: 'Pages', files: 'Fichiers', size: 'Taille totale', byType: 'Taille par type de fichier', index: 'Index de recherche', largestDeck: 'Plus grand paquet, en fichier', database: 'Base de données d’origine',
     hours: 'h', minutes: 'min', cited: 'citations',
   },
@@ -62,9 +62,9 @@ function filesOf(dir) {
 
 /**
  * The body of the page. `nodes`: the nodes exported, by id (getNode); `sources`: those cited, with their
- * cards; `isChecked`, `needsCheck`: the state of a card, as the site labels it; `sourceKinds`: their names.
+ * cards; `isChecked`, `needsCheck`, `stateOf`: the state of a card, as the site labels it; `sourceKinds`: their names.
  */
-export function statsBody(fc, { lang, date, nodes, sources, href, dir, esc, isChecked, needsCheck, sourceKinds }) {
+export function statsBody(fc, { lang, date, nodes, sources, href, dir, esc, isChecked, needsCheck, stateOf, isTested, sourceKinds, subjects, notClassified }) {
   const T = statsText(lang);
   const num = (n, digits = 0) => n.toLocaleString(lang, { maximumFractionDigits: digits });
   const size = (n) => (n < 1e6 ? `${num(n / 1000, 1)} kB` : `${num(n / 1e6, 1)} MB`);
@@ -143,12 +143,17 @@ export function statsBody(fc, { lang, date, nodes, sources, href, dir, esc, isCh
     checked.length && [T.confirmed, num(checked.filter((c) => c.fact_check.verdict === 'confirmed').length)],
     checked.length && [T.corrected, num(checked.filter((c) => c.fact_check.verdict === 'corrected').length)],
     [T.toCheck, share(cards.filter(needsCheck).length, cards.length)],
+    [T.tested, share(cards.filter(isTested).length, cards.length)],
+    [T.unchecked, share(cards.filter((c) => !stateOf(c) && !isTested(c)).length, cards.length)],
     [T.noSource, num(cards.filter((c) => c.no_source).length)],
+    [T.advice, some(tally(cards.flatMap((c) => (c.advice ? (c.advice.length ? c.advice : [T.noAdvice]) : [T.adviceUnknown])), (k) => k))],
     facts.size && [T.facts, `${num(facts.size)} (${num([...facts.values()].filter((f) => f.assessment).length)} ${T.assessed})`],
     ...(sources.length ? [
       [T.citations, `${num(cites.length)}: ${some(tally(cites, (c) => c.stance), (s) => T.stances[s])}`],
       [T.quotes, num(sum(cites, (c) => c.quotes?.length ?? 0))],
       [T.sources, num(sources.length)], [T.kinds, some(tally(sources, (s) => s.kind), (k) => sourceKinds[k] ?? k)],
+      [T.shared, share(sources.filter((s) => s.cards.length > 1).length, sources.length)],
+      [T.subjects, some(tally(sources, (s) => (s.subjects ? s.subjects.map((x) => subjects[x]).join(' + ') : notClassified)))],
       [T.fullText, share(sources.filter((s) => s.access === 'full_text').length, sources.length)],
       years.length && [T.years, `${sourceLink(years[0])} (${years[0].year}); ${sourceLink(years.at(-1))} (${years.at(-1).year})`],
       [T.topSource, `${sourceLink(top)} (${num(cited(top))} ${T.cited})`],

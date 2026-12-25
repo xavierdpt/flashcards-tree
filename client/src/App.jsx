@@ -213,6 +213,10 @@ function Cite({ src }) {
   );
 }
 
+/** What a source studies, once someone looked. */
+const SUBJECT_LABEL = { humans: 'humans', animals: 'animals', lab: 'lab', none: 'other subject', synthesis: 'summary of studies' };
+const Subjects = ({ subjects }) => (subjects ? <span className="subjects">{subjects.map((s) => SUBJECT_LABEL[s]).join(' + ')}</span> : null);
+
 const Stance = ({ stance }) => <span className={`stance stance-${stance}`}>{STANCE_LABEL[stance] ?? stance}</span>;
 
 /** The quotes of a citation: the start and the end of the passages to look for in the source. */
@@ -239,7 +243,7 @@ function CardReferences({ citations, onSource }) {
       <ul>
         {citations.map((r) => (
           <li key={r.source_id}>
-            <Stance stance={r.stance} /> <Cite src={r} />{' '}
+            <Stance stance={r.stance} /> <Cite src={r} /> <Subjects subjects={r.subjects} />{' '}
             <button className="link small" title="All the cards citing this source" onClick={() => onSource(r.source_id)}>source {r.source_id} ↗</button>
             <Md className="justification" text={r.justification} />
             {r.locator && <span className="muted small locator">{r.locator}</span>}
@@ -253,10 +257,15 @@ function CardReferences({ citations, onSource }) {
 
 /** Fact-checking state of a card, for its header line. */
 function factCheckLabel(card) {
+  const s = card.software_check;
+  const a = card.advice?.length ? ` · not ${card.advice.join(', ')} advice` : '';
+  return a + (s ? ` · auto software check${s.stale ? ' (changed since)' : ''}` : '') + sourceCheckLabel(card);
+}
+function sourceCheckLabel(card) {
   if (card.fact_check) return ` · ${card.fact_check.verdict}${card.fact_check.stale ? ' (changed since)' : ''}`;
   if (card.citations?.length) return ` · fact check in progress${card.to_check ? ' (to be fact-checked)' : ''}`;
   if (card.to_check) return ' · to be fact-checked';
-  if (card.no_source) return ' · no source needed';
+  if (card.no_source) return ' · no check needed';
   return '';
 }
 
@@ -286,7 +295,7 @@ function ReferencesView({ focus, onSelect }) {
       <ol className="sources">
         {sources.map((s) => (
           <li key={s.id} id={`source-${s.id}`} className={`card source${String(focus) === String(s.id) ? ' focus' : ''}`}>
-            <div><Cite src={s} /> <span className="muted small">source {s.id}{s.kind !== 'other' ? ` · ${s.kind}` : ''}{s.doi ? ` · doi ${s.doi}` : ''}{ACCESS_LABEL[s.access] ? ` · ${ACCESS_LABEL[s.access]}${s.access_checked ? `, checked ${s.access_checked}` : ''}` : ''}</span></div>
+            <div><Cite src={s} /> {s.subjects ? <Subjects subjects={s.subjects} /> : <span className="subjects unclassified">not classified yet</span>} <span className="muted small">source {s.id}{s.kind !== 'other' ? ` · ${s.kind}` : ''}{s.doi ? ` · doi ${s.doi}` : ''}{ACCESS_LABEL[s.access] ? ` · ${ACCESS_LABEL[s.access]}${s.access_checked ? `, checked ${s.access_checked}` : ''}` : ''}</span></div>
             {s.authors && <div className="muted small">{s.authors}</div>}
             {s.note && <div className="muted small">{s.note}</div>}
             {s.cards.length === 0 ? <p className="muted small">cited by no card</p> : (

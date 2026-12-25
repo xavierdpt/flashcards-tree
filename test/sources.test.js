@@ -160,7 +160,7 @@ test('ops: the tools validate their input and run', async () => {
   assert.equal(s.kind, 'guideline');
   assert.equal(await acode(runOp(fc, 'add_source', { title: 'X', url: 'https://x', kind: 'blog' })), 'INVALID_INPUT');
   await runOp(fc, 'cite', { card_id: ids[0], source_id: s.id, stance: 'supports', justification: 'states it' });
-  await runOp(fc, 'record_fact_check', { card_id: ids[0], verdict: 'confirmed', summary: 'both ways', reason: 'r' });
+  await runOp(fc, 'record_fact_check', { card_id: ids[0], verdict: 'confirmed', summary: 'both ways', reason: 'r', advice: [] });
   await runOp(fc, 'mark_no_source', { ids: [ids[1]], reason: 'vocabulary' });
   const c = await runOp(fc, 'source_candidates', { count: 10 });
   assert.equal(c.cards.length, 2);
@@ -269,14 +269,14 @@ test('"to be fact-checked" marks: exclusive with "no source" and verdicts, drawn
   assert.equal(code(() => fc.markToCheck([9999])), 'NOT_FOUND');
 });
 
-test('site: cards to be fact-checked, or edited since their check, are flagged and counted', () => {
+test('site: the cards fact-checked, to be, or needing no check say so, and each deck counts them; the others say nothing', () => {
   const { fc, deck, ids, src } = setup();
   const s = src();
   const out = () => {
     const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fc-check-')), 'site');
     exportSite(fc, dir);
     return {
-      flags: JSON.parse(fs.readFileSync(path.join(dir, 'data', 'decks', `${deck}.json`), 'utf8')).cards.map((c) => c.to_check),
+      flags: JSON.parse(fs.readFileSync(path.join(dir, 'data', 'decks', `${deck}.json`), 'utf8')).cards.map((c) => c.state),
       page: fs.readFileSync(path.join(dir, `${deck}-deck.html`), 'utf8'),
       search: fs.readFileSync(path.join(dir, 'search.html'), 'utf8'),
       checked: JSON.parse(fs.readFileSync(path.join(dir, 'data', 'search.json'), 'utf8')).cards.filter((c) => c.checked).map((c) => c.id),
@@ -288,14 +288,17 @@ test('site: cards to be fact-checked, or edited since their check, are flagged a
   let r = out();
   assert.deepEqual(r.checked, [ids[1]]); // the "Fact-checked only" filter of the search
   assert.match(r.search, /data-filter="checked"> Fact-checked only/);
-  assert.deepEqual(r.flags, [undefined, undefined, undefined, undefined]);
-  assert.doesNotMatch(r.page, /to-check/);
+  assert.deepEqual(r.flags, [undefined, 'checked', undefined, undefined]);
+  assert.match(r.page, /Fact-checked<\/span> 1<\/span><\/p>/);
   fc.markToCheck([ids[0]]);
+  fc.markNoSource([ids[2]], 'definition');
   fc.updateCard(ids[1], { short_answer: 'changed' }, { reason: 'r' });
   r = out();
-  assert.deepEqual(r.flags, [true, true, undefined, undefined]);
+  assert.deepEqual(r.flags, ['to_check', 'to_check', 'no_check', undefined]);
   assert.deepEqual(r.checked, []);
-  assert.match(r.page, /To be fact-checked<\/span> 2 \/ 4 cards/);
+  assert.match(r.page, /To be fact-checked<\/span> 2</);
+  fc.cite({ cardId: ids[3], sourceId: s, stance: 'supports', justification: 'x' }); // a check under way
+  assert.equal(out().flags[3], 'to_check');
 });
 
 test('cards can be marked "to be fact-checked" as they are created', async () => {

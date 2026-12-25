@@ -24,7 +24,7 @@ The first check had removed something true. Only reading further could show it.
 
 ## Checking cards against each other
 
-{{shared_sources}} of the {{sources}} sources are cited by more than one card. This ties the cards together:
+A source can be cited by several cards. This ties them together:
 
 - **A source read for one card can correct others.** When a source is read in full for the first time, all the cards that cite it are
   compared with it, not only the one being checked.
@@ -40,9 +40,8 @@ incomplete or too sure of itself, that card is corrected on the spot, and its so
 
 ## Starting from the texts
 
-The checks above start from a card and look for texts. The reverse is starting too: taking the complete texts collected so far one by
-one, reading each from start to end, and looking at what it says about every card it touches. This finds what nobody thought of
-searching for. It has only just begun.
+The checks above start from a card and look for texts. It is also done the other way round: a complete text already collected is read from start
+to end, and what it says is compared with every card it concerns. This finds what nobody thought of searching for.
 
 ## Keeping a record
 

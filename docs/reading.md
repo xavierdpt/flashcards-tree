@@ -35,6 +35,7 @@ The filters can be combined, and work without any word:
 |---|---|
 | With image or 3D scene only | that are illustrated |
 | Fact-checked only | that were [checked](checking.md), and not changed since |
+| Auto software check only | whose [code was run](checking.md#software-music-and-crafts), and not changed since |
 | Bookmarked | of your current bookmark folder |
 | Disagreed | that you disagree with |
 | Updated since I disagreed | that changed after you disagreed: worth another look |

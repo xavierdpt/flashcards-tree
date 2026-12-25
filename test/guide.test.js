@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { FlashcardsTree } from '../server/db.js';
 import { exportSite } from '../server/export.js';
-import { GUIDE_PAGES, guideNumbers, guidePages, MEDICAL_ROOT } from '../server/guide.js';
+import { GUIDE_PAGES, guidePages, MEDICAL_ROOT } from '../server/guide.js';
 
 const code = (fn) => { try { fn(); } catch (e) { return e.code || e.message; } return 'no error'; };
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fc-guide-'));
@@ -39,25 +39,23 @@ test('guide: every file of docs/ is in the guide, and every link of the site to 
   }
 });
 
-test('guide: numbers are filled in; an unknown number, page or section, or a page without a summary, is refused', () => {
+test('guide: links between pages; an unknown page or section, or a page without a summary, is refused', () => {
   const dir = tmp();
   const page = (name, text) => fs.writeFileSync(path.join(dir, `${name}.md`), `# ${name} & co\n\n> About\n> ${name}.\n\n${text}\n`);
-  const make = () => guidePages({ cards: '1,200' }, (s) => s.replace(/&/g, '&amp;'), { cardHref: (id) => (id === 3 ? 'd.html#card-3' : null), dir, sections: { S: ['a', 'b'] } });
-  page('a', '{{cards}} cards, [see](b.md#the-end)');
+  const make = () => guidePages((s) => s.replace(/&/g, '&amp;'), { cardHref: (id) => (id === 3 ? 'd.html#card-3' : null), dir, sections: { S: ['a', 'b'] } });
+  page('a', 'Cards, [see](b.md#the-end)');
   page('b', '## The "end"?\n\n[one](card:3), [two](card:4)');
   const [list, a, b] = make();
   assert.match(list.body, /<a href="guide-a.html">a &amp; co<\/a><br><span class="muted">About a\.<\/span>/);
-  assert.match(a.body, /1,200 cards, <a href="guide-b.html#the-end">see/);
+  assert.match(a.body, /Cards, <a href="guide-b.html#the-end">see/);
   assert.match(b.body, /<h2 id="the-end">/);
   assert.match(b.body, /<a href="d.html#card-3">one<\/a>, two/);
-  for (const text of ['{{nothing}}', '[x](c.md)', '[x](b.md#nowhere)']) {
+  for (const text of ['[x](c.md)', '[x](b.md#nowhere)']) {
     page('a', text);
     assert.equal(code(make), 'INVALID_GUIDE', text);
   }
   fs.writeFileSync(path.join(dir, 'a.md'), '# Title\n\nText\n');
   assert.equal(code(make), 'INVALID_GUIDE');
-  const n = guideNumbers({ cards: [{ ok: 1 }, {}, {}], sources: [], isChecked: (c) => c.ok, needsCheck: () => false });
-  assert.deepEqual([n.checked, n.checked_percent, n.full_text_percent], ['1', '33 %', '0 %']);
 });
 
 test('medical warning: on the pages of the health category only', () => {

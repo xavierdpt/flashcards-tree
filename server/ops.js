@@ -14,8 +14,9 @@ import { exportSite } from './export.js';
 import {
   addFulltext, collectFulltexts, findFulltexts, FULLTEXT_OUTCOMES, FULLTEXT_STATUSES, fulltextCandidates, recordFulltext, resetFulltexts,
 } from './fulltexts.js';
-import { MAX_CARD_QUOTES, MAX_FULLTEXT_NOTE, MAX_LOG_REASON, MAX_QUOTE, QUOTE_ORIGINS } from './limits.js';
+import { MAX_CARD_QUOTES, MAX_CHECK_ENVIRONMENT, MAX_CHECK_OUTPUT, MAX_CHECK_PROGRAM, MAX_FULLTEXT_NOTE, MAX_LOG_REASON, MAX_QUOTE, QUOTE_ORIGINS } from './limits.js';
 import { setQuotes } from './quotes.js';
+import { SUBJECTS } from '../shared/evidence.js';
 import { LOG_KINDS, readLog } from './check-log.js';
 
 const id = z.number().int().positive();
@@ -45,6 +46,10 @@ function refuseIfDumped(fc, ids, what) {
 }
 
 const deckOfCards = (fc, ids) => [...new Set(ids.map((c) => fc._card(c).deck_id))];
+
+const subjectsField = z.array(z.enum(SUBJECTS)).min(1).nullable().describe('what the document studies (references.md, "What a source studies"): ' +
+  'any of humans, animals, lab for the study it reports; or alone: "none" (looked at: it studies none of them), "synthesis" (it runs no ' +
+  'study of its own: review, meta-analysis, guideline, reference page); null: not looked at yet');
 
 /** The reason of a change that the log of the fact-checking records. */
 const logReason = (when) => z.string().max(MAX_LOG_REASON).optional()
@@ -192,7 +197,7 @@ export const ops = {
       'handwritten question_text is kept when the question changes: update it too. To change several ' +
       'cards, use an editing session.',
     input: { id, question: z.string().optional(), question_text: questionText, short_answer: z.string().optional(), explanation: z.string().optional(),
-      reason: logReason('when the card is fact-checked') },
+      reason: logReason('when the card is fact-checked, or its software was checked') },
     run: (fc, a) => {
       refuseIfDumped(fc, deckOfCards(fc, [a.id]), 'changing its cards');
       return fc.updateCard(a.id, { question: a.question, question_text: a.question_text, short_answer: a.short_answer, explanation: a.explanation },
@@ -397,6 +402,7 @@ export const ops = {
       note: z.string().max(MAX_SOURCE_NOTE).default(''),
       access: z.enum(SOURCE_ACCESS).optional().describe(`${ACCESS_HELP} (the default)`),
       access_checked: z.string().nullable().optional().describe('day the access was last checked, YYYY-MM-DD; today when only access is given'),
+      subjects: subjectsField.optional(),
     },
     run: (fc, a) => fc.addSource(a),
   },
@@ -416,6 +422,7 @@ export const ops = {
       note: z.string().max(MAX_SOURCE_NOTE).optional(),
       access: z.enum(SOURCE_ACCESS).optional().describe(ACCESS_HELP),
       access_checked: z.string().nullable().optional().describe('day the access was last checked, YYYY-MM-DD; today when only access is given'),
+      subjects: subjectsField.optional(),
     },
     run: (fc, { id: sid, ...fields }) => fc.updateSource(sid, fields),
   },
@@ -425,15 +432,24 @@ export const ops = {
       'ignored); without query, list every source. Each comes with its number of citations, and with ' +
       'include_cards the cards citing it (stance, justification, deck path). access keeps only the sources with one of ' +
       'these accesses: ["abstract_untried", "unknown"] gives those to check again for a full text (references.md). root_ids ' +
-      'keeps only the sources cited in these subtrees.',
+      'keeps only the sources cited in these subtrees; no_subjects only those whose subjects were not looked at yet.',
     input: {
       query: z.string().default(''),
       limit: z.number().int().min(1).max(5000).default(50),
       include_cards: z.boolean().default(false),
       access: z.array(z.enum(SOURCE_ACCESS)).min(1).optional(),
       root_ids: z.array(id).min(1).optional(),
+      no_subjects: z.boolean().default(false),
     },
-    run: (fc, a) => fc.findSources(a.query ?? '', a.limit ?? 50, { includeCards: a.include_cards ?? false, access: a.access ?? null, rootIds: a.root_ids ?? null }),
+    run: (fc, a) => fc.findSources(a.query ?? '', a.limit ?? 50, { includeCards: a.include_cards ?? false, access: a.access ?? null, rootIds: a.root_ids ?? null, noSubjects: a.no_subjects ?? false }),
+  },
+
+  set_subjects: {
+    write: true,
+    description: 'Record what several sources study, at once, after looking at each of them (at least its abstract). Returns how many ' +
+      'sources are left to look at.',
+    input: { sources: z.array(z.object({ ids: z.array(id).min(1), subjects: subjectsField })).min(1) },
+    run: (fc, a) => fc.setSubjects(a.sources),
   },
 
   get_source: {
@@ -531,14 +547,15 @@ export const ops = {
     description: 'Record the verdict of a card\'s fact check, once its sources are cited: confirmed (the card ' +
       'stands as written) or corrected (the card was rewritten to match the evidence). Needs at least one ' +
       'supporting or nuancing citation. The summary lists the searches run, for and against. Recording again ' +
-      'replaces the verdict and records the card\'s current text.',
+      'replaces the verdict and records the card\'s current text. Returns `missing`: what a complete check still needs.',
     input: {
       card_id: id,
       verdict: z.enum(VERDICTS),
       summary: z.string().min(1).max(MAX_FACT_CHECK_SUMMARY),
       reason: z.string().min(1).max(MAX_LOG_REASON).describe('published in the log: in one or two sentences for a reader, what was wrong and what the card says now, or what confirms it'),
+      advice: z.array(z.string()).describe('the kinds of advice a reader could take the card for (list_advice), whose warnings it then shows; [] when none is needed'),
     },
-    run: (fc, a) => fc.recordFactCheck({ cardId: a.card_id, verdict: a.verdict, summary: a.summary, reason: a.reason }),
+    run: (fc, a) => fc.recordFactCheck({ cardId: a.card_id, verdict: a.verdict, summary: a.summary, reason: a.reason, advice: a.advice }),
   },
 
   reset_fact_check: {
@@ -546,6 +563,70 @@ export const ops = {
     description: 'Drop the fact-check verdicts of cards (their citations stay): they are marked "to be fact-checked" and become candidates again.',
     input: { ids: z.array(id).min(1).describe('card ids'), reason: z.string().min(1).max(MAX_LOG_REASON).describe('why the check no longer holds; published in the log') },
     run: (fc, a) => fc.resetFactCheck(a.ids, { reason: a.reason }),
+  },
+
+  list_advice: {
+    description: 'The kinds of warnings a card can have ("this is not medical advice"...), with their texts by language and their number of cards (references.md, "Warnings").',
+    input: {},
+    run: (fc) => fc.listAdvice(),
+  },
+
+  define_advice: {
+    write: true,
+    description: 'Add a kind of warning, or change its texts. Look at list_advice first: reuse a kind that suits.',
+    input: {
+      code: z.string().describe('lowercase kebab-case, e.g. "medical"'),
+      texts: z.record(z.string(), z.string()).describe('{language: text}, "en" required, at most 300 characters each: what the card is not, and whom to ask'),
+    },
+    run: (fc, a) => fc.defineAdvice(a.code, a.texts),
+  },
+
+  set_advice: {
+    write: true,
+    description: 'Set the warnings shown on cards: for each one, the kinds of advice a reader could take it for. [] when you looked and none is needed; ' +
+      'null when nobody looked yet.',
+    input: { ids: z.array(id).min(1), advice: z.array(z.string()).nullable() },
+    run: (fc, a) => fc.setAdvice(a.ids, a.advice),
+  },
+
+  fact_check_gaps: {
+    description: 'Fact-checked cards that lack some of the data recorded with a check: their warnings (advice), quotes, or what their sources study. Counts, and some of ' +
+      'them at random with what each lacks. To be completed when a card is checked again (references.md, "What a complete check records").',
+    input: { root_ids: z.array(id).min(1).optional(), count: z.number().int().min(1).max(50).default(5) },
+    run: (fc, a) => fc.factCheckGaps({ rootIds: a.root_ids ?? null, count: a.count ?? 5 }),
+  },
+
+  software_candidates: {
+    description: 'Draw random cards of the subtrees given whose code was not run yet, or not since they changed (software_checks.md), and count those left.',
+    input: { root_ids: z.array(id).min(1), count: z.number().int().min(1).max(50).default(10) },
+    run: (fc, a) => fc.softwareCandidates(a.root_ids, a.count ?? 10),
+  },
+
+  record_software_check: {
+    write: true,
+    description: 'Record that the code or the commands of a card were really run, in the container, and what they gave (software_checks.md). ' +
+      'Never without having run them. The program and its output are published. When the run shows that the card is wrong, give the fields to correct: ' +
+      'they are changed at the same time. The label goes when the card changes later.',
+    input: {
+      card_id: id,
+      environment: z.string().min(1).max(MAX_CHECK_ENVIRONMENT).describe('what it was run on, with versions: "Node.js 26.15.1, Linux"'),
+      program: z.string().min(1).max(MAX_CHECK_PROGRAM).describe('exactly what was run, complete enough to be run again'),
+      output: z.string().min(1).max(MAX_CHECK_OUTPUT).describe('exactly what it gave; cut long outputs with "[...]"'),
+      reason: z.string().min(1).max(MAX_LOG_REASON).describe('published in the log: in one or two sentences, which claim of the card was tested and what the run showed'),
+      question: z.string().optional(), short_answer: z.string().optional(), explanation: z.string().optional(),
+    },
+    run: (fc, a) => {
+      const fix = { question: a.question, short_answer: a.short_answer, explanation: a.explanation };
+      if (Object.values(fix).some((x) => x !== undefined)) refuseIfDumped(fc, deckOfCards(fc, [a.card_id]), 'changing its cards');
+      return fc.recordSoftwareCheck({ cardId: a.card_id, environment: a.environment, program: a.program, output: a.output, reason: a.reason, fix });
+    },
+  },
+
+  reset_software_check: {
+    write: true,
+    description: 'Forget the automatic software checks of cards: their label goes.',
+    input: { ids: z.array(id).min(1).describe('card ids'), reason: z.string().min(1).max(MAX_LOG_REASON).describe('why the check no longer holds; published in the log') },
+    run: (fc, a) => fc.resetSoftwareCheck(a.ids, { reason: a.reason }),
   },
 
   check_log: {

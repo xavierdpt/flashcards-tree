@@ -34,7 +34,7 @@
     return {
       nodes: nodes,
       cards: data.cards.map(function (c) {
-        return { id: c.id, deck: c.deck, question: c.question, image: !!c.image, scene: !!c.scene, checked: !!c.checked, version: c.version || 1, text: normalize(c.text != null ? c.text : toText(c.question)) };
+        return { id: c.id, deck: c.deck, question: c.question, image: !!c.image, scene: !!c.scene, checked: !!c.checked, tested: !!c.tested, version: c.version || 1, text: normalize(c.text != null ? c.text : toText(c.question)) };
       }),
     };
   }
@@ -48,13 +48,14 @@
 
   /** The cards under node `scope` with every word of `query`, in tree order;
    *  `only`, when given, is the list of card ids to look in (the bookmarks, the disagreements). */
-  function search(index, query, scope, mediaOnly, only, checkedOnly) {
+  function search(index, query, scope, mediaOnly, only, checkedOnly, testedOnly) {
     var words = normalize(query).split(/\s+/).filter(Boolean);
     var inScope = {};
     return index.cards.filter(function (c) {
       if (only && only.indexOf(c.id) < 0) return false;
       if (mediaOnly && !c.image && !c.scene) return false;
       if (checkedOnly && !c.checked) return false;
+      if (testedOnly && !c.tested) return false;
       if (!(c.deck in inScope)) inScope[c.deck] = pathOf(index, c.deck).some(function (n) { return n.id === scope; });
       return inScope[c.deck] && words.every(function (w) { return c.text.indexOf(w) >= 0; });
     });
@@ -246,7 +247,7 @@
 
     function show() {
       remember();
-      var found = search(index, input.value, scope, filters.media.checked, markedIds(), filters.checked.checked);
+      var found = search(index, input.value, scope, filters.media.checked, markedIds(), filters.checked.checked, filters.tested.checked);
       var shown = 0;
       status.textContent = found.length ? found.length + ' ' + (found.length === 1 ? L.card : L.cards) : L.searchNone;
       results.textContent = '';
