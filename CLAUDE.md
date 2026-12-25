@@ -24,6 +24,45 @@ instead of letting decks and categories grow wide. The tree also grows **upward*
 than an existing subtree, of which the subtree is one case, gets a new parent above it (see "Generalizing a subtree"). The user decides what content goes in; **you decide how the
 tree is shaped** to hold it (see "Shaping the tree").
 
+## Top priority: writing the decks planned in `sttm/`
+
+We are adding about 190 decks (around 1,900 cards) on the thyroid and the subjects around it, in 30 batches. Each batch
+reshapes one small area of the tree, then writes the decks that go there. **When the user asks to continue without
+saying what, continue this.**
+
+**Where to look** (all in `sttm/`, a private git submodule):
+
+| file | what it is for |
+|---|---|
+| **`batches_4.md`** | **start here**: the state of the work, the principles of the tree, the steps of a batch, and the decks of each batch |
+| `facts_by_deck_4.md` | the facts to use in each deck, with the angle (qualifier) to take when several decks share a fact |
+| `target_category_tree.md` | the existing decks related to each new one ("see also"), and the later steps |
+| `terms_4.md` | the numbered list of the decks (`#n`) and what each covers |
+| `sttm_4_terms_and_facts.md`, `sttm_errata.md` | the facts with their codes (`F4-nnn`), and the errors and dubious passages of the text |
+
+**Where we are**: read "Where we are" at the top of `batches_4.md`, then the status table under "Overview". A batch *in
+progress* is resumed before a new one starts: its progress list says which decks are written. If the file and the
+tree disagree, the tree is right (`fc_get_node`, `fc_get_tree`): correct the file.
+
+**What to do next**: the first batch *to do* in the table, following "Steps of a batch". Do one batch at a time, then
+report and wait for the user.
+
+**Tracking**: update `batches_4.md` as the work goes, not only at the end: the status when a batch starts and ends, each
+reshaping done and each deck written (with its id) in the progress list, and "Where we are".
+
+**Rules specific to this work**:
+
+- The text is only a seed of information: never name, mention or quote the book in the cards, the descriptions or
+  the tags. The site is public.
+- Facts added from general knowledge focus on the thyroid, ME/CFS or the adrenal glands where possible, in addition to
+  some general information on the subject of the deck.
+- **Nothing is fact-checked until all the batches are written.** Cards from doubtful facts are therefore written too,
+  as an exception to "Stick to what is asked for": they don't state the fact as established, and they have a `to_check`.
+- Committing: commit and push inside `sttm/` first, then commit the main project, which records the new commit of the
+  submodule.
+
+Remove this section when all the batches are done and the later steps of `target_category_tree.md` are settled.
+
 ## Rules of the tree
 
 All rules are enforced by the database, so the tools cannot bypass them. **Never write to the
@@ -178,11 +217,11 @@ read so far are drawn one by one with `fc_fulltext_candidates`, analysed, and re
 `fc_record_fulltext`; `fc_collect_fulltexts` adds those collected since. See "Analysing the collected
 full texts" in `references.md`.
 
-**Top priority: find and collect the missing full texts.** Many stored sources were read only as
+**On hold until the batches of `sttm/` are written (see "Top priority" above): find and collect the missing full texts.** Many stored sources were read only as
 abstracts although a full text exists. We are sorting them, fetching the texts that can be found and
 adding them to the pool of full texts. The status, the lists of sources left, what the signs of a full
 text are worth and the loose ends are in **`sorting.md`**: read it before continuing, and update it
-after each source settled. When the user asks to continue without saying what, continue this.
+after each source settled. Continue this only when the user asks for it.
 **Next in `sorting.md`: group B** (A and C are finished), one source at a time.
 **During this task, don't analyse the texts: that comes later.** One exception: when a source goes from
 abstract only to full text, look in the text for the passages behind the cards that cite it, and if

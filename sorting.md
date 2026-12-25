@@ -220,7 +220,7 @@ be easy. List them with `fc_find_sources` and `access`.
   summaries of `thyroid.org` (399, 403, 408), and an article under the wrong source (312). Add each text found with
   `fc_add_fulltext`.
 - **Analysis comes later**, except for fixing at once the cards and citations that a newly found full text
-  shows to be wrong or incomplete (`CLAUDE.md`, "Top priority").
+  shows to be wrong or incomplete (`CLAUDE.md`, "Bibliographic references and fact-checking").
 - Before the analysis starts, decide what it involves and write it in `references.md`. What was done for
   286: read it whole, check every card that cites it, and put back claims removed only because the
   abstract did not mention them.
