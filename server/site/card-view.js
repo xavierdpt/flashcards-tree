@@ -8,7 +8,7 @@
 //     on the enlarged image zooms it further (scroll or drag to move around), a click beside it,
 //     the close button or Escape closes it (see zoom() below);
 //   - the references of the card (references.md), when it has some, close the explanation: a
-//     folded list of the sources with their stance and justification, each linking to the source
+//     folded list of the sources with their stance, justification and quotes, each linking to the source
 //     and to its entry on references.html;
 //   - the verbatim facts of the card (CLAUDE.md, "Verbatim facts") come after the explanation, each
 //     with the number of its source, whose name is not disclosed: they stay as the source states them, whatever fact-checking changes above;
@@ -146,6 +146,29 @@
     });
   }
 
+  /** The quotes of a citation: where to look in the source, by the start and the end of the passages. */
+  function quotes(parent, list, L) {
+    if (!list || !list.length) return;
+    var box = el('div', 'quotes');
+    list.forEach(function (x) {
+      var b = el('blockquote');
+      var q = el('q');
+      q.textContent = x.start;
+      if (x.end) {
+        q.appendChild(document.createTextNode(' '));
+        q.appendChild(el('span', 'cut', '[…]'));
+        q.appendChild(document.createTextNode(' ' + x.end));
+      }
+      b.appendChild(q);
+      b.appendChild(document.createTextNode(' '));
+      var from = el('cite');
+      from.textContent = [L.quoteOrigins[x.origin], x.locator, x.end && x.length + ' ' + L.characters].filter(Boolean).join(', ');
+      b.appendChild(from);
+      box.appendChild(b);
+    });
+    parent.appendChild(box);
+  }
+
   function references(parent, refs, L) {
     if (!refs || !refs.length) return;
     var d = el('details', 'references');
@@ -172,6 +195,7 @@
         j.appendChild(loc);
       }
       li.appendChild(j);
+      quotes(li, r.quotes, L);
       ul.appendChild(li);
     });
     d.appendChild(ul);

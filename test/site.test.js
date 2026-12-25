@@ -41,10 +41,10 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   const ids = sample(fc);
   const dir = path.join(tmp('fc-export-'), 'site');
   const r = exportSite(fc, dir, { now: new Date('2026-01-02T00:00:00Z') });
-  assert.deepEqual({ pages: r.pages, decks: r.decks, cards: r.cards }, { pages: 9, decks: 2, cards: 2 });
+  assert.deepEqual({ pages: r.pages, decks: r.decks, cards: r.cards }, { pages: 10, decks: 2, cards: 2 });
   const files = fs.readdirSync(dir).sort();
   assert.deepEqual(files, ['.nojekyll', `${ids.maths}-maths.html`, `${ids.deck}-integrals.html`, `${ids.fr}-francais.html`,
-    `${ids.frDeck}-conjugaison.html`, 'assets', 'data', 'game.html', 'index.html', 'my-cards.html', 'search.html', 'storage.html'].sort());
+    `${ids.frDeck}-conjugaison.html`, 'assets', 'data', 'game.html', 'index.html', 'my-cards.html', 'search.html', 'stats.html', 'storage.html'].sort());
   const deckPage = fs.readFileSync(path.join(dir, `${ids.deck}-integrals.html`), 'utf8');
   assert.match(deckPage, /<html lang="en">/);
   assert.match(deckPage, /<a href="index.html">My flashcards<\/a> › <a href="\d+-maths.html">Maths<\/a>/);
@@ -92,10 +92,17 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   const mine = fs.readFileSync(path.join(dir, 'my-cards.html'), 'utf8');
   for (const f of ['labels.js', 'store.js', 'card-view.js', 'sync.js', 'my-cards.js']) assert.ok(mine.includes(`src="assets/${f}"`) && fs.existsSync(path.join(dir, 'assets', f)), f);
   assert.match(frPage, /href="my-cards.html">Mes cartes<\/a>/);
-  for (const f of ['my-cards.html', 'search.html', 'storage.html']) assert.match(fs.readFileSync(path.join(dir, f), 'utf8'), /<html lang="en">/, f);
+  for (const f of ['my-cards.html', 'search.html', 'stats.html', 'storage.html']) assert.match(fs.readFileSync(path.join(dir, f), 'utf8'), /<html lang="en">/, f);
 
   const index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-  assert.match(index, /Generated on 2026-01-02/);
+  assert.match(index, /Generated on 2026-01-02 · <a href="stats.html">Statistics for nerds<\/a>/);
+  assert.doesNotMatch(frPage, /stats\.html/); // on the main page only
+  const stats = fs.readFileSync(path.join(dir, 'stats.html'), 'utf8');
+  const stat = (name) => new RegExp(`<dt>${name}</dt><dd>(.*?)</dd>`).exec(stats)?.[1];
+  assert.deepEqual(['Decks', 'Cards', 'Pages', 'Decks by language', 'Sources', 'Images'].map(stat), ['2', '2', String(r.pages - 1), 'en (1), fr (1)', undefined, undefined]);
+  const size = fs.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, f)).filter((f) => fs.statSync(f).isFile() && !f.endsWith('stats.html'))
+    .reduce((n, f) => n + fs.statSync(f).size, 0);
+  assert.equal(stat('Total size'), `${(size / 1000).toLocaleString('en', { maximumFractionDigits: 1 })} kB`);
   assert.doesNotMatch(index, /deck.js/);
   for (const f of ['style.css', 'card-view.js', 'deck.js', 'search.js', 'game-logic.js', 'game.js', 'labels.js', 'mathjax-config.js']) {
     assert.ok(fs.existsSync(path.join(dir, 'assets', f)), f);

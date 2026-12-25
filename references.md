@@ -19,6 +19,7 @@ asking first: the rule of CLAUDE.md against web searches does not apply to fact-
 | `sources` | each bibliographic source, stored **once**: url, doi, title, venue (journal or site name), year, authors, kind, note |
 | `venues` | the **type** of each venue (`journal`, `institution`, `reference`, `other`) and the subject **category** of the journals: they group `references.html` (see "Venues") |
 | `card_sources` | a **citation**: card, source, **stance** (`supports`, `nuances`, `contradicts`), **justification**, optional locator (page, table, figure) |
+| `card_quotes` | a **quote** of a citation: the start and the end of a passage of the source, in its own words (see "Quotes") |
 | `card_no_source` | cards judged not to need fact-checking, with a short reason |
 | `card_to_check` | cards judged to need fact-checking and not checked yet, with a short reason: the site labels them "To be fact-checked" |
 | `fulltexts` | each full text collected: its source, and whether it was analysed (see "Analysing the collected full texts") |
@@ -47,7 +48,7 @@ reports it once no card cites it.
    resources included (see "Searching Chinese and Japanese resources").
 5. **Read the sources** you will cite (see "Reading a source"), then record them:
    `fc_find_sources` first (the source may already be stored), else `fc_add_source`; then
-   `fc_cite` on the card, with the stance and the justification. Cite the contradicting sources
+   `fc_cite` on the card, with the stance and the justification, and `fc_quote` for the passages to look for (see "Quotes"). Cite the contradicting sources
    too, not only the supporting ones.
 6. **Decide** (see "Verdicts"): confirm, correct or delete the card. Correct it with
    `fc_update_card`, or an editing session for several cards (CLAUDE.md), following
@@ -483,6 +484,30 @@ shows and why that supports, nuances or contradicts the card: the design and siz
 matter ("meta-analysis of 29 trials, 11,306 participants"), the result, and the link to the
 card's claim. The optional `locator` points to the place (page, table, figure, section).
 
+## Quotes
+
+A citation can have **quotes**: what to look for in the source, for a reader who has its text. A quote is
+the first words of a passage (`start`) and, optionally, its last words (`end`); the site shows `[…]` between them,
+and the **length of the whole passage** in characters, which the tool measures in the text. A quote can so point to a full
+paragraph without giving its content.
+Set them with `fc_quote` right after `fc_cite`, while the text is at hand:
+
+- choose the passage that backs the stance: the sentence with the result, not the background. The start and the end
+  together must be enough to find it, and to see that it is about the claim of the card. The end is the first match after the
+  start (within 5,000 characters): check that the `length` returned is that of the passage meant;
+- in the **words and the language of the source**, never corrected nor translated; no `[…]` in the text itself;
+- at most 255 characters, start and end together, and **3 quotes per card**, all its sources together: keep them for the
+  sources that matter most, the contradicting or nuancing one included;
+- `origin` says whether the passage is in the `abstract` or in the `full_text` (a web page counts as a full text),
+  and `locator` in which section, page or table.
+
+The tool looks for the quote in the collected full text of the source, or in the `file` given (an abstract or a page saved
+in `work/pages/`), and refuses it when it is not there word for word (`QUOTE_NOT_FOUND`). Only spaces, line breaks and
+typographic variants (quotation marks, dashes, words cut at the end of a line) are ignored. `ambiguous` in the
+result means that several passages match: lengthen the start. Setting quotes replaces those of the citation, and raises the
+version of the card, so that the readers who disagreed with it can look closer. Citations made before quotes existed have
+none: add them only when the user asks.
+
 ## Verdicts
 
 Weigh the sources by their kind and quality, not by their number.
@@ -535,7 +560,8 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 | `fc_get_source` | `id`, `include_cards` (required) | the source and its number of citations per stance; with `include_cards: true`, every card citing it; with `false`, nothing of these cards |
 | `fc_delete_source` | `id` | deletes a source no card cites |
 | `fc_cite` | `card_id`, `source_id`, `stance`, `justification`, `locator?` | adds or replaces the citation |
-| `fc_uncite` | `card_id`, `source_id` | removes the citation |
+| `fc_quote` | `card_id`, `source_id`, `quotes[{start, end?, origin, locator?}]`, `file?` | sets the quotes of the citation (`[]` removes them), checked word for word in the source |
+| `fc_uncite` | `card_id`, `source_id` | removes the citation and its quotes |
 | `fc_record_fact_check` | `card_id`, `verdict`, `summary` | records the verdict and the card's text |
 | `fc_reset_fact_check` | `ids[]` | drops verdicts (citations stay), and marks the cards "to be fact-checked" |
 | `fc_read_page` | `url?`, `tab?`, `wait_seconds`=180, `offset`=0, `limit`=20000 | text of a page read in a new tab of the visible browser, its `full_text_links`, `outcome`, `tab` and `tab_open`; without url, the tab given or the one in front |
@@ -553,7 +579,7 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 
 ## Where references are shown
 
-- **Viewer**: under each card's explanation, its references (stance, source, justification), and
+- **Viewer**: under each card's explanation, its references (stance, source, justification, quotes), and
   in the card's header line its state (confirmed, corrected, in progress, no source needed, to be fact-checked). The
   **References** button in the header lists every source with the cards citing it; a card's
   "source ↗" opens that list at its source.

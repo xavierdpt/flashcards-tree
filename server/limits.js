@@ -18,6 +18,9 @@ export const MAX_SOURCE_FIELD = 300;      // venue (journal or site name), autho
 export const MAX_SOURCE_NOTE = 1000;      // free note on a source
 export const MAX_JUSTIFICATION = 1000;    // why a source supports, nuances or contradicts a card
 export const MAX_LOCATOR = 200;           // page, table, figure, section
+export const MAX_QUOTE = 255;             // start and end of a quote, together
+export const MAX_CARD_QUOTES = 3;         // quotes on a card, all its sources together
+export const QUOTE_ORIGINS = ['abstract', 'full_text'];
 export const MAX_FACT_CHECK_SUMMARY = 2000; // how a card was checked (queries on both sides)
 // verbatim facts (CLAUDE.md, "Verbatim facts")
 export const MAX_FACT_TEXT = 1000;

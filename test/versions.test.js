@@ -92,7 +92,7 @@ test('media: added, changed, removed, counted once by syncMedia', () => {
 test('migration: every card at version 1, the present media counted, and opening again writes nothing', () => {
   const { fc, db, dirs, card, version } = setup('old.db');
   fc.updateCard(card, { short_answer: 'B' });
-  for (const t of ['text', 'cite', 'uncite', 'recite', 'fact', 'unfact', 'assess']) fc.db.exec(`DROP TRIGGER cards_version_${t}`);
+  for (const t of ['text', 'cite', 'uncite', 'recite', 'fact', 'unfact', 'assess', 'quote', 'unquote']) fc.db.exec(`DROP TRIGGER cards_version_${t}`);
   fc.db.exec('DROP TABLE card_media; ALTER TABLE cards DROP COLUMN version');
   fc.close();
   fs.writeFileSync(path.join(dirs.imageDir, `${card}.svg`), SVG);

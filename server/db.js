@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
-  MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
+  MAX_FACT_CHECK_SUMMARY, MAX_CARD_QUOTES, MAX_JUSTIFICATION, MAX_QUOTE, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
   MAX_FACT_ASSESSMENT, MAX_FACT_SOURCE, MAX_FACT_TEXT,
 } from './limits.js';
 import { sceneFile, sceneIds, sceneProblems, sceneTitle } from '../shared/scene.js';
@@ -190,6 +190,22 @@ CREATE TABLE IF NOT EXISTS card_sources (
 );
 CREATE INDEX IF NOT EXISTS card_sources_source ON card_sources(source_id);
 
+-- The quotes of a citation (server/quotes.js): the start of a passage of the source and, when it is
+-- not empty, its end, in the words of the source. origin: the text the passage is in.
+CREATE TABLE IF NOT EXISTS card_quotes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  card_id    INTEGER NOT NULL,
+  source_id  INTEGER NOT NULL,
+  start_text TEXT NOT NULL CHECK (length(trim(start_text)) > 0),
+  end_text   TEXT NOT NULL DEFAULT '',
+  length     INTEGER NOT NULL CHECK (length > 0), -- of the whole passage, in characters
+  origin     TEXT NOT NULL CHECK (origin IN ('abstract', 'full_text')),
+  locator    TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (card_id, source_id) REFERENCES card_sources(card_id, source_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS card_quotes_citation ON card_quotes(card_id, source_id);
+
 -- The collected full texts, analysed one by one (server/fulltexts.js). Only what identifies a text is
 -- here: the text itself is in work/fulltexts/<id>.txt, out of git. outcome: null until analysed.
 CREATE TABLE IF NOT EXISTS fulltexts (
@@ -347,6 +363,18 @@ const RULE_TRIGGERS = {
   cards_version_recite: `AFTER UPDATE OF stance, justification, locator ON card_sources
     WHEN NEW.stance <> OLD.stance OR NEW.justification <> OLD.justification OR NEW.locator <> OLD.locator
     BEGIN UPDATE cards SET version = version + 1 WHERE id = NEW.card_id; END`,
+  card_quotes_limits: `BEFORE INSERT ON card_quotes WHEN length(NEW.start_text) + length(NEW.end_text) > ${MAX_QUOTE}
+    OR length(NEW.locator) > ${MAX_LOCATOR}
+    BEGIN SELECT RAISE(ABORT, 'QUOTE_TOO_LARGE: the start and the end of a quote have at most ${MAX_QUOTE} characters together'); END`,
+  card_quotes_max: `BEFORE INSERT ON card_quotes
+    WHEN (SELECT count(*) FROM card_quotes WHERE card_id = NEW.card_id) >= ${MAX_CARD_QUOTES}
+    BEGIN SELECT RAISE(ABORT, 'TOO_MANY_QUOTES: a card has at most ${MAX_CARD_QUOTES} quotes'); END`,
+  card_quotes_fixed: `BEFORE UPDATE ON card_quotes
+    BEGIN SELECT RAISE(ABORT, 'INVALID_QUOTE: a quote is replaced, not changed'); END`,
+  cards_version_quote: `AFTER INSERT ON card_quotes
+    BEGIN UPDATE cards SET version = version + 1 WHERE id = NEW.card_id; END`,
+  cards_version_unquote: `AFTER DELETE ON card_quotes
+    BEGIN UPDATE cards SET version = version + 1 WHERE id = OLD.card_id; END`,
   facts_length: `BEFORE INSERT ON facts WHEN length(NEW.text) > ${MAX_FACT_TEXT}
     BEGIN SELECT RAISE(ABORT, 'FACT_TOO_LARGE: a fact is over its limit'); END`,
   facts_assessment_length: `BEFORE UPDATE OF assessment ON facts WHEN length(NEW.assessment) > ${MAX_FACT_ASSESSMENT}
@@ -869,7 +897,21 @@ export class FlashcardsTree {
     return row;
   }
 
-  /** Citations by card id: [{source_id, stance, justification, locator, url, venue, title, year}]. */
+  /** Quotes by citation, "card id/source id": [{start, end, length, origin, locator}]; of all the cards, or of these. */
+  _quotes(cardIds = null) {
+    const map = new Map();
+    for (const { card_id: c, source_id: s, ...q } of this.db.prepare(`
+      SELECT card_id, source_id, start_text AS start, end_text AS "end", length, origin, locator FROM card_quotes
+      ${cardIds ? 'WHERE card_id IN (SELECT value FROM json_each(?))' : ''} ORDER BY id`)
+      .all(...(cardIds ? [JSON.stringify(cardIds)] : []))) {
+      const key = `${c}/${s}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(q);
+    }
+    return map;
+  }
+
+  /** Citations by card id: [{source_id, stance, justification, locator, quotes?, url, venue, title, year}]. */
   _citations(cardIds = null) {
     const rows = this.db.prepare(`
       SELECT cs.card_id, cs.source_id, cs.stance, cs.justification, cs.locator, s.url, s.venue, s.title, s.year
@@ -878,9 +920,11 @@ export class FlashcardsTree {
       ORDER BY cs.card_id, CASE cs.stance WHEN 'supports' THEN 0 WHEN 'nuances' THEN 1 ELSE 2 END, s.year DESC, s.id`)
       .all(...(cardIds ? [JSON.stringify(cardIds)] : []));
     const map = new Map();
+    const quotes = this._quotes(cardIds);
     for (const { card_id: cid, ...r } of rows) {
       if (!map.has(cid)) map.set(cid, []);
-      map.get(cid).push(r);
+      const q = quotes.get(`${cid}/${r.source_id}`);
+      map.get(cid).push(q ? { ...r, quotes: q } : r);
     }
     return map;
   }
@@ -1231,7 +1275,11 @@ export class FlashcardsTree {
       if (!paths.has(d)) paths.set(d, this.path(d).map((p) => p.title).join(' > '));
       return paths.get(d);
     };
-    return rows.map((r) => ({ ...r, cards: cites.all(r.id).map((c) => ({ ...c, deck: deckPath(c.deck_id) })) }));
+    const quotes = this._quotes();
+    return rows.map((r) => ({ ...r, cards: cites.all(r.id).map((c) => {
+      const q = quotes.get(`${c.card_id}/${r.id}`);
+      return { ...c, ...(q ? { quotes: q } : {}), deck: deckPath(c.deck_id) };
+    }) }));
   }
 
   /** One source and, with `includeCards`, every card that cites it, with the stance and the justification. */
@@ -1241,9 +1289,10 @@ export class FlashcardsTree {
     const cards = this.db.prepare(`
       SELECT c.id AS card_id, c.deck_id, c.question, c.short_answer, cs.stance, cs.justification, cs.locator
       FROM card_sources cs JOIN cards c ON c.id = cs.card_id WHERE cs.source_id = ? ORDER BY c.deck_id, c.position`).all(id);
+    const quotes = this._quotes(cards.map((c) => c.card_id));
     return {
       ...this._sourceOut(src),
-      cards: cards.map((c) => ({ ...c, deck: this.path(c.deck_id).map((p) => p.title).join(' > ') })),
+      cards: cards.map((c) => ({ ...c, ...(quotes.has(`${c.card_id}/${id}`) ? { quotes: quotes.get(`${c.card_id}/${id}`) } : {}), deck: this.path(c.deck_id).map((p) => p.title).join(' > ') })),
     };
   }
 

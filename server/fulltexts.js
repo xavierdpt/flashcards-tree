@@ -24,6 +24,8 @@ const dirOf = (fc) => {
   if (!fc.fulltextDir) throw new FcError('FULLTEXT_NO_DIR', 'no full-text folder (in-memory database?)');
   return fc.fulltextDir;
 };
+/** The file of a full text, or null without a full-text folder. */
+export const fulltextFile = (fc, id) => (fc.fulltextDir ? fileOf(fc, id) : null);
 const fileOf = (fc, id) => path.join(dirOf(fc), `${id}.txt`);
 const shown = (file) => { const r = path.relative(ROOT_DIR, file); return r.startsWith('..') ? file : r; };
 
@@ -68,7 +70,7 @@ export function findFulltexts(fc, { query = '', status = null, limit = 50 } = {}
 }
 
 /** A saved text: the pages of read_page start with their url and an empty line. */
-function readText(file) {
+export function readText(file) {
   const abs = path.resolve(ROOT_DIR, file);
   let raw;
   try { raw = fs.readFileSync(abs); } catch { throw new FcError('INVALID_FULLTEXT', `cannot read ${file} (the tools only see the project folder)`); }

@@ -11,6 +11,8 @@
 //                             with, notes and flags, and their export to JSON; linked from the header
 //   storage.html              what takes room in the browser's storage, and removing it (assets/storage.js);
 //                             linked from my-cards.html and from the messages of a full storage
+//   stats.html                the number of everything and the size of things (server/stats.js); linked
+//                             at the bottom of the main page
 //   data/tree.json            the outline of the tree: every node, with its card count, no cards
 //   data/cards.json           the card ids of every deck, for the game (the cards to leave out)
 //   data/search.json          the search index: the outline and the question of every card, loaded by
@@ -50,6 +52,7 @@ import { LABELS, labels } from '../shared/labels.js';
 import { MATHJAX_URL, mathjaxConfig } from '../shared/mathjax-config.js';
 import { imageKey, SLOTS } from '../shared/svg-image.js';
 import { threeBundle } from '../shared/scene.js';
+import { statsBody, statsText } from './stats.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -188,6 +191,13 @@ ${[filter('media', L.searchMedia), filter('checked', L.searchChecked), filter('b
 <div class="search-results"></div>`;
 }
 
+/** The quotes of a citation, as card-view.js shows them; the words are those of the source, whatever the language of the page. */
+function quotesHtml(quotes, L) {
+  if (!quotes) return '';
+  return `<div class="quotes">${quotes.map((q) => `<blockquote><q>${esc(q.start)}${q.end ? ` <span class="cut">[…]</span> ${esc(q.end)}` : ''}</q> ` +
+    `<cite>${esc([L.quoteOrigins[q.origin], q.locator, q.end && `${q.length} ${L.characters}`].filter(Boolean).join(', '))}</cite></blockquote>`).join('')}</div>`;
+}
+
 /** Write the site into `dir` (created; must be empty if it exists). */
 export function exportSite(fc, dir, { now = new Date() } = {}) {
   const root = fc.root();
@@ -221,6 +231,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       refsOf.get(c.card_id).push({
         source: src.id, stance: c.stance, cite: citeHtml(src),
         justification: renderMarkdown(c.justification), locator: c.locator || '',
+        ...(c.quotes ? { quotes: c.quotes } : {}),
       });
     }
   }
@@ -326,7 +337,8 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       parts.push(`<section class="see-also"><h2>${esc(L.seeAlso)}</h2><ul>${links.map((l) =>
         `<li><a href="${href(l.id)}">${esc(l.title)}</a>${l.note ? ` <span class="muted">— ${esc(l.note)}</span>` : ''}</li>`).join('')}</ul></section>`);
     }
-    parts.push(`<footer class="muted">${esc(L.generated)} ${date}</footer>`);
+    const stats = node.id === root.id ? ` · <a href="stats.html">${esc(statsText(node.lang).link)}</a>` : '';
+    parts.push(`<footer class="muted">${esc(L.generated)} ${date}${stats}</footer>`);
 
     fs.writeFileSync(path.join(target, href(node.id)), page({
       lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: cardMath || texts.some(hasMath),
@@ -341,7 +353,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       return `<li lang="${esc(deck.lang)}"><span class="stance stance-${c.stance}">${esc(labels(deck.lang)[c.stance])}</span> ` +
         `<div class="cited-question">${renderMarkdown(c.question)}</div>` +
         `<a class="deck-path" href="${href(c.deck_id)}#card-${c.card_id}">${esc(c.deck)}</a>` +
-        `<div class="justification">${renderMarkdown(c.justification)}${c.locator ? `<span class="muted locator">${esc(c.locator)}</span>` : ''}</div></li>`;
+        `<div class="justification">${renderMarkdown(c.justification)}${c.locator ? `<span class="muted locator">${esc(c.locator)}</span>` : ''}</div>${quotesHtml(c.quotes, labels(deck.lang))}</li>`;
     }).join('\n');
     const body = [`<h1>${esc(L.references)}</h1>`, `<p class="muted">${esc(L.referencesIntro)}</p>`,
       sourcesByVenue(sources, fc.listVenues(), L, (src) =>
@@ -410,5 +422,12 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   fs.writeFileSync(path.join(target, 'assets', 'mathjax-config.js'), `window.MathJax = ${JSON.stringify(mathjaxConfig, null, 2)};\n`);
   fs.writeFileSync(path.join(target, 'assets', 'labels.js'), `window.FC_LABELS = ${JSON.stringify(LABELS, null, 2)};\n`);
   fs.writeFileSync(path.join(target, '.nojekyll'), '');
-  return { dir: target, pages: nodes.size + 4 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
+  { // last: it measures the files written
+    const L = labels(root.lang);
+    fs.writeFileSync(path.join(target, 'stats.html'), page({
+      lang: root.lang, title: statsText(root.lang).title, siteTitle: root.title, refs,
+      body: `${statsBody(fc, { lang: root.lang, nodes, sources, href, dir: target, esc, isChecked, needsCheck, sourceKinds: L.sourceKinds })}\n<footer class="muted">${esc(L.generated)} ${date}</footer>`,
+    }));
+  }
+  return { dir: target, pages: nodes.size + 5 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
 }

@@ -14,7 +14,8 @@ import { exportSite } from './export.js';
 import {
   addFulltext, collectFulltexts, findFulltexts, FULLTEXT_OUTCOMES, FULLTEXT_STATUSES, fulltextCandidates, recordFulltext, resetFulltexts,
 } from './fulltexts.js';
-import { MAX_FULLTEXT_NOTE } from './limits.js';
+import { MAX_CARD_QUOTES, MAX_FULLTEXT_NOTE, MAX_QUOTE, QUOTE_ORIGINS } from './limits.js';
+import { setQuotes } from './quotes.js';
 
 const id = z.number().int().positive();
 const tags = z.array(z.string()).min(MIN_TAGS).max(MAX_TAGS);
@@ -487,6 +488,27 @@ export const ops = {
     },
     run: (fc, a) => fc.cite({ cardId: a.card_id, sourceId: a.source_id, stance: a.stance,
       justification: a.justification, locator: a.locator ?? '' }),
+  },
+
+  quote: {
+    write: true,
+    description: 'Set the quotes of a citation: where to look in the source, in its own words and language (references.md, "Quotes"). ' +
+      'They replace those it had; an empty list removes them. A quote is the start of a passage, and optionally its end: the text ' +
+      `between them is shown as […], with the length of the whole passage, measured and returned here. At most ${MAX_QUOTE} characters for both, and ${MAX_CARD_QUOTES} quotes per card, all its sources together. ` +
+      'Refused (QUOTE_NOT_FOUND) when a quote is not word for word in the collected full text of the source, or in `file`. ' +
+      'Returns `ambiguous` for the quotes that match several passages.',
+    input: {
+      card_id: id,
+      source_id: id,
+      quotes: z.array(z.object({
+        start: z.string().min(1).describe('the first words of the passage'),
+        end: z.string().default('').describe('optional: its last words'),
+        origin: z.enum(QUOTE_ORIGINS).describe('the text the passage is in'),
+        locator: z.string().max(MAX_LOCATOR).default('').describe('optional: section, page, table'),
+      })).max(MAX_CARD_QUOTES),
+      file: z.string().optional().describe('the saved text to check the quotes in (e.g. an abstract in work/pages/); default: the collected full text of the source'),
+    },
+    run: (fc, a) => setQuotes(fc, { cardId: a.card_id, sourceId: a.source_id, quotes: a.quotes, file: a.file }),
   },
 
   uncite: {

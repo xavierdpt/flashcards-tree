@@ -6,7 +6,7 @@ SFT1 Allow to filter on publications that have references on human related studi
 - human only
 - neither
 
-SFT2 Add "direct verbatim citations" to bibliographical references
+SFT2 (done: model, tool and display; quotes are added during fact-checking) Add "direct verbatim citations" to bibliographical references
 
 SFT3 Add search by keywords with autocomplete.
 
@@ -15,7 +15,7 @@ SFT4 (done) Add the possibility to add notes without disagreeing (so notes becom
 
 SFT5 Search by verbatim facts and sources.
 
-SFT6 Add a link to a stats scren at the bottom of the main page (nerdy, number of everything, size of things, etc..)
+SFT6 (done) Add a link to a stats scren at the bottom of the main page (nerdy, number of everything, size of things, etc..)
 
 SFT7 Add a meeting preparation system : local storage, space allocation using data placeholder, and remaining space available, possibility to organize references and add notes, and present the data either as a slideshow, or on a need to know basis, such as topic XXX -> cards or references, where cards and references can appear in multiple need to know , and possibility to add several slideshow per topic too
 

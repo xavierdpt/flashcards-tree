@@ -180,6 +180,9 @@ remembered. The page tells when the last export was made, from which kind of dev
 since, with a note that this may be inaccurate (a download is recorded when it starts). This history travels with the
 data (key `sync`).
 
+`stats.html` (`server/stats.js`), linked at the bottom of the main page, gives the number of everything (nodes, cards, words,
+images, citations, sources...) and the size of things. It is computed at each export.
+
 `storage.html` (`server/site/storage.js`), linked from My cards and from the messages of a full storage, shows the room used:
 by kind of data, by the other sites of the same address (their total only), and an estimate of what is left (browsers
 do not tell their limit). Each kind can be removed, after a warning that offers to export first, and so can each of the 20 longest

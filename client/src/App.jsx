@@ -215,6 +215,21 @@ function Cite({ src }) {
 
 const Stance = ({ stance }) => <span className={`stance stance-${stance}`}>{STANCE_LABEL[stance] ?? stance}</span>;
 
+/** The quotes of a citation: the start and the end of the passages to look for in the source. */
+function Quotes({ quotes }) {
+  if (!quotes?.length) return null;
+  return (
+    <div className="quotes">
+      {quotes.map((q, i) => (
+        <blockquote key={i}>
+          <q>{q.start}{q.end && <> <span className="cut">[…]</span> {q.end}</>}</q>{' '}
+          <cite>{[q.origin === 'abstract' ? 'Abstract' : 'Full text', q.locator, q.end && `${q.length} characters`].filter(Boolean).join(', ')}</cite>
+        </blockquote>
+      ))}
+    </div>
+  );
+}
+
 /** The references of a card: stance, source, justification; each opens the references view. */
 function CardReferences({ citations, onSource }) {
   if (!citations?.length) return null;
@@ -228,6 +243,7 @@ function CardReferences({ citations, onSource }) {
             <button className="link small" title="All the cards citing this source" onClick={() => onSource(r.source_id)}>source {r.source_id} ↗</button>
             <Md className="justification" text={r.justification} />
             {r.locator && <span className="muted small locator">{r.locator}</span>}
+            <Quotes quotes={r.quotes} />
           </li>
         ))}
       </ul>
@@ -282,6 +298,7 @@ function ReferencesView({ focus, onSelect }) {
                     <Md className="cited-question" text={c.question} />
                     <Md className="justification" text={c.justification} />
                     {c.locator && <span className="muted small locator">{c.locator}</span>}
+                    <Quotes quotes={c.quotes} />
                   </li>
                 ))}
               </ul>

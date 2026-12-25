@@ -172,6 +172,11 @@ section.card ul { margin: 0; padding-left: 18px; }
 .justification p, .cited-question p { margin: 0.2em 0; }
 .cited-question { font-weight: 600; }
 .locator { display: block; font-style: italic; }
+/* the quotes of a citation: the start and the end of passages of the source */
+.quotes blockquote { margin: 6px 0 0; padding: 2px 0 2px 10px; border-left: 3px solid var(--grey-light); }
+.quotes q { font-style: italic; }
+.quotes .cut { font-style: normal; color: var(--grey); }
+.quotes cite { font-size: 0.8rem; font-style: normal; color: var(--grey); white-space: normal; }
 .cite a { color: var(--primary); }
 .sources { list-style: none; padding: 0; }
 .source { margin-bottom: 12px; }
