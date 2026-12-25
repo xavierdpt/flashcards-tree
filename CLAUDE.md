@@ -26,42 +26,14 @@ tree is shaped** to hold it (see "Shaping the tree").
 
 ## Top priority: writing the decks planned in `sttm/`
 
-We are adding about 190 decks (around 1,900 cards) on the thyroid and the subjects around it, in 30 batches. Each batch
-reshapes one small area of the tree, then writes the decks that go there. **When the user asks to continue without
-saying what, continue this.**
+**When the user asks to continue without saying what, continue this.** The instructions are in `sttm/CLAUDE.md` (private git
+submodule), imported here: @sttm/CLAUDE.md
 
-**Where to look** (all in `sttm/`, a private git submodule):
+If they are not loaded, read that file before anything else. Everything that concerns this work (instructions, plans, progress, names)
+is written in `sttm/`, never in this repository, which is public. Commit and push inside `sttm/` first, then commit the main project, which
+records the new commit of the submodule.
 
-| file | what it is for |
-|---|---|
-| **`batches_4.md`** | **start here**: the state of the work, the principles of the tree, the steps of a batch, and the decks of each batch |
-| `facts_by_deck_4.md` | the facts to use in each deck, with the angle (qualifier) to take when several decks share a fact |
-| `target_category_tree.md` | the existing decks related to each new one ("see also"), and the later steps |
-| `terms_4.md` | the numbered list of the decks (`#n`) and what each covers |
-| `sttm_4_terms_and_facts.md`, `sttm_errata.md` | the facts with their codes (`F4-nnn`), and the errors and dubious passages of the text |
-
-**Where we are**: read "Where we are" at the top of `batches_4.md`, then the status table under "Overview". A batch *in
-progress* is resumed before a new one starts: its progress list says which decks are written. If the file and the
-tree disagree, the tree is right (`fc_get_node`, `fc_get_tree`): correct the file.
-
-**What to do next**: the first batch *to do* in the table, following "Steps of a batch". Do one batch at a time, then
-report and wait for the user.
-
-**Tracking**: update `batches_4.md` as the work goes, not only at the end: the status when a batch starts and ends, each
-reshaping done and each deck written (with its id) in the progress list, and "Where we are".
-
-**Rules specific to this work**:
-
-- The text is only a seed of information: never name, mention or quote the book in the cards, the descriptions or
-  the tags. The site is public.
-- Facts added from general knowledge focus on the thyroid, ME/CFS or the adrenal glands where possible, in addition to
-  some general information on the subject of the deck.
-- **Nothing is fact-checked until all the batches are written.** Cards from doubtful facts are therefore written too,
-  as an exception to "Stick to what is asked for": they don't state the fact as established, and they have a `to_check`.
-- Committing: commit and push inside `sttm/` first, then commit the main project, which records the new commit of the
-  submodule.
-
-Remove this section when all the batches are done and the later steps of `target_category_tree.md` are settled.
+Remove this section when the work is finished.
 
 ## Rules of the tree
 
@@ -165,6 +137,28 @@ the site shows readers which cards changed since they disagreed with them. Image
 files, so their changes are counted by **`fc_sync_media`**: run it once an image or a scene is finished,
 changed or deleted, and in any case before a commit (`fc_check` reports a problem and the site is not
 exported until then).
+
+## Verbatim facts
+
+A card can carry **verbatim facts**: what a source states, word for word, with their source.
+They are **written in stone**: fact-checking can correct, nuance or contradict the card, and the facts stay on it exactly as they
+were. The local viewer shows them under the explanation, with the name of their source. **The published site never names the
+source**: it shows "Undisclosed source no. 1".
+- **The names of the sources are only in `sttm/fact_sources.json`** (private submodule): this repository is public, so the database holds only
+  the number of a source (`source_id`). Never write a name in a file outside `sttm/`, nor in a commit message. Never name one in an assessment, a card or a description either.
+
+- **Each fact has an `assessment`**, empty until it is fact-checked: what the evidence says about the fact. It is filled **only during
+  fact-checking**, with `fc_assess_fact`, which takes the id of the fact and the assessment, and can't change anything else. Never
+  fill it while writing cards: the doubts of that stage go in the `to_check`.
+- A fact is stored once (`fc_add_facts`: a permanent code such as `F4-001`, its text, its source), then attached to every card
+  that relates to it (`fc_attach_facts`, or `facts: ["F4-001"]` when creating a card). The database refuses any change or deletion of
+  a fact (`FACT_FIXED`): check its text before storing it.
+- **A fact always stays on at least one card.** Its last card can't lose it (`FACT_LAST_CARD`), and a card that carries facts can't be
+  deleted (`CARD_HAS_FACTS`): attach them to another card, then detach them.
+- When you edit, split or merge cards, the facts follow the cards that still relate to them.
+- Only what the source states is a verbatim fact: not a correction, nor something from general knowledge.
+- **To check them** (every fact of a list is in the tree, with exactly its text, on a card):
+  `bin/facts check <source> <list.md>`. `bin/facts report <source> work/facts.md` writes every fact with the cards that carry it.
 
 ## Card illustrations
 
@@ -482,7 +476,7 @@ the archive unless the user is looking for old material (`git show archive:<file
 Every tool returns JSON text; on error it returns `isError` with `CODE: message`. Ids are
 integers. The read tools (`fc_list_tags`, `fc_find_nodes_by_tags`, `fc_search_text`,
 `fc_get_node`, `fc_get_tree`, `fc_check`, `fc_list_snapshots`, `fc_edit_status`, `fc_source_candidates`,
-`fc_find_sources`, `fc_get_source`, `fc_list_venues`) run without a
+`fc_find_sources`, `fc_get_source`, `fc_list_venues`, `fc_find_facts`) run without a
 permission prompt; the others ask.
 
 | tool | input | returns / effect |
@@ -490,15 +484,15 @@ permission prompt; the others ask.
 | `fc_list_tags` | `prefix?` | `[{tag, count}]`, most used first: the tag vocabulary of the decks |
 | `fc_find_nodes_by_tags` | `tags[]`, `min_match`=1, `partial`=false, `limit`=20 | deck summaries `{id, title, kind, lang, path, tags, card_count, score, matched_tags}`, best first |
 | `fc_search_text` | `query`, `limit`=20 | full-text hits on titles, descriptions and card fields, with `snippet`; card hits add `card_id`, `card_position` |
-| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, version, position, question, question_text?, short_answer, explanation, image?, scene?, no_image?, no_source?, to_check?}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
+| `fc_get_node` | `id`, `include_content`=true | `{id, title, kind, lang, parent_id, path[], tags, description, description_length, links_out[], links_in[]}`; a category adds `children[]`, `free_child_slots`; a deck adds `cards[{id, version, position, question, question_text?, short_answer, explanation, image?, scene?, no_image?, no_source?, to_check?, facts?}]`, `card_count`, `target_cards`, `max_cards`, `free_card_slots` |
 | `fc_get_tree` | `root_id?`, `depth?` | nested outline `{id, title, kind, lang, child_count \| tags + card_count, children}` |
-| `fc_create_node` | `parent_id` (omit only for the root), `kind` (`category` \| `deck`), `title`, `description`, `tags[]` (decks), `lang?`, `cards[{question, short_answer, explanation, question_text?, to_check?}]` (decks), `links[{to, note?}]` | the new node |
+| `fc_create_node` | `parent_id` (omit only for the root), `kind` (`category` \| `deck`), `title`, `description`, `tags[]` (decks), `lang?`, `cards[{question, short_answer, explanation, question_text?, to_check?, facts?}]` (decks), `links[{to, note?}]` | the new node |
 | `fc_update_node` | `id`, `title?`, `description?`, `tags?` (decks; replaces the set), `lang?` | the updated node |
 | `fc_split_node` | `id`, `groups[{title, description, lang?, children[ids]}]`, `parent?{title?, description?}` | `{node, groups}` |
 | `fc_move_node` | `id`, `new_parent_id` | the moved node (subtree follows) |
 | `fc_add_link` / `fc_remove_link` | `from_id`, `to_id`, `note`="" | the link / `{removed: true}` |
 | `fc_delete_node` | `id` (no children, no cards) | `{deleted: id}` (its links are deleted too) |
-| `fc_add_cards` | `deck_id`, `cards[{question, short_answer, explanation, question_text?, to_check?}]` | `{deck_id, added[ids], card_count}`, appended at the end |
+| `fc_add_cards` | `deck_id`, `cards[{question, short_answer, explanation, question_text?, to_check?, facts?}]` | `{deck_id, added[ids], card_count}`, appended at the end |
 | `fc_update_card` | `id`, `question?`, `question_text?`, `short_answer?`, `explanation?` | `{deck_id, card}` |
 | `fc_delete_cards` | `ids[]` | `{deleted[], orphaned_images?[]}` (image files to delete, see `svg_images.md`) |
 | `fc_move_cards` | `ids[]`, `to`, `dry_run`=false | `{moved[], to, card_counts{deck: count}}`: appended to `to` in the order given |
@@ -507,6 +501,10 @@ permission prompt; the others ask.
 | `fc_mark_no_image` | `ids[]`, `reason`="" | `{marked[], reason, stats}`; refused (`IMAGE_EXISTS`) for a card with an image |
 | `fc_unmark_no_image` | `ids[]` | `{unmarked[], not_marked[], stats}` |
 | `fc_sync_media` | — | `{cards[{id, version}]}`: raises the version of the cards whose images or 3D scene changed since the last call |
+| `fc_add_facts` | `source` (name or number), `facts[{code, text, cards?[ids]}]` | `{source_id, added[], known[]}`: stores verbatim facts and attaches them; refused if a code is stored with another text |
+| `fc_attach_facts` / `fc_detach_facts` | `card_id`, `codes[]` | `{card_id, facts[]}`; a fact can't leave its last card |
+| `fc_assess_fact` | `fact_id` (`facts[].id`, not the code), `assessment` | the fact; only during fact-checking; writes the assessment only (`""` clears it) |
+| `fc_find_facts` | `query`="", `unattached`=false, `unassessed`=false, `limit`=50 | `{total, unattached, assessed, facts[{id, code, text, source_id, source?, assessment, assessed_at, cards[]}]}` |
 | `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_list_venues`, `fc_set_venues`, `fc_cite`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page`, `fc_list_tabs`, `fc_close_tabs`, `fc_fulltext_candidates`, `fc_find_fulltexts`, `fc_collect_fulltexts`, `fc_add_fulltext`, `fc_record_fulltext`, `fc_reset_fulltexts` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser; analysing the collected full texts |
 | `fc_retire_node` | `id`, `into`, `dry_run`=false | `{retired, into, children_moved[], links_moved_out[], links_moved_in[], links_dropped[{was, reason}]}` |
 | `fc_copy_links` | `from`, `to`, `direction`="out" \| "in", `ids?[]`, `move`=false, `dry_run`=false | `{copied[], skipped[{from_id, to_id, reason}], moved}` |

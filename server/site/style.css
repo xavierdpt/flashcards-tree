@@ -251,6 +251,14 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .cited-question p { margin: 0.2em 0; font-weight: 600; }
 .citations .deck-path { font-size: 0.8rem; color: var(--grey); }
 
+/* verbatim facts of a card: what their source states */
+.facts { margin-top: 14px; font-size: 0.9rem; }
+.fact { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--grey); }
+.fact p { margin: 0; }
+.fact cite { display: block; color: var(--grey); font-size: 0.85rem; }
+.assessment { margin: 4px 0 10px 15px; }
+.facts > .muted { margin: 4px 0 0; font-size: 0.8rem; }
+
 /* cards to be fact-checked (references.md): above the question, and counted on the deck page */
 .to-check { display: inline-block; background: #ffe0b2; color: #8a3c00; border-radius: 10px; padding: 0 8px; font-size: 0.75rem; font-weight: 700; }
 .to-check-note { margin: 0 0 6px; font-size: 0.8rem; color: var(--grey); }

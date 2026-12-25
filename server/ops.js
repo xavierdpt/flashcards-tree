@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   FcError, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT, MAX_TAGS,
   MIN_TAGS, TARGET_CARDS, DEFAULT_LANG, MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR,
-  MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE, SOURCE_ACCESS, SOURCE_KINDS, STANCES, VENUE_CATEGORIES, VENUE_TYPES, VERDICTS,
+  MAX_FACT_ASSESSMENT, MAX_FACT_SOURCE, MAX_FACT_TEXT, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE, SOURCE_ACCESS, SOURCE_KINDS, STANCES, VENUE_CATEGORIES, VENUE_TYPES, VERDICTS,
 } from './db.js';
 import { dumpedIds, editClose, editDump, editStart, editStatus } from './edit-session.js';
 import { closeTabs, listTabs, openPage, readPage } from './browser.js';
@@ -30,6 +30,7 @@ const card = z.object({
   question_text: questionText,
   to_check: z.string().max(300).optional().describe('only when the card needs fact-checking (references.md, "Marking cards to be ' +
     'fact-checked"): in a few words, what needs checking; the site then labels the card "To be fact-checked"'),
+  facts: z.array(z.string()).optional().describe('codes of the verbatim facts the card relates to (stored with add_facts), e.g. ["F4-001"]'),
 });
 
 function refuseIfDumped(fc, ids, what) {
@@ -193,7 +194,8 @@ export const ops = {
 
   delete_cards: {
     write: true,
-    description: 'Delete cards.',
+    description: 'Delete cards. Refused (CARD_HAS_FACTS) for a card that carries verbatim facts: attach them to another ' +
+      'card, then detach them from this one, first.',
     input: { ids: z.array(id).min(1) },
     run: (fc, a) => { refuseIfDumped(fc, deckOfCards(fc, a.ids), 'deleting its cards'); return fc.deleteCards(a.ids); },
   },
@@ -258,6 +260,65 @@ export const ops = {
   },
 
   // ---- bibliographic references and fact-checking (references.md)
+
+  // ---- verbatim facts (CLAUDE.md, "Verbatim facts")
+
+  add_facts: {
+    write: true,
+    description: 'Store verbatim facts of one source (what the source states, word for word) and attach them to cards. A fact ' +
+      'is never changed nor deleted afterwards, whatever fact-checking does to the cards: check the text first. A code already ' +
+      'stored with the same text and source is only attached; with another text it is refused (FACT_FIXED).',
+    input: {
+      source: z.union([z.string().min(1), id]).describe('the document the facts come from: its name, or its number if it has one. ' +
+        `A new name (at most ${MAX_FACT_SOURCE} characters) gets the next number. Names are kept in the private submodule only`),
+      facts: z.array(z.object({
+        code: z.string().min(1).max(40).describe('the permanent code of the fact, e.g. "F4-001"'),
+        text: z.string().min(1).describe(`at most ${MAX_FACT_TEXT} characters`),
+        cards: z.array(id).optional().describe('ids of the cards that relate to the fact'),
+      })).min(1),
+    },
+    run: (fc, a) => fc.addFacts(a.source, a.facts),
+  },
+
+  attach_facts: {
+    write: true,
+    description: 'Attach stored verbatim facts to a card that relates to them. Allowed on a fact-checked card, even when the ' +
+      'card nuances or contradicts the fact.',
+    input: { card_id: id, codes: z.array(z.string().min(1)).min(1) },
+    run: (fc, a) => fc.attachFacts(a.card_id, a.codes),
+  },
+
+  detach_facts: {
+    write: true,
+    description: 'Take verbatim facts off a card (attached by mistake, or moved to another card). Refused (FACT_LAST_CARD) for ' +
+      'a fact that is on no other card.',
+    input: { card_id: id, codes: z.array(z.string().min(1)).min(1) },
+    run: (fc, a) => fc.detachFacts(a.card_id, a.codes),
+  },
+
+  assess_fact: {
+    write: true,
+    description: 'Write the assessment of a verbatim fact, by its id: what fact-checking found about it (references.md). Only during ' +
+      'fact-checking. It is the only thing that can be written on a stored fact: its code, text and source are never touched. ' +
+      'A new assessment replaces the previous one; "" clears it.',
+    input: {
+      fact_id: id.describe('the id of the fact (facts[].id in get_node, source_candidates and find_facts), not its code'),
+      assessment: z.string().describe(`at most ${MAX_FACT_ASSESSMENT} characters, Markdown + $maths$`),
+    },
+    run: (fc, a) => fc.assessFact(a.fact_id, a.assessment),
+  },
+
+  find_facts: {
+    description: 'Verbatim facts whose code or text contain a query (all without one), with the cards they are on, and ' +
+      'the counts of all facts and of those on no card. unattached: only the facts on no card yet.',
+    input: {
+      query: z.string().default(''),
+      unattached: z.boolean().default(false),
+      unassessed: z.boolean().default(false).describe('only the facts with no assessment yet'),
+      limit: z.number().int().min(1).max(1000).default(50),
+    },
+    run: (fc, a) => fc.findFacts(a.query ?? '', { unattached: a.unattached ?? false, unassessed: a.unassessed ?? false, limit: a.limit ?? 50 }),
+  },
 
   source_candidates: {
     description: 'Draw random cards that are neither fact-checked nor marked "no source", with their ' +

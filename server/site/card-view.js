@@ -10,6 +10,8 @@
 //   - the references of the card (references.md), when it has some, close the explanation: a
 //     folded list of the sources with their stance and justification, each linking to the source
 //     and to its entry on references.html;
+//   - the verbatim facts of the card (CLAUDE.md, "Verbatim facts") come after the explanation, each
+//     with the number of its source, whose name is not disclosed: they stay as the source states them, whatever fact-checking changes above;
 //   - a card marked "to be fact-checked" (references.md, to_check) says so above its question, from
 //     the start;
 //   - a star at the top right bookmarks the card in the current folder, and the arrow beside it
@@ -469,7 +471,34 @@
     return marks;
   }
 
-  /** A <li class="card"> for `card` ({id, version, question, answer, explanation, question_image, answer_image, image, scene, to_check});
+  /** The verbatim facts of a card: what their source states, whatever the card says. */
+  function verbatim(parent, facts, L) {
+    if (!facts || !facts.length) return;
+    var box = el('div', 'facts');
+    var h = el('h3');
+    h.textContent = facts.length > 1 ? L.facts : L.fact;
+    box.appendChild(h);
+    facts.forEach(function (f) {
+      var quote = el('blockquote', 'fact', f.text);
+      var by = el('cite');
+      by.textContent = L.factSource + ' ' + f.source_id;
+      quote.appendChild(by);
+      box.appendChild(quote);
+      if (f.assessment) {
+        var found = el('div', 'assessment', f.assessment);
+        var name = el('strong');
+        name.textContent = L.assessment;
+        found.insertBefore(name, found.firstChild);
+        box.appendChild(found);
+      }
+    });
+    var note = el('p', 'muted');
+    note.textContent = L.factNote;
+    box.appendChild(note);
+    parent.appendChild(box);
+  }
+
+  /** A <li class="card"> for `card` ({id, version, question, answer, explanation, question_image, answer_image, image, scene, to_check, facts});
    *  `options.disagree`, in the game: see openReason(). */
   function render(card, lang, options) {
     var L = labels(lang);
@@ -491,7 +520,7 @@
     var a = el('div', 'answer', card.answer);
     image(a, card.answer_image, 'card-image-inline', L);
     li.appendChild(a);
-    if (card.explanation || card.image || card.scene || (card.references && card.references.length)) {
+    if (card.explanation || card.image || card.scene || (card.references && card.references.length) || (card.facts && card.facts.length)) {
       li.appendChild(button('explanation', L.showExplanation));
       var ex = el('div', 'explanation');
       var h = el('h3');
@@ -500,6 +529,7 @@
       if (card.explanation) ex.insertAdjacentHTML('beforeend', card.explanation);
       image(ex, card.image, null, L);
       scene(ex, card.scene, L);
+      verbatim(ex, card.facts, L);
       references(ex, card.references, L);
       li.appendChild(ex);
     }

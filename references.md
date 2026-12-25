@@ -100,6 +100,16 @@ the existing cards to mark them unless the user asks:
   unsure of.)
 - for other subjects, use the criteria of "Which cards need fact-checking".
 
+**Cards written from verbatim facts** are always marked: they say what the fact says, without correction, and the reason
+of the mark holds the doubts noted when writing. Correcting them is the work of the fact-check, not of the writing.
+
+**The verbatim facts of a card are never touched by a fact-check** (`facts` in the results; see "Verbatim facts" in `CLAUDE.md`): correct
+the question, the short answer and the explanation as the evidence requires, and leave the facts, even wrong, with their source. A card
+that carries facts is corrected rather than deleted. **Record what you found about each fact in its assessment** (`fc_assess_fact`, by the
+`id` of the fact): whether the evidence supports, nuances or contradicts it, and why, in a few sentences. Do it when the card gets its
+verdict, for every fact of the card; an assessment covers the fact on all the cards that carry it. It is the only field of a fact that can
+be written, and is left empty until then. As for the card itself: if it has to go, its facts are first attached to another card.
+
 A card left without any mark is *unreviewed*, and shows no label: the label's absence does not mean
 that the card was checked. A card has at most one of the "to be fact-checked" mark, the "no source"
 mark and a verdict: `fc_mark_no_source` and `fc_record_fact_check` remove the first,

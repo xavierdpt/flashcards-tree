@@ -52,6 +52,7 @@ export const LABELS = {
     bookmarkFull: 'The bookmarks could not be saved: this browser’s storage is full. You can make room in My cards.',
     removeFull: 'The change could not be saved: this browser’s storage is full.',
     toCheck: 'To be fact-checked', toCheckNote: 'Not yet verified against published sources.',
+    factSource: 'Undisclosed source no.', assessment: 'Assessment', fact: 'Verbatim fact', facts: 'Verbatim facts', factNote: 'Kept as the source states it. The card above may correct or qualify it.',
   },
   fr: {
     showAnswer: 'Voir la réponse', showExplanation: 'Voir l’explication', explanation: 'Explication',
@@ -104,6 +105,7 @@ export const LABELS = {
     bookmarkFull: 'Les favoris n’ont pas pu être enregistrés : le stockage de ce navigateur est plein. Vous pouvez libérer de la place dans Mes cartes.',
     removeFull: 'La modification n’a pas pu être enregistrée : le stockage de ce navigateur est plein.',
     toCheck: 'À vérifier', toCheckNote: 'Pas encore vérifiée avec des sources publiées.',
+    factSource: 'Source non divulguée n°', assessment: 'Évaluation', fact: 'Fait tel quel', facts: 'Faits tels quels', factNote: 'Conservé tel que la source l’énonce. La carte ci-dessus peut le corriger ou le nuancer.',
   },
 };
 

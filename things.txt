@@ -1,3 +1,29 @@
+----------
+Software updates
+----------
+
+Allow to filter on publications that have references on human related studies or animal studies when searching.
+- animal + human
+- animal only
+- human only
+- neither
+
+Add "direct verbatim citations" to bibliographical references
+
+Add search by keywords with autocomplete.
+
+Add the possibility to add notes without disagreeing (so notes become independent to disagreeing) and a yes/no boolean that can be used for anything.
+
+----------
+Other
+----------
+
+General principle : you cannot find what you don't look for, and dogma prevents looking even in face of people not finding answers
+
+Hair loss / hair loss associated to big stress ?
+
+Find information about likely causes of ME/CFS which transpires in the fulltext information, and hypothese that where never tested because of dogma: this is hard because some of the contradicting information may be because of erroneous information that needs to be checked fresh instead of from publications.
+
 Test iodine
 Look up bibliography about natural dessiccated thyroid
 Look up why it would be denied to people when they claim it's improving their conditions and doctors have nothing better to propose.
@@ -17,9 +43,7 @@ Add a deck about hypocorticolism
 
 If endocrinology is complicated, why oversimplify with a single TSH test?
 
-Add "direct verbatim citations" to bibliographical references
 
-Add the possibility to add notes without disagreeing (so notes become independent to disagreeing) and a yes/no boolean that can be used for anything.
 
 Blood tests in France, and which can be asked without a doctor note
 
@@ -31,6 +55,6 @@ How much vitamin D is absorbed per cm² of exposed skin in different exposition 
 
 How to measure sugar production by the liver ?
 
-Allow to filter on publications that have references on human related studies or animal studies when searching.
 
 Low TSH + lead = erroneous normal TSH ?
+

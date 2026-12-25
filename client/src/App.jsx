@@ -317,6 +317,9 @@ function Card({ card, index, showAnswers, onSource }) {
           {card.explanation && <Md className="explanation" text={card.explanation} />}
           {card.image && <CardImage src={`/${card.image}`} />}
           {card.scene && <CardScene src={`/${card.scene}`} title={card.scene_title} />}
+          {card.facts?.map((f) => (
+            <blockquote key={f.code} className="fact"><Md text={f.text} /><cite>verbatim fact {f.code} · {f.source ? `${f.source} (source no. ${f.source_id} on the site)` : `source no. ${f.source_id}`}</cite>{f.assessment && <Md text={`**Assessment:** ${f.assessment}`} />}</blockquote>
+          ))}
           <CardReferences citations={card.citations} onSource={onSource} />
         </>
       )}

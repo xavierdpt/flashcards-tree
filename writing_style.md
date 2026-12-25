@@ -101,4 +101,6 @@ product rule) and how to choose $u$. Then one card per worked integral, each ask
   evidence is mostly from animals, and add what is known in humans, or that it has not been shown
   in them. The same goes for facts known only from cells in the laboratory. Never let a mechanism
   seen in mice read as a fact about people.
-- If you are not sure a card is right, don't write it: tell the user.
+- If you are not sure a card is right, don't write it: tell the user. **Exception**: verbatim facts (see `CLAUDE.md`)
+  are written as they are, with a `to_check`, and fact-checked later. The doubts go in the
+  `to_check`, not in the card.

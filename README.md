@@ -55,6 +55,7 @@ bin/run npm run build       # build the viewer
 bin/serve                   # API + built viewer on http://127.0.0.1:3001 (PORT to change)
 bin/run npm test            # tests (in-memory or temporary databases and git repositories)
 bin/fc check                # verify the rules on data/flashcards.db
+bin/facts check <source> <list.md>   # are all the facts of a chapter in the tree, word for word, on a card?
 bin/fc export_site --dir work/site   # generate the static site into a new folder
 bin/publish                 # publish the site to the gh-pages branch (see below)
 bin/browser start           # the browser for reading sources (references.md); bin/browser stop

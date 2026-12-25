@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Tells how much context the current Claude Code session has left.
+# Usage: bin/context [session id]    (runs on the host; needs jq)
+# Without an id: the session that runs the script, else the latest one of this project.
+# The size of the window is not in the transcript: 1,000,000 tokens unless CONTEXT_WINDOW is set.
+set -euo pipefail
+
+window="${CONTEXT_WINDOW:-1000000}"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(printf '%s' "$root" | sed 's/[^A-Za-z0-9]/-/g')"
+id="${1:-${CLAUDE_CODE_SESSION_ID:-}}"
+
+if [[ -n "$id" ]]; then
+  file="$dir/$id.jsonl"
+else
+  file="$(ls -t "$dir"/*.jsonl 2>/dev/null | head -n 1 || true)"
+fi
+[[ -f "$file" ]] || { echo "No transcript found in $dir" >&2; exit 1; }
+
+# Context after the last reply of the main conversation: what it read, plus what it wrote.
+used="$(jq -Rn '
+  reduce (inputs | fromjson?
+    | select(.type == "assistant" and .isSidechain != true and .message.model != "<synthetic>")
+    | .message.usage | select(. != null)
+    | (.input_tokens // 0) + (.cache_creation_input_tokens // 0)
+      + (.cache_read_input_tokens // 0) + (.output_tokens // 0)) as $n (0; $n)' "$file")"
+[[ "$used" -gt 0 ]] || { echo "No reply recorded yet in $file" >&2; exit 1; }
+
+awk -v u="$used" -v w="$window" 'BEGIN {
+  printf "Used:      %7.1fk / %.0fk (%.1f%%)\n", u/1000, w/1000, 100*u/w
+  printf "Remaining: %7.1fk (%.1f%%)\n", (w-u)/1000, 100*(w-u)/w
+}'

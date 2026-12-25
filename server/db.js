@@ -23,6 +23,7 @@ import {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
   MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
+  MAX_FACT_ASSESSMENT, MAX_FACT_SOURCE, MAX_FACT_TEXT,
 } from './limits.js';
 import { sceneFile, sceneIds, sceneProblems, sceneTitle } from '../shared/scene.js';
 import { searchText } from '../shared/render.js';
@@ -32,6 +33,7 @@ export {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
   MAX_FACT_CHECK_SUMMARY, MAX_JUSTIFICATION, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
+  MAX_FACT_ASSESSMENT, MAX_FACT_SOURCE, MAX_FACT_TEXT,
 };
 
 // Bibliographic references (references.md)
@@ -71,6 +73,12 @@ export const CARD_FIELDS = {
 const ACCESS_COLUMNS = [
   `access TEXT NOT NULL DEFAULT 'unknown' CHECK (access IN (${SOURCE_ACCESS.map((a) => `'${a}'`).join(', ')}))`,
   'access_checked TEXT', // YYYY-MM-DD: the day the access was last checked
+];
+
+/** The columns of `facts` added to older databases by _migrateFactAssessment. */
+const ASSESSMENT_COLUMNS = [
+  "assessment TEXT NOT NULL DEFAULT ''", // what fact-checking found about the fact; '' until then
+  'assessed_at TEXT',
 ];
 
 const SCHEMA = `
@@ -222,6 +230,25 @@ CREATE TABLE IF NOT EXISTS card_fact_check (
   checked_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Verbatim facts (CLAUDE.md, "Verbatim facts"): what a source states, word for word, whatever the
+-- fact-checking of the cards says. A fact is written once and never changed nor deleted (triggers
+-- facts_fixed_*): only its assessment, filled during fact-checking, can be written. It is on any number of cards, and never leaves its last card (card_facts_last).
+CREATE TABLE IF NOT EXISTS facts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  code       TEXT NOT NULL UNIQUE CHECK (length(trim(code)) > 0),
+  text       TEXT NOT NULL CHECK (length(trim(text)) > 0),
+  source_id  INTEGER NOT NULL CHECK (source_id > 0), -- its name is not in the database, which is public: factSourceNames()
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  ${ASSESSMENT_COLUMNS.join(',\n  ')}
+);
+CREATE TABLE IF NOT EXISTS card_facts (
+  card_id    INTEGER NOT NULL REFERENCES cards(id) ON DELETE RESTRICT,
+  fact_id    INTEGER NOT NULL REFERENCES facts(id) ON DELETE RESTRICT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (card_id, fact_id)
+);
+CREATE INDEX IF NOT EXISTS card_facts_fact ON card_facts(fact_id);
+
 -- Set only inside a bulk transaction (split, retire, editing session), never committed: lets
 -- nodes and cards pass through a full parent or deck; the counts are checked again at the end.
 CREATE TABLE IF NOT EXISTS fc_bulk (flag INTEGER PRIMARY KEY);
@@ -320,6 +347,27 @@ const RULE_TRIGGERS = {
   cards_version_recite: `AFTER UPDATE OF stance, justification, locator ON card_sources
     WHEN NEW.stance <> OLD.stance OR NEW.justification <> OLD.justification OR NEW.locator <> OLD.locator
     BEGIN UPDATE cards SET version = version + 1 WHERE id = NEW.card_id; END`,
+  facts_length: `BEFORE INSERT ON facts WHEN length(NEW.text) > ${MAX_FACT_TEXT}
+    BEGIN SELECT RAISE(ABORT, 'FACT_TOO_LARGE: a fact is over its limit'); END`,
+  facts_assessment_length: `BEFORE UPDATE OF assessment ON facts WHEN length(NEW.assessment) > ${MAX_FACT_ASSESSMENT}
+    BEGIN SELECT RAISE(ABORT, 'ASSESSMENT_TOO_LARGE: an assessment has at most ${MAX_FACT_ASSESSMENT} characters'); END`,
+  cards_version_assess: `AFTER UPDATE OF assessment ON facts WHEN NEW.assessment <> OLD.assessment
+    BEGIN UPDATE cards SET version = version + 1 WHERE id IN (SELECT card_id FROM card_facts WHERE fact_id = NEW.id); END`,
+  facts_fixed_upd: `BEFORE UPDATE OF id, code, text, source_id, created_at ON facts
+    BEGIN SELECT RAISE(ABORT, 'FACT_FIXED: a verbatim fact is never changed'); END`,
+  facts_fixed_del: `BEFORE DELETE ON facts
+    BEGIN SELECT RAISE(ABORT, 'FACT_FIXED: a verbatim fact is never deleted'); END`,
+  card_facts_fixed: `BEFORE UPDATE ON card_facts
+    BEGIN SELECT RAISE(ABORT, 'FACT_FIXED: attach the fact to another card instead'); END`,
+  card_facts_last: `BEFORE DELETE ON card_facts
+    WHEN (SELECT count(*) FROM card_facts WHERE fact_id = OLD.fact_id) = 1
+    BEGIN SELECT RAISE(ABORT, 'FACT_LAST_CARD: a verbatim fact stays on at least one card: attach it to another card first'); END`,
+  cards_with_facts: `BEFORE DELETE ON cards WHEN EXISTS (SELECT 1 FROM card_facts WHERE card_id = OLD.id)
+    BEGIN SELECT RAISE(ABORT, 'CARD_HAS_FACTS: the card carries verbatim facts: attach them to another card, then detach them'); END`,
+  cards_version_fact: `AFTER INSERT ON card_facts
+    BEGIN UPDATE cards SET version = version + 1 WHERE id = NEW.card_id; END`,
+  cards_version_unfact: `AFTER DELETE ON card_facts
+    BEGIN UPDATE cards SET version = version + 1 WHERE id = OLD.card_id; END`,
   card_sources_length_ins: `BEFORE INSERT ON card_sources WHEN length(NEW.justification) > ${MAX_JUSTIFICATION}
     OR length(NEW.locator) > ${MAX_LOCATOR}
     BEGIN SELECT RAISE(ABORT, 'JUSTIFICATION_TOO_LARGE: the justification or the locator is over its limit'); END`,
@@ -501,7 +549,7 @@ export function cardHash(c) {
 }
 
 export class FlashcardsTree {
-  constructor(dbPath = DEFAULT_DB_PATH, { editDir, snapshotDir, imageDir, toolsDir, sceneDir, fulltextDir } = {}) {
+  constructor(dbPath = DEFAULT_DB_PATH, { editDir, snapshotDir, imageDir, toolsDir, sceneDir, fulltextDir, factSourcesFile } = {}) {
     if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     this.dbPath = dbPath;
     this.snapshotDir = snapshotDir ?? process.env.FC_SNAPSHOT_DIR
@@ -522,6 +570,8 @@ export class FlashcardsTree {
       : (process.env.FC_SCENE_DIR ?? (projectDb ? path.join(ROOT_DIR, 'scenes') : null));
     this.fulltextDir = fulltextDir !== undefined ? fulltextDir
       : (process.env.FC_FULLTEXT_DIR ?? (projectDb ? path.join(ROOT_DIR, 'work', 'fulltexts') : null));
+    this.factSourcesFile = factSourcesFile !== undefined ? factSourcesFile
+      : (process.env.FC_FACT_SOURCES ?? (projectDb ? path.join(ROOT_DIR, 'sttm', 'fact_sources.json') : null));
     this._migrateCardsAutoincrement();
     const countedMedia = this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'card_media'").get();
     this.db.exec(SCHEMA);
@@ -529,6 +579,7 @@ export class FlashcardsTree {
     if (!countedMedia) this._storeMedia(); // the files already there belong to the present versions
     this._migrateQuestionText();
     this._migrateSourceAccess();
+    this._migrateFactAssessment();
     // Re-create only the triggers whose SQL changed (a new limit): opening the database must not
     // write to it, or every open would leave the versioned file modified.
     const stored = this.db.prepare("SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = ?").pluck();
@@ -588,6 +639,14 @@ export class FlashcardsTree {
     if (has()) return;
     this.tx(() => {
       for (const c of ACCESS_COLUMNS) this.db.exec(`ALTER TABLE sources ADD COLUMN ${c}`);
+    });
+  }
+
+  /** Databases created before facts had an assessment: adds it, empty. */
+  _migrateFactAssessment() {
+    if (this.db.pragma('table_info(facts)').some((c) => c.name === 'assessment')) return;
+    this.tx(() => {
+      for (const c of ASSESSMENT_COLUMNS) this.db.exec(`ALTER TABLE facts ADD COLUMN ${c}`);
     });
   }
 
@@ -838,6 +897,149 @@ export class FlashcardsTree {
     return new Map(this.db.prepare('SELECT card_id, reason FROM card_to_check').all().map((r) => [r.card_id, r.reason]));
   }
 
+  // ---------- verbatim facts (CLAUDE.md, "Verbatim facts") ----------
+
+  /**
+   * The names of the sources of facts, Map(id -> name). The database is public, so it holds only
+   * their numbers: the names are in a file of the private submodule (sttm/fact_sources.json), and
+   * unknown without it.
+   */
+  factSourceNames() {
+    if (!this.factSourcesFile || !fs.existsSync(this.factSourcesFile)) return new Map();
+    return new Map(Object.entries(JSON.parse(fs.readFileSync(this.factSourcesFile, 'utf8'))).map(([id, name]) => [Number(id), name]));
+  }
+
+  /** The number of a source of facts, given by its number or its name; a new name gets the next number, in the file. */
+  factSourceId(source, { create = false } = {}) {
+    const names = this.factSourceNames();
+    const used = this.db.prepare('SELECT DISTINCT source_id FROM facts').pluck().all();
+    const name = String(source).trim();
+    if (/^\d+$/.test(name)) {
+      if (names.has(Number(name)) || used.includes(Number(name))) return Number(name);
+      throw new FcError('NOT_FOUND', `there is no source of facts no. ${name}: give its name`);
+    }
+    if (!name) throw new FcError('INVALID_FACT', 'the source of the facts is empty');
+    if (name.length > MAX_FACT_SOURCE) throw new FcError('FACT_TOO_LARGE', `the name of the source is over ${MAX_FACT_SOURCE} characters`);
+    for (const [id, n] of names) if (n === name) return id;
+    if (!create) throw new FcError('NOT_FOUND', 'no source of facts has this name');
+    if (!this.factSourcesFile || !fs.existsSync(path.dirname(this.factSourcesFile))) {
+      throw new FcError('NO_FACT_SOURCES', 'the names of the sources are kept in the private submodule sttm/, which is not checked out');
+    }
+    const id = Math.max(0, ...names.keys(), ...used) + 1;
+    names.set(id, name);
+    fs.writeFileSync(this.factSourcesFile, `${JSON.stringify(Object.fromEntries(names), null, 2)}\n`);
+    return id;
+  }
+
+  /** The facts of cards, Map(card id -> [{id, code, text, source_id, source?, assessment?}]), by code. */
+  _factsOf(cardIds) {
+    const out = new Map();
+    const names = this.factSourceNames();
+    for (const { card_id: c, assessment, ...f } of this.db.prepare(`SELECT cf.card_id, f.id, f.code, f.text, f.source_id, f.assessment
+      FROM card_facts cf JOIN facts f ON f.id = cf.fact_id
+      WHERE cf.card_id IN (SELECT value FROM json_each(?)) ORDER BY f.code`).all(JSON.stringify(cardIds))) {
+      if (!out.has(c)) out.set(c, []);
+      out.get(c).push({ ...f, ...(names.has(f.source_id) ? { source: names.get(f.source_id) } : {}), ...(assessment ? { assessment } : {}) });
+    }
+    return out;
+  }
+
+  _factId(code) {
+    const id = this.db.prepare('SELECT id FROM facts WHERE code = ?').pluck().get(String(code).trim());
+    if (!id) throw new FcError('NOT_FOUND', `fact ${code} does not exist: add it first (add_facts)`);
+    return id;
+  }
+
+  /**
+   * Store facts of one source (its name or its number), [{code, text, cards?}], and attach them to cards. A code already
+   * stored with the same text and source is only attached; with another text, it is refused.
+   */
+  addFacts(source, facts) {
+    return this.tx(() => {
+      const src = this.factSourceId(source, { create: true });
+      const added = [];
+      const known = [];
+      for (const f of facts) {
+        const code = String(f.code).trim();
+        const text = String(f.text).trim();
+        if (!code || !text) throw new FcError('INVALID_FACT', 'a fact needs a code and a text');
+        if (text.length > MAX_FACT_TEXT) throw new FcError('FACT_TOO_LARGE', `fact ${code} is ${text.length} characters, the maximum is ${MAX_FACT_TEXT}`);
+        const old = this.db.prepare('SELECT text, source_id FROM facts WHERE code = ?').get(code);
+        if (old && (old.text !== text || old.source_id !== src)) {
+          throw new FcError('FACT_FIXED', `fact ${code} is already stored as "${old.text}" (source no. ${old.source_id}): a verbatim fact is never changed`);
+        }
+        if (old) known.push(code);
+        else {
+          this.db.prepare('INSERT INTO facts(code, text, source_id) VALUES (?, ?, ?)').run(code, text, src);
+          added.push(code);
+        }
+        for (const c of f.cards ?? []) this._attachFacts(c, [code]);
+      }
+      return { source_id: src, added, known };
+    });
+  }
+
+  _attachFacts(cardId, codes) {
+    this._card(cardId);
+    const ins = this.db.prepare('INSERT OR IGNORE INTO card_facts(card_id, fact_id) VALUES (?, ?)');
+    for (const c of codes) ins.run(cardId, this._factId(c));
+  }
+
+  attachFacts(cardId, codes) {
+    return this.tx(() => {
+      this._attachFacts(cardId, codes);
+      return { card_id: cardId, facts: this._factsOf([cardId]).get(cardId) ?? [] };
+    });
+  }
+
+  /** Take facts off a card; refused for a fact that is on no other card. */
+  detachFacts(cardId, codes) {
+    return this.tx(() => {
+      this._card(cardId);
+      const del = this.db.prepare('DELETE FROM card_facts WHERE card_id = ? AND fact_id = ?');
+      for (const c of codes) {
+        if (!del.run(cardId, this._factId(c)).changes) throw new FcError('NOT_FOUND', `fact ${c} is not on card ${cardId}`);
+      }
+      return { card_id: cardId, facts: this._factsOf([cardId]).get(cardId) ?? [] };
+    });
+  }
+
+  /**
+   * Write what fact-checking found about a fact; '' clears it. The only write on a stored fact: its
+   * code, text and source are not touched (nor could they be: trigger facts_fixed_upd).
+   */
+  assessFact(factId, assessment) {
+    return this.tx(() => {
+      const a = String(assessment).trim();
+      if (a.length > MAX_FACT_ASSESSMENT) {
+        throw new FcError('ASSESSMENT_TOO_LARGE', `the assessment is ${a.length} characters, the maximum is ${MAX_FACT_ASSESSMENT}`);
+      }
+      const { changes } = this.db.prepare(`UPDATE facts SET assessment = ?, assessed_at = CASE WHEN ? = '' THEN NULL ELSE datetime('now') END
+        WHERE id = ?`).run(a, a, factId);
+      if (!changes) throw new FcError('NOT_FOUND', `fact ${factId} does not exist`);
+      return this.db.prepare('SELECT id, code, text, source_id, assessment, assessed_at FROM facts WHERE id = ?').get(factId);
+    });
+  }
+
+  /** Facts whose code or text contain `query`, with the cards they are on. `unattached`: only those on no card; `unassessed`: only those with no assessment. */
+  findFacts(query = '', { unattached = false, unassessed = false, limit = 50 } = {}) {
+    const names = this.factSourceNames();
+    const like = `%${String(query).trim().replace(/[\\%_]/g, '\\$&')}%`;
+    const rows = this.db.prepare(`SELECT id, code, text, source_id, assessment, assessed_at FROM facts f
+      WHERE (code LIKE @like ESCAPE '\\' OR text LIKE @like ESCAPE '\\')
+        ${unattached ? 'AND NOT EXISTS (SELECT 1 FROM card_facts WHERE fact_id = f.id)' : ''}
+        ${unassessed ? "AND assessment = ''" : ''}
+      ORDER BY code LIMIT @limit`).all({ like, limit });
+    const cards = this.db.prepare(`SELECT c.id AS card_id, c.deck_id, n.title AS deck FROM card_facts cf
+      JOIN cards c ON c.id = cf.card_id JOIN nodes n ON n.id = c.deck_id WHERE cf.fact_id = ? ORDER BY c.id`);
+    return {
+      total: this.db.prepare('SELECT count(*) FROM facts').pluck().get(),
+      unattached: this.db.prepare('SELECT count(*) FROM facts WHERE id NOT IN (SELECT fact_id FROM card_facts)').pluck().get(),
+      assessed: this.db.prepare("SELECT count(*) FROM facts WHERE assessment <> ''").pluck().get(),
+      facts: rows.map((f) => ({ ...f, ...(names.has(f.source_id) ? { source: names.get(f.source_id) } : {}), cards: cards.all(f.id) })),
+    };
+  }
+
   /** Deck ids of the subtrees rooted at `rootIds` (a deck counts as its own subtree). */
   _decksUnder(rootIds) {
     const decks = new Set();
@@ -889,6 +1091,7 @@ export class FlashcardsTree {
       ORDER BY random() LIMIT ?`).all(...(decks ? [JSON.stringify(decks)] : []), count);
     const cites = this._citations(rows.map((r) => r.id));
     const marks = this._toCheck();
+    const facts = this._factsOf(rows.map((r) => r.id));
     return {
       stats: { ...this.sourceStats(), ...(decks ? { scope: { root_ids: rootIds, ...this.sourceStats(decks) } } : {}) },
       cards: rows.map((r) => ({
@@ -896,6 +1099,7 @@ export class FlashcardsTree {
         deck: this.path(r.deck_id).map((p) => p.title).join(' > '),
         ...(marks.has(r.id) ? { to_check: marks.get(r.id) || true } : {}),
         ...(cites.has(r.id) ? { citations: cites.get(r.id) } : {}),
+        ...(facts.has(r.id) ? { facts: facts.get(r.id) } : {}),
       })),
     };
   }
@@ -1364,6 +1568,7 @@ export class FlashcardsTree {
       const noImage = this._noImage();
       const cardIds = this.cardsOf(id).map((c) => c.id);
       const cites = this._citations(cardIds);
+      const facts = this._factsOf(cardIds);
       const checks = this._factChecks();
       const noSource = this._noSource();
       const toCheck = this._toCheck();
@@ -1375,6 +1580,7 @@ export class FlashcardsTree {
         ...(keys.has(imageKey(c.id)) ? { image: `svg/${c.id}.svg` } : {}),
         ...(scenes.has(c.id) ? { scene: `scenes/${c.id}.js`, scene_title: this.readScene(c.id).title } : {}),
         ...(noImage.has(c.id) ? { no_image: noImage.get(c.id) || true } : {}),
+        ...(facts.has(c.id) ? { facts: facts.get(c.id) } : {}),
         ...(cites.has(c.id) ? { citations: cites.get(c.id) } : {}),
         ...(checks.has(c.id) ? { fact_check: {
           verdict: checks.get(c.id).verdict, checked_at: checks.get(c.id).checked_at,
@@ -1897,7 +2103,7 @@ export class FlashcardsTree {
       .forEach((cid, i) => set.run(i, cid));
   }
 
-  /** Append cards to a deck: [{question, short_answer, explanation?, to_check?}] (to_check: why the card needs fact-checking). */
+  /** Append cards to a deck: [{question, short_answer, explanation?, to_check?, facts?}] (to_check: why the card needs fact-checking; facts: codes of verbatim facts). */
   addCards(deckId, cards) {
     return this.tx(() => {
       this._deck(deckId);
@@ -1913,6 +2119,7 @@ export class FlashcardsTree {
       ids.forEach((id, i) => {
         const reason = String(cards[i].to_check ?? '').trim();
         if (reason) this._setToCheck([id], reason);
+        if (cards[i].facts?.length) this._attachFacts(id, cards[i].facts);
       });
       return { deck_id: deckId, added: ids, card_count: this.cardCount(deckId) };
     });

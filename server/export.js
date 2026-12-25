@@ -300,12 +300,17 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
           image: images.explanation ?? null,
           ...(scene ? { scene: { src: `scenes/${c.id}.js?v=${scene.version}`, title: scene.title } } : {}),
           ...(needsCheck(c) ? { to_check: true } : {}),
+          ...(c.facts ? { facts: c.facts.map((f) => ({
+            // the site is public: it gives the number of the source, never its name
+            text: renderMarkdown(f.text), source_id: f.source_id, ...(f.assessment ? { assessment: renderMarkdown(f.assessment) } : {}),
+          })) } : {}),
           ...(refsOf.has(c.id) ? {
             references: refsOf.get(c.id).sort((a, b) => stanceOrder[a.stance] - stanceOrder[b.stance]),
           } : {}),
         };
       });
       cardMath = node.cards.some((c) => [c.question, c.short_answer, c.explanation].some(hasMath))
+        || node.cards.some((c) => (c.facts ?? []).some((f) => hasMath(f.text) || hasMath(f.assessment ?? '')))
         || cards.some((c) => (c.references ?? []).some((r) => hasMath(r.justification)));
       fs.mkdirSync(path.join(target, 'data', 'decks'), { recursive: true });
       fs.writeFileSync(path.join(target, 'data', 'decks', `${node.id}.json`),

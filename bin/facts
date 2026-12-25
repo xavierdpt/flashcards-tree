@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# The verbatim facts of a chapter in the tree (CLAUDE.md, "Verbatim facts"). Files must be in the project.
+#   bin/facts load   <source> <list.md>     store the facts of the list, then check
+#   bin/facts check  <source> <list.md>     is every fact in the tree, with exactly its text, on a card?
+#   bin/facts report <source> [output.md]   every fact with the cards that carry it
+# <source> is the number of the source, or its name: the names are in sttm/fact_sources.json (private).
+# Example: bin/facts check 1 sttm/facts.md
+exec "$(dirname "${BASH_SOURCE[0]}")/node" bin/facts.js "$@"

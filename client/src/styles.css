@@ -154,6 +154,10 @@ section.card ul { margin: 0; padding-left: 18px; }
 .zoom-close { position: fixed; top: 8px; right: 8px; z-index: 101; width: 40px; height: 40px; padding: 0;
   font-size: 1.6rem; line-height: 1; background: var(--white); color: var(--text); box-shadow: 0 1px 4px rgba(22, 33, 66, 0.25); border-radius: 50%; }
 
+/* verbatim facts of a card */
+.fact { margin: 8px 0; padding: 2px 12px; border-left: 3px solid var(--grey); font-size: 0.9rem; }
+.fact cite { color: var(--grey); font-size: 0.8rem; }
+
 /* bibliographic references (references.md) */
 .references { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--bg); font-size: 0.85rem; }
 .references h5 { margin: 0 0 4px; color: var(--grey); text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.75rem; }

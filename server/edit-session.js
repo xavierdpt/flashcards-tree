@@ -180,6 +180,10 @@ export function editClose(fc, { discard = false, allowDelete = false } = {}) {
   if (missing.length && !allowDelete) {
     problems.push(`card(s) ${missing.join(', ')} are in no file: put them back, or close with allow_delete: true to delete them`);
   }
+  for (const [c, facts] of fc._factsOf(missing)) {
+    problems.push(`card ${c} carries verbatim facts (${facts.map((f) => f.code).join(', ')}): attach them to another card ` +
+      '(attach_facts), then detach them, before deleting it');
+  }
   // a card moved out of an unmodified file cannot happen (it would appear twice), so the decks to
   // write are exactly the modified files
   if (problems.length) {
