@@ -24,17 +24,6 @@ instead of letting decks and categories grow wide. The tree also grows **upward*
 than an existing subtree, of which the subtree is one case, gets a new parent above it (see "Generalizing a subtree"). The user decides what content goes in; **you decide how the
 tree is shaped** to hold it (see "Shaping the tree").
 
-## Top priority: writing the decks planned in `sttm/`
-
-**When the user asks to continue without saying what, continue this.** The instructions are in `sttm/CLAUDE.md` (private git
-submodule), imported here: @sttm/CLAUDE.md
-
-If they are not loaded, read that file before anything else. Everything that concerns this work (instructions, plans, progress, names)
-is written in `sttm/`, never in this repository, which is public. Commit and push inside `sttm/` first, then commit the main project, which
-records the new commit of the submodule.
-
-Remove this section when the work is finished.
-
 ## Rules of the tree
 
 All rules are enforced by the database, so the tools cannot bypass them. **Never write to the
@@ -214,7 +203,7 @@ read so far are drawn one by one with `fc_fulltext_candidates`, analysed, and re
 `fc_record_fulltext`; `fc_collect_fulltexts` adds those collected since. See "Analysing the collected
 full texts" in `references.md`.
 
-**On hold until the batches of `sttm/` are written (see "Top priority" above): find and collect the missing full texts.** Many stored sources were read only as
+**Find and collect the missing full texts.** Many stored sources were read only as
 abstracts although a full text exists. We are sorting them, fetching the texts that can be found and
 adding them to the pool of full texts. The status, the lists of sources left, what the signs of a full
 text are worth and the loose ends are in **`sorting.md`**: read it before continuing, and update it
@@ -445,6 +434,9 @@ on main, push main to `origin`, then republish the site with `bin/publish` (belo
 includes **every pending change** in the working tree, not only the database: modified files and
 new untracked files (anything not git-ignored). Don't leave changes out and don't ask which files
 to include: just commit them all.
+
+The private submodule `sttm/` has its own commits: when it has changes, commit and push inside `sttm/` first, then commit the main project, which
+records its new commit. What concerns that work (names, plans, progress) is written in `sttm/` only, never in this repository, which is public.
 
 **Publishing** (`bin/publish`, run on the host, only when the user asks, which includes every "commit") generates the site and pushes it to the
 `gh-pages` branch:

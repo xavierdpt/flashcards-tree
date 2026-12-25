@@ -14,4 +14,13 @@ SFT4 Add the possibility to add notes without disagreeing (so notes become indep
 
 SFT5 Search by verbatim facts and sources.
 
-SFT6 Add a link to a stats scren at the bottom of the main page.
+SFT6 Add a link to a stats scren at the bottom of the main page (nerdy, number of everything, size of things, etc..)
+
+SFT7 Add a meeting preparation system : local storage, space allocation using data placeholder, and remaining space available, possibility to organize references and add notes, and present the data either as a slideshow, or on a need to know basis, such as topic XXX -> cards or references, where cards and references can appear in multiple need to know , and possibility to add several slideshow per topic too
+
+
+SFT8 Prepare a documentation link for this website features and the process used to attempt to verify information, the documentation itself will be multiple pages.
+
+SFT9 Add possibility to export local storage to zip file, and if possible share that zip file when on mobile phone using appropriate sharing apis.
+
+SFT10 Add a local storage audit and cleanup features to see and remove what takes too much space.
