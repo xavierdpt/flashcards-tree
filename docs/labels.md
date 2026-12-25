@@ -70,7 +70,8 @@ or "without" each of these:
 | the studies on animals only | without | with |
 | the others: lab, summaries, other subjects | without | without |
 
-A review or a guideline does not count as a study on people, even when it is about them: choose "Summaries of studies" to find those. The page
+A review or a guideline does not count as a study on people, even when it is about them: choose "Summaries of studies" to find those. One review can rest on
+patients for one claim and on mice for the next, and does not always say so: the few sentences under each reference are the place to look. The page
 says how many documents it leaves out because nobody has classified them yet, and "Not classified yet only" shows them.
 
 ## Quotes

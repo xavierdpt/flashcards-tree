@@ -72,7 +72,7 @@ separate campaign unless the user asks:
 |---|---|---|---|
 | the verdict, the summary, and a **reason** for the log | the card | `fc_record_fact_check` | "Verdicts", "The log" |
 | the **warnings** | the card | `advice` of `fc_record_fact_check` (required), or `fc_set_advice` | "Warnings" |
-| the **stance** and its justification | each citation | `fc_cite` | "Stances and justifications" |
+| the **stance** and its justification, with what the claim rests on when the source is a summary | each citation | `fc_cite` | "Stances and justifications" |
 | the **quotes**, up to 3 per card | the citations that matter most | `fc_quote` | "Quotes" |
 | **what the document studies** | each source | `subjects` of `fc_add_source`, or `fc_set_subjects` | "What a source studies" |
 | **how much was read** | each source | `access` of `fc_add_source` or `fc_update_source` | "Reading a source" |
@@ -373,7 +373,7 @@ enough when it says it):
 |---|---|
 | `humans`, `animals`, `lab` (one or more) | the document reports a study of its own: on people (trials, cohorts, surveys, cases, human tissue taken for the study), on living animals, or on cells and in test tubes. Cells of human origin grown in a laboratory are `lab` |
 | `["none"]`, shown as "other subject" | looked at, and it studies none of these: a law, a chemistry reference, a history, a study of software |
-| `["synthesis"]` | it runs no study of its own and rests on those of others: review, meta-analysis, guideline, textbook, reference page, whatever they are about |
+| `["synthesis"]` | it runs no study of its own and rests on those of others: review, meta-analysis, guideline, textbook, reference page, whatever they are about. What a claim rests on goes in the justification of each citation (see "Stances and justifications") |
 | `null`, shown as "not classified yet" | **nobody looked yet** (the default). Never use it for a document that was looked at |
 
 - Don't deduce it from the title or the `kind` alone: a "review" can report cases, and a title can leave out that the subjects are mice.
@@ -525,6 +525,15 @@ The **justification** (at most 1000 characters, in the card's language) says wha
 shows and why that supports, nuances or contradicts the card: the design and size when they
 matter ("meta-analysis of 29 trials, 11,306 participants"), the result, and the link to the
 card's claim. The optional `locator` points to the place (page, table, figure, section).
+
+**For a summary of studies** (review, meta-analysis, guideline, reference page), the justification also says **what this claim rests on in it**,
+because one review can rest on patients for a claim and on mice for the next:
+
+- the summary says it → say it too: "the review bases this on three trials in patients", "on experiments in rats only";
+- it does not say → write that: "the review does not say whether this comes from humans or animals". Don't guess from its title or its subject. When the
+  claim matters (a dose, an effect, a risk), go back to the original study it cites (see "Reading a source").
+
+When the claim turns out to rest on animals or cells only, the card says so in bold (see "Verdicts").
 
 ## Quotes
 
