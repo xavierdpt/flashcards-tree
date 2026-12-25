@@ -1,25 +1,3 @@
-----------
-Software updates
-----------
-
-Allow to filter on publications that have references on human related studies or animal studies when searching.
-- animal + human
-- animal only
-- human only
-- neither
-
-Add "direct verbatim citations" to bibliographical references
-
-Add search by keywords with autocomplete.
-
-Add the possibility to add notes without disagreeing (so notes become independent to disagreeing) and a yes/no boolean that can be used for anything.
-
-Search by verbatim facts and sources.
-
-----------
-Other
-----------
-
 General principle : you cannot find what you don't look for, and dogma prevents looking even in face of people not finding answers
 
 Hair loss / hair loss associated to big stress ?

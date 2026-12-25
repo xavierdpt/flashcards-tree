@@ -5,6 +5,13 @@ asks for it. Ids created in part 1: "Vitamin B12 in the diet and deficiency" 236
 supplements" 237, "Forms and doses of vitamin B12 supplements" 238, "Fat-soluble vitamins" 239,
 "Vitamins B6, B9 and B12" 240. Three parts:
 
+**Update of 2026-12-25**: outside this plan, iron, magnesium and vitamin D became categories, each with a deck on the
+nutrient (diet and biochemistry together) beside its supplements deck: Iron 736 (decks 745 and 225), Magnesium 739 (746 and
+224), Vitamin D 740 (747, 229, and the receptor in 748). Selenium (737) and iodine (738) were added, without a
+supplements deck. Iron, zinc, selenium and iodine are now under "Trace elements" (735). Cards 1576, 1573, 1603 and 1604 moved from
+the supplements decks to the decks on the nutrients. The trees below don't show this. In part 3, vitamin D, magnesium and
+iron only need a deck on their biochemistry if one becomes useful; folate, calcium and zinc are unchanged.
+
 - **Part 1** reshapes the tree with the existing cards only: no card is written, reworded or deleted.
 - **Part 2** gives every vitamin at least one deck of its own. It needs new cards.
 - **Part 3** grows the nutrients, one at a time, to the full model below. It needs new cards.
