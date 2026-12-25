@@ -41,10 +41,10 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   const ids = sample(fc);
   const dir = path.join(tmp('fc-export-'), 'site');
   const r = exportSite(fc, dir, { now: new Date('2026-01-02T00:00:00Z') });
-  assert.deepEqual({ pages: r.pages, decks: r.decks, cards: r.cards }, { pages: 8, decks: 2, cards: 2 });
+  assert.deepEqual({ pages: r.pages, decks: r.decks, cards: r.cards }, { pages: 9, decks: 2, cards: 2 });
   const files = fs.readdirSync(dir).sort();
   assert.deepEqual(files, ['.nojekyll', `${ids.maths}-maths.html`, `${ids.deck}-integrals.html`, `${ids.fr}-francais.html`,
-    `${ids.frDeck}-conjugaison.html`, 'assets', 'data', 'game.html', 'index.html', 'my-cards.html', 'search.html'].sort());
+    `${ids.frDeck}-conjugaison.html`, 'assets', 'data', 'game.html', 'index.html', 'my-cards.html', 'search.html', 'storage.html'].sort());
   const deckPage = fs.readFileSync(path.join(dir, `${ids.deck}-integrals.html`), 'utf8');
   assert.match(deckPage, /<html lang="en">/);
   assert.match(deckPage, /<a href="index.html">My flashcards<\/a> › <a href="\d+-maths.html">Maths<\/a>/);
@@ -90,8 +90,9 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'data', 'cards.json'), 'utf8')),
     { [ids.deck]: [deck.cards[0].id], [ids.frDeck]: [frDeck.cards[0].id] });
   const mine = fs.readFileSync(path.join(dir, 'my-cards.html'), 'utf8');
-  for (const f of ['labels.js', 'store.js', 'card-view.js', 'my-cards.js']) assert.ok(mine.includes(`src="assets/${f}"`) && fs.existsSync(path.join(dir, 'assets', f)), f);
+  for (const f of ['labels.js', 'store.js', 'card-view.js', 'sync.js', 'my-cards.js']) assert.ok(mine.includes(`src="assets/${f}"`) && fs.existsSync(path.join(dir, 'assets', f)), f);
   assert.match(frPage, /href="my-cards.html">Mes cartes<\/a>/);
+  for (const f of ['my-cards.html', 'search.html', 'storage.html']) assert.match(fs.readFileSync(path.join(dir, f), 'utf8'), /<html lang="en">/, f);
 
   const index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   assert.match(index, /Generated on 2026-01-02/);

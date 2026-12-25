@@ -5,9 +5,12 @@
 //     screens and the keyboard. Moving a card always takes it out of the folder it comes from.
 //   - The cards disagreed with, with their reasons: first those updated since the reader disagreed
 //     (the version of the card is now greater than the one stored), which can be shown alone.
-//   - Their export: a JSON file of [{id, title, reason, version, current_version}], where the title is
-//     the text of the question, and version the one disagreed with; title and current_version are
-//     null for a card that is no longer on the site. Exporting stores nothing and removes nothing.
+//   - The cards with a note, and those flagged. A card can be in several lists.
+//   - Their export: a JSON file of [{id, title, disagreed, reason, version, current_version, note,
+//     flagged}], where the title is the text of the question, and version the one disagreed with;
+//     reason and version are null without a disagreement, note is null without a note, and title and
+//     current_version are null for a card that is no longer on the site. Exporting stores nothing and removes nothing.
+//   - Moving everything to another device, with an export to a file and an import: sync.js.
 //   - The questions come from the search index (data/search.json). Until it is loaded, the lists wait.
 // The page is drawn again after each change, here or in another tab; the texts being typed stay.
 (function () {
@@ -39,7 +42,7 @@
     var nodes = {};        // node id -> {title, parent, lang, page}
     var selected = {};     // card id -> true, in the current folder
     var shownFolder = null;
-    var limits = { folder: PAGE_SIZE, reasons: PAGE_SIZE };
+    var limits = { folder: PAGE_SIZE, reasons: PAGE_SIZE, notes: PAGE_SIZE, flags: PAGE_SIZE };
     var onlyUpdated = false;
     var dragged = null;    // ids of the cards being dragged
     var typing = null;     // {id: folder id or null for a new one, form}
@@ -54,18 +57,24 @@
     var loading = el('p', 'muted', L.loading);
     var toolbar = el('div', 'toolbar');
     var bookmarks = el('ul', 'bookmark-list');
+    var filterRow = el('div', 'toolbar');
+    var notes = el('ul', 'note-list');
+    var flags = el('ul', 'flag-list');
     var exportRow = el('div', 'toolbar');
     var reasons = el('ul', 'reason-list');
     var stored = el('p', 'muted');
+    var sync = el('section', 'sync');
+    window.FcSync.mount(sync, L);
     var folders = el('section'); // the list of folders stays in view within it
     [el('h2', null, L.folders), folderList, newFolder, el('p', 'muted', L.dragHint), error, toolbar, status, loading, bookmarks]
       .forEach(function (e) { folders.appendChild(e); });
-    [folders, el('h2', null, L.disagreements), exportRow, reasons, stored].forEach(function (e) { root.appendChild(e); });
+    [folders, el('h2', null, L.disagreements), filterRow, reasons, el('h2', null, L.notes), notes,
+      el('h2', null, L.flags), flags, el('h2', null, L.exportTitle), exportRow, el('h2', null, L.syncTitle), sync, stored].forEach(function (e) { root.appendChild(e); });
 
     /** Run a change of the store, and say why when it fails. */
     function attempt(kind, change, full) {
       error.textContent = '';
-      try { change(); } catch (err) { error.textContent = C.errorText(err, L, full); return false; }
+      try { change(); } catch (err) { C.tell(error, C.errorText(err, L, full)); return false; }
       C.changed(kind);
       return true;
     }
@@ -118,7 +127,7 @@
       typing = null;
       try {
         typing = { id: folder ? folder.id : null, form: C.folderForm(L, folder, function () { typing = null; draw(); }) };
-      } catch (err) { error.textContent = C.errorText(err, L, 'folderFull'); }
+      } catch (err) { C.tell(error, C.errorText(err, L, 'folderFull')); }
       draw();
       if (typing) typing.form.querySelector('input').focus();
     }
@@ -245,24 +254,70 @@
         }));
       }
       row.appendChild(button(L.remove, function () {
-        attempt('disagree', function () { S.removeReason(id); }, 'removeFull');
+        error.textContent = '';
+        try { C.removeDisagreement(id, L); } catch (err) { C.tell(error, C.errorText(err, L, 'removeFull')); }
       }, 'btn small quiet'));
       li.appendChild(row);
       return li;
     }
 
+    // ---- notes and flags ----
+
+    function noteRow(id, note) {
+      var li = el('li', 'card current');
+      li.setAttribute('data-id', id);
+      li.appendChild(body(id));
+      li.appendChild(el('p', 'why', note));
+      var row = el('div', 'toolbar');
+      row.appendChild(button(L.edit, function () { C.openNote(li, id, L); }));
+      li.appendChild(row);
+      return li;
+    }
+
+    function flagRow(id) {
+      var li = el('li', 'card current');
+      li.setAttribute('data-id', id);
+      li.appendChild(body(id));
+      var row = el('div', 'toolbar');
+      row.appendChild(button(L.unflag, function () { attempt('flag', function () { S.toggleFlag(id); }, 'removeFull'); }, 'btn small quiet'));
+      li.appendChild(row);
+      return li;
+    }
+
+    /** fill(), keeping the panels open in the list, with the text typed in them. */
+    function refill(list, ids, row, limit) {
+      var open = {};
+      list.querySelectorAll('.mark-panel').forEach(function (p) { open[p.closest('[data-id]').getAttribute('data-id')] = p; });
+      fill(list, ids, function (id) {
+        var li = row(id);
+        if (open[id]) li.querySelector('.question').after(open[id]);
+        return li;
+      }, limit);
+    }
+
+    /** The ids of the cards to export, in increasing order. */
+    function exported() {
+      var ids = {};
+      S.disagreed().concat(S.noted(), S.flagged()).forEach(function (id) { ids[id] = true; });
+      return Object.keys(ids).map(Number);
+    }
+
     function exportJson() {
-      var all = S.disagreements();
+      var all = S.disagreements(), written = S.notes(), flagged = S.flagged();
       var parser = new DOMParser();
-      var list = Object.keys(all).map(function (id) {
-        var card = cards[id];
-        return { id: Number(id), reason: all[id].reason, version: all[id].version, current: card ? card.version : null,
-          title: card ? parser.parseFromString(card.question, 'text/html').body.textContent.replace(/\s+/g, ' ').trim() : null };
-      }).map(function (x) { return { id: x.id, title: x.title, reason: x.reason, version: x.version, current_version: x.current }; });
+      var list = exported().map(function (id) {
+        var card = cards[id], d = all[id];
+        return {
+          id: id,
+          title: card ? parser.parseFromString(card.question, 'text/html').body.textContent.replace(/\s+/g, ' ').trim() : null,
+          disagreed: !!d, reason: d ? d.reason : null, version: d ? d.version : null, current_version: card ? card.version : null,
+          note: written[id] || null, flagged: flagged.indexOf(id) >= 0,
+        };
+      });
       var url = URL.createObjectURL(new Blob([JSON.stringify(list, null, 2) + '\n'], { type: 'application/json' }));
       var a = el('a');
       a.href = url;
-      a.download = 'flashcards-disagreements-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.download = 'flashcards-my-cards-' + new Date().toISOString().slice(0, 10) + '.json';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -290,9 +345,13 @@
       var all = S.disagreements();
       var disagreed = Object.keys(all).map(Number);
       var updated = cards ? disagreed.filter(function (id) { return isUpdated(id, all[id]); }) : [];
+      var written = S.notes(), noted = S.noted(), flagged = S.flagged().reverse(); // last flagged first
+      var count = exported().length;
       exportRow.textContent = '';
-      exportRow.appendChild(button(L.exportJson, exportJson, 'btn primary', !cards || !disagreed.length));
-      exportRow.appendChild(el('span', 'muted', disagreed.length ? disagreed.length + ' ' + (disagreed.length === 1 ? L.card : L.cards) : L.disagreementsNone));
+      exportRow.appendChild(button(L.exportJson, exportJson, 'btn primary', !cards || !count));
+      exportRow.appendChild(el('span', 'muted', count + ' ' + (count === 1 ? L.card : L.cards) + ' (' + L.exportNote + ')'));
+      filterRow.textContent = '';
+      filterRow.appendChild(el('span', 'muted', disagreed.length ? disagreed.length + ' ' + (disagreed.length === 1 ? L.card : L.cards) : L.disagreementsNone));
       if (updated.length) {
         var only = el('label');
         var box = el('input');
@@ -302,32 +361,31 @@
           onlyUpdated = box.checked;
           limits.reasons = PAGE_SIZE;
           draw();
-          exportRow.querySelector('input').focus({ preventScroll: true });
+          filterRow.querySelector('input').focus({ preventScroll: true });
         });
         only.appendChild(box);
         only.appendChild(document.createTextNode(' ' + L.onlyUpdated + ' (' + updated.length + ')'));
-        exportRow.appendChild(only);
+        filterRow.appendChild(only);
       } else onlyUpdated = false;
 
       drawToolbar(d, folder);
       if (cards) {
         fill(bookmarks, folder.cards.slice().reverse(), function (id) { return bookmarkRow(id, d, folder); }, 'folder');
         if (!folder.cards.length) bookmarks.appendChild(el('li', 'muted', L.folderEmpty));
-        var open = {};
-        reasons.querySelectorAll('.mark-panel').forEach(function (p) { open[p.closest('[data-id]').getAttribute('data-id')] = p; });
         var others = onlyUpdated ? [] : disagreed.filter(function (id) { return updated.indexOf(id) < 0; });
-        fill(reasons, updated.concat(others), function (id) {
-          var li = reasonRow(id, all[id]);
-          if (open[id]) li.querySelector('.question').after(open[id]);
-          return li;
-        }, 'reasons');
+        refill(reasons, updated.concat(others), function (id) { return reasonRow(id, all[id]); }, 'reasons');
+        refill(notes, noted, function (id) { return noteRow(id, written[id]); }, 'notes');
+        if (!noted.length) notes.appendChild(el('li', 'muted', L.notesNone));
+        refill(flags, flagged, flagRow, 'flags');
+        if (!flagged.length) flags.appendChild(el('li', 'muted', L.flagsNone));
       }
       if (active && active !== document.activeElement && active.isConnected) active.focus({ preventScroll: true });
 
-      var u = S.usage();
-      function kb(n) { return (n / 1000).toFixed(1) + ' kB'; }
-      stored.textContent = L.stored + ': ' + L.storedBookmarks + ' ' + kb(u.bookmarks) + ', ' +
-        L.storedDisagreements + ' ' + kb(u.disagreements) + ', ' + L.storedGame + ' ' + kb(u.game) + '.';
+      var a = S.audit();
+      stored.textContent = L.stored + ': ' + a.own.toLocaleString(document.documentElement.lang) + ' ' + L.characters + '. ';
+      var manage = el('a', null, L.storageManage);
+      manage.href = 'storage.html';
+      stored.appendChild(manage);
     }
 
     window.addEventListener('fc-change', draw);

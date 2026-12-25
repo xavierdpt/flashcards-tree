@@ -8,7 +8,9 @@
 //   search.html               the card search, with its filters; linked from the header, and from every
 //                             other category and deck page for its subtree (?in=<id>)
 //   my-cards.html             what the reader keeps in the browser: bookmark folders, cards disagreed
-//                             with, and their export to JSON; linked from the header
+//                             with, notes and flags, and their export to JSON; linked from the header
+//   storage.html              what takes room in the browser's storage, and removing it (assets/storage.js);
+//                             linked from my-cards.html and from the messages of a full storage
 //   data/tree.json            the outline of the tree: every node, with its card count, no cards
 //   data/cards.json           the card ids of every deck, for the game (the cards to leave out)
 //   data/search.json          the search index: the outline and the question of every card, loaded by
@@ -20,6 +22,8 @@
 //   assets/labels.js          shared/labels.js, the interface words by language
 //   assets/store.js           what is kept in localStorage, without the DOM (tested in test/store.test.js)
 //   assets/my-cards.js        my-cards.html
+//   assets/sync.js            its export to a file and import, to move everything to another device
+//                             (tested in test/sync.test.js)
 //   assets/card-view.js       builds a card (question, reveals, answer, explanation) from its JSON
 //   assets/deck.js            deck pages: loads the deck's JSON, one card at a time
 //   assets/search.js          the card search (search.html)
@@ -176,7 +180,7 @@ function searchBody(root, L, index) {
 <input type="search" aria-label="${esc(L.searchQuestions)}" placeholder="${esc(L.searchQuestions)}">
 <button type="submit" class="btn primary">${esc(L.search)}</button>
 <div class="search-filters">
-${[filter('media', L.searchMedia), filter('checked', L.searchChecked), filter('bookmarked', L.searchBookmarked), filter('disagreed', L.searchDisagreed), filter('updated', L.searchUpdated)].join('\n')}
+${[filter('media', L.searchMedia), filter('checked', L.searchChecked), filter('bookmarked', L.searchBookmarked), filter('disagreed', L.searchDisagreed), filter('updated', L.searchUpdated), filter('noted', L.searchNoted), filter('flagged', L.searchFlagged)].join('\n')}
 </div>
 </form>
 <div class="search-loading" hidden><progress max="1" value="0" aria-label="${esc(L.searchLoading)}"></progress><span class="muted">${esc(L.searchLoading)} <span data-percent></span></span></div>
@@ -363,9 +367,15 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
     }));
     fs.writeFileSync(path.join(target, 'my-cards.html'), page({
       lang: root.lang, title: L.myCards, siteTitle: root.title, refs, math: true,
-      scripts: ['labels.js', 'store.js', 'card-view.js', 'my-cards.js'],
+      scripts: ['labels.js', 'store.js', 'card-view.js', 'sync.js', 'my-cards.js'],
       body: `<h1>${esc(L.myCards)}</h1>\n<p class="muted">${esc(L.myCardsIntro)}</p>\n<noscript><p class="muted">${esc(L.needsJs)}</p></noscript>
 <div id="my-cards" data-src="data/search.json?v=${search.version}"></div>\n<footer class="muted">${esc(L.generated)} ${date}</footer>`,
+    }));
+    fs.writeFileSync(path.join(target, 'storage.html'), page({
+      lang: root.lang, title: L.storagePage, siteTitle: root.title, refs, math: true,
+      scripts: ['labels.js', 'store.js', 'card-view.js', 'sync.js', 'storage.js'],
+      body: `<p><a href="my-cards.html">← ${esc(L.myCards)}</a></p>\n<h1>${esc(L.storagePage)}</h1>\n<p class="muted">${esc(L.storageIntro)}</p>\n<noscript><p class="muted">${esc(L.needsJs)}</p></noscript>
+<div id="storage" class="my-cards" data-src="data/search.json?v=${search.version}"></div>\n<footer class="muted">${esc(L.generated)} ${date}</footer>`,
     }));
   }
 
@@ -390,7 +400,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
 <noscript><p class="muted">The game needs JavaScript.</p></noscript>`,
   }));
 
-  for (const f of ['style.css', 'store.js', 'card-view.js', 'my-cards.js', 'deck.js', 'search.js', 'references.js', 'game-logic.js', 'game.js']) {
+  for (const f of ['style.css', 'store.js', 'card-view.js', 'sync.js', 'my-cards.js', 'storage.js', 'deck.js', 'search.js', 'references.js', 'game-logic.js', 'game.js']) {
     fs.copyFileSync(path.join(HERE, 'site', f), path.join(target, 'assets', f));
   }
   if (sceneTotal) {
@@ -400,5 +410,5 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   fs.writeFileSync(path.join(target, 'assets', 'mathjax-config.js'), `window.MathJax = ${JSON.stringify(mathjaxConfig, null, 2)};\n`);
   fs.writeFileSync(path.join(target, 'assets', 'labels.js'), `window.FC_LABELS = ${JSON.stringify(LABELS, null, 2)};\n`);
   fs.writeFileSync(path.join(target, '.nojekyll'), '');
-  return { dir: target, pages: nodes.size + 3 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
+  return { dir: target, pages: nodes.size + 4 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
 }

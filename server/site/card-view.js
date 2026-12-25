@@ -17,7 +17,9 @@
 //   - a star at the top right bookmarks the card in the current folder, and the arrow beside it
 //     chooses this folder or makes a new one; the search can be limited to the folder (search.js);
 //   - a thumb down marks the card as one the reader disagrees with, and opens a panel for an
-//     optional reason; in the game, it also replaces the card. Both are kept in the browser by
+//     optional reason; in the game, it also replaces the card. Removing a disagreement that has a
+//     reason asks what to do with it (removeDisagreement below). A pencil opens the note of the card,
+//     independent of the disagreement, and a flag is a yes / no for anything. All are kept in the browser by
 //     store.js, and managed on my-cards.html (my-cards.js);
 //   - window.FcCards.labels(lang): the interface words (assets/labels.js, from shared/labels.js);
 //   - window.FcCards.typeset(element): MathJax on the maths of the element, once MathJax is ready
@@ -177,18 +179,28 @@
   }
 
   // ---- marks: the star bookmarks a card in the current folder, the thumb down records that the
-  // reader disagrees with it, with an optional reason. Everything is kept by store.js; what is typed
+  // reader disagrees with it, with an optional reason, the pencil opens its note, and the flag is a
+  // yes / no. Everything is kept by store.js; what is typed
   // is typed in panels under the question, which hold the room it needs in the storage. ----
   var S = window.FcStore.local;
   var THUMB_DOWN = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">' +
     '<path d="M7 3.5h9.5v11L12 21.5c-1.6 0-2.4-1-2.1-2.5l.8-4H4.6c-1.3 0-2.2-1.2-1.9-2.4l1.8-7.4c.3-1 1.2-1.7 2.5-1.7zM19 3.5h2.5v11H19z"/></svg>';
+  var PENCIL = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">' +
+    '<path d="M3.5 20.5l1.2-5L16.2 4a2 2 0 0 1 2.8 0l1 1a2 2 0 0 1 0 2.8L8.5 19.3z"/></svg>';
+  var FLAG = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">' +
+    '<path d="M5.5 21.5v-18M5.5 4c4-2 8 2 13.5 0v9.5c-5.5 2-9.5-2-13.5 0z"/></svg>';
   var MARKS = {
     bookmark: { off: '☆', on: '★' },
     disagree: { off: THUMB_DOWN, on: THUMB_DOWN }, // filled by the style sheet when on
+    note: { off: PENCIL, on: PENCIL },
+    flag: { off: FLAG, on: FLAG },
   };
 
-  /** The ids of the cards bookmarked in the current folder, or of those disagreed with. */
-  function marked(kind) { return kind === 'bookmark' ? S.currentFolder().cards : S.disagreed(); }
+  /** The ids of the cards with a mark; the bookmarks are those of the current folder. */
+  function marked(kind) {
+    if (kind === 'bookmark') return S.currentFolder().cards;
+    return kind === 'note' ? S.noted() : kind === 'flag' ? S.flagged() : S.disagreed();
+  }
 
   function folderName(folder, L) { return folder.name || L.defaultFolder; }
 
@@ -216,14 +228,30 @@
 
   /** What to tell the reader when a write failed; `full` names the message for a full storage. */
   function errorText(err, L, full) {
+    if (err.code === 'LONG') return L.noteTooLong;
     if (err.code !== 'FULL' && err.code !== 'OFF') throw err;
     return err.code === 'FULL' ? L[full] : L.storageOff;
+  }
+
+  /** Show `text` in `node`; "{storage}" becomes a link to storage.html, in another tab: a text may be being typed here. */
+  function tell(node, text) {
+    var parts = text.split('{storage}');
+    node.textContent = parts[0];
+    parts.slice(1).forEach(function (rest) {
+      var a = el('a');
+      a.href = 'storage.html';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = labels(document.documentElement.lang).storagePage;
+      node.appendChild(a);
+      node.appendChild(document.createTextNode(rest));
+    });
   }
 
   function message(text) {
     var p = el('p', 'mark-message');
     p.setAttribute('role', 'alert');
-    p.textContent = text;
+    tell(p, text);
     return p;
   }
 
@@ -265,6 +293,127 @@
     return p;
   }
 
+  /** A labelled box for a text of at most `max` characters, with their count; returns the textarea.
+   *  `length`, when given, is what to count instead of the text in the box. */
+  function textBox(parent, text, value, max, length) {
+    var label = el('label');
+    label.textContent = text;
+    var box = el('textarea');
+    box.rows = 3;
+    box.maxLength = max;
+    box.value = value || '';
+    var count = el('span', 'muted mark-count');
+    function draw() { count.textContent = (length ? length(box.value) : box.value.length) + ' / ' + max; }
+    box.addEventListener('input', draw);
+    draw();
+    label.appendChild(box);
+    parent.appendChild(label);
+    parent.appendChild(count);
+    return box;
+  }
+
+  /**
+   * Remove the disagreement with a card, then call `done`. When it has a reason, a dialog asks first
+   * what to do with it: Save adds it, as edited, to the note of the card; Clear deletes it; OK only
+   * asks the reader to choose; Escape changes nothing. `typed`: {text, token} of an open panel, for
+   * a reason not saved yet, with the room it holds.
+   */
+  function removeDisagreement(id, L, done, typed) {
+    var stored = S.disagreements()[id];
+    var reason = (typed && window.FcStore.cleanLines(typed.text, window.FcStore.MAX_REASON)) || (stored && stored.reason);
+    function finish() {
+      changed('disagree');
+      changed('note');
+      if (done) done();
+    }
+    if (!reason) {
+      S.removeReason(id, typed && typed.token);
+      finish();
+      return;
+    }
+    sweep();
+    var d = el('dialog', 'mark-dialog mark-panel');
+    var title = el('h2');
+    title.textContent = L.keepTitle;
+    d.setAttribute('aria-label', L.keepTitle);
+    d.appendChild(title);
+    var text = el('p');
+    text.textContent = L.keepText;
+    d.appendChild(text);
+    var box = textBox(d, L.keepReason, reason, window.FcStore.MAX_REASON, function (t) { return S.joined(id, t).length; });
+    var note = S.notes()[id];
+    if (note) {
+      var name = el('p', 'muted');
+      name.textContent = L.keepNote;
+      d.appendChild(name);
+      var kept = el('p', 'why');
+      kept.textContent = note;
+      d.appendChild(kept);
+    }
+    var alertLine = message('');
+    d.appendChild(alertLine);
+    var token = typed && typed.token, own = null;
+    if (token == null) {
+      try { token = own = S.reserveReason(id); } catch (err) { // it can still be kept as it is, or deleted
+        box.readOnly = true;
+      }
+    }
+    function choose(change) {
+      return function () {
+        try { change(); } catch (err) { tell(alertLine, errorText(err, L, 'removeFull')); return; }
+        d.close();
+        finish();
+      };
+    }
+    var actions = el('div', 'mark-actions');
+    var ok = action(L.ok, function () { alertLine.textContent = L.keepChoose; }, 'btn small primary');
+    actions.appendChild(ok);
+    actions.appendChild(action(L.keepSave, choose(function () { S.moveReason(id, box.value, token); })));
+    actions.appendChild(action(L.keepClear, choose(function () { S.removeReason(id, token); })));
+    d.appendChild(actions);
+    d.addEventListener('keydown', function (e) { e.stopPropagation(); }); // not the shortcuts of the page
+    d.addEventListener('close', function () { if (own != null) S.release(own); d.remove(); });
+    document.body.appendChild(d);
+    if (own != null) hold(d, own);
+    d.showModal();
+    ok.focus();
+  }
+
+  /** The panel of the note of a card, in `host`; closed when it is open. */
+  function openNote(host, id, L) {
+    var open = host.querySelector('[data-panel="note"]');
+    if (open) { open.remove(); sweep(); return; }
+    sweep();
+    notice(host, '');
+    var token;
+    try { token = S.reserveNote(id); } catch (err) { notice(host, errorText(err, L, 'noteFull')); return; }
+    var before = S.notes()[id];
+    var p = panel(host, 'note');
+    hold(p, token);
+    var box = textBox(p, L.noteLabel, before, window.FcStore.MAX_NOTE);
+    var alertLine = message('');
+    p.appendChild(alertLine);
+    function close() { p.remove(); sweep(); }
+    function write(text) {
+      try { S.setNote(id, text, token); } catch (err) { tell(alertLine, errorText(err, L, 'noteFull')); return false; }
+      close();
+      changed('note');
+      return true;
+    }
+    p.fcSave = function () { return box.value === (before || '') || write(box.value); };
+    var actions = el('div', 'mark-actions');
+    p.appendChild(actions);
+    actions.appendChild(action(L.save, function () { write(box.value); }, 'btn small primary'));
+    actions.appendChild(action(L.close, close));
+    if (before) actions.appendChild(action(L.noteRemove, function () { write(''); }, 'btn small quiet'));
+    box.focus();
+  }
+
+  /** Save the notes being typed in `root`, before its cards go; false when one could not be saved. */
+  function saveNotes(root) {
+    return Array.prototype.every.call(root.querySelectorAll('[data-panel="note"]'), function (p) { return p.fcSave(); });
+  }
+
   /** "Updated since you disagreed (version 1 → 3)" */
   function updatedText(L, from, to) { return L.updatedSince.replace('{from}', from).replace('{to}', to); }
 
@@ -290,24 +439,12 @@
     var token = null, box = null;
     var alertLine = message('');
     try { token = S.reserveReason(id); } catch (err) {
-      alertLine.textContent = errorText(err, L, before == null && !game ? 'markedFull' : 'reasonFull');
+      tell(alertLine, errorText(err, L, before == null && !game ? 'markedFull' : 'reasonFull'));
     }
     function close() { p.remove(); sweep(); }
     if (token != null) {
       hold(p, token);
-      var label = el('label');
-      label.textContent = L.reason;
-      box = el('textarea');
-      box.rows = 3;
-      box.maxLength = window.FcStore.MAX_REASON;
-      box.value = before || '';
-      var count = el('span', 'muted mark-count');
-      var draw = function () { count.textContent = box.value.length + ' / ' + box.maxLength; };
-      box.addEventListener('input', draw);
-      draw();
-      label.appendChild(box);
-      p.appendChild(label);
-      p.appendChild(count);
+      box = textBox(p, L.reason, before, window.FcStore.MAX_REASON);
     }
     if (stored && version > stored.version) {
       var updated = el('p', 'updated-since');
@@ -325,13 +462,14 @@
     if (game) {
       var failed = false;
       var confirm = action(game.canReplace ? L.disagreeReplace : L.disagreeKeep, function () {
+        if (!saveNotes(host)) return; // the card may go
         if (!failed) {
           try {
             if (box) S.setReason(id, box.value, version, token);
             else S.setReason(id, before || '', version);
           } catch (err) { // the text stays; the next click goes on without recording it
             failed = true;
-            alertLine.textContent = errorText(err, L, 'disagreeFull');
+            tell(alertLine, errorText(err, L, 'disagreeFull'));
             confirm.textContent = L.disagreeSkip;
             return;
           }
@@ -346,7 +484,7 @@
       if (box) {
         actions.appendChild(action(L.save, function () {
           try { S.setReason(id, box.value, null, token); } catch (err) {
-            alertLine.textContent = errorText(err, L, 'reasonFull');
+            tell(alertLine, errorText(err, L, 'reasonFull'));
             return;
           }
           close();
@@ -356,7 +494,7 @@
       if (stored && version > stored.version) {
         actions.appendChild(action(L.stillDisagree, function () { // with the reason as it is typed
           try { S.setReason(id, box ? box.value : before, version, token); } catch (err) {
-            alertLine.textContent = errorText(err, L, 'removeFull');
+            tell(alertLine, errorText(err, L, 'removeFull'));
             return;
           }
           close();
@@ -365,12 +503,9 @@
       }
       actions.appendChild(action(L.close, close));
       actions.appendChild(action(L.disagreeRemove, function () {
-        try { S.removeReason(id, token); } catch (err) {
-          alertLine.textContent = errorText(err, L, 'removeFull');
-          return;
+        try { removeDisagreement(id, L, close, box && { text: box.value, token: token }); } catch (err) {
+          tell(alertLine, errorText(err, L, 'removeFull'));
         }
-        close();
-        changed('disagree');
       }, 'btn small quiet'));
     }
     if (box) box.focus();
@@ -401,7 +536,7 @@
       if (!name) { input.focus(); return; }
       try {
         if (folder) S.renameFolder(folder.id, name, token); else S.addFolder(name, token);
-      } catch (err) { alertLine.textContent = errorText(err, L, 'folderFull'); return; }
+      } catch (err) { tell(alertLine, errorText(err, L, 'folderFull')); return; }
       close();
       changed('bookmark');
     });
@@ -458,6 +593,12 @@
   /** The buttons at the top right of a card. */
   function marksOf(id, lang, L, game, version) {
     var marks = el('div', 'marks');
+    marks.appendChild(markButton('flag', id, lang, function (host) {
+      notice(host, '');
+      try { S.toggleFlag(id); } catch (err) { notice(host, errorText(err, L, 'flagFull')); return; }
+      changed('flag');
+    }));
+    marks.appendChild(markButton('note', id, lang, function (host) { openNote(host, id, L); }));
     marks.appendChild(markButton('disagree', id, lang, function (host) { openReason(host, id, L, game, version); }));
     marks.appendChild(markButton('bookmark', id, lang, function (host) {
       notice(host, '');
@@ -558,5 +699,5 @@
   }
 
   window.FcCards = { labels: labels, render: render, typeset: typeset, load: load, marked: marked, folderName: folderName, folderForm: folderForm,
-    openReason: openReason, updatedText: updatedText, errorText: errorText, changed: changed, zoomOpen: function () { return !!overlay; } };
+    openReason: openReason, openNote: openNote, saveNotes: saveNotes, removeDisagreement: removeDisagreement, updatedText: updatedText, errorText: errorText, tell: tell, changed: changed, zoomOpen: function () { return !!overlay; } };
 })();

@@ -134,7 +134,7 @@ The **Search** button in the header opens `search.html` (`server/site/search.js`
 `test/search.test.js`), a search over the questions of all the cards, with a filter for the cards
 that have an image or a 3D scene, one for the fact-checked cards (those with a verdict, hence
 references, and not edited since), one for the bookmarked cards, one for the cards the reader
-disagrees with and one for those updated since; the filters add up. Every other category and deck page links to it for its own subtree
+disagrees with, one for those updated since, one for those with a note and one for those flagged; the filters add up. Every other category and deck page links to it for its own subtree
 (`?in=<id>`). The address keeps the search, so reloading runs it again. The results are
 the cards themselves, with their reveal buttons: each result loads its deck's JSON when it nears the
 screen. The search looks in the plain-text version of each question, stored with the card (`cards.question_text`). It is
@@ -150,8 +150,15 @@ the current folder or makes a new one. A card can be in several folders, and the
 filter of the search, only looks at the current one (a search without words gives every card, within
 the filters checked).
 
-The thumb down marks a card the reader **disagrees** with, and opens a panel for an optional reason (255
-characters at most). The filter "Disagreed" lists these cards.
+The thumb down marks a card the reader **disagrees** with, and opens a panel for an optional reason (1000
+characters at most, line breaks kept). The filter "Disagreed" lists these cards. Removing a disagreement that has a
+reason opens a dialog: Save adds the reason to the note of the card (below the note already there; refused when both
+exceed 1000 characters), Clear deletes the reason and leaves the note as it is, OK only asks the reader to
+choose, and Escape cancels.
+
+The pencil opens the **note** of the card (1000 characters at most), independent of any disagreement, and the **flag** is a
+yes / no the reader can use for anything. The filters "With a note" and "Flagged" list these cards. Both work during a
+game too, without replacing the card, and a note being typed is saved when the card goes.
 
 Every card has a **version** (`cards.version`), which starts at 1 and is raised by each change to its text or
 its citations (by triggers of the database) and to its images or 3D scene (by `fc_sync_media`, which compares
@@ -160,15 +167,32 @@ a later one, My cards, the panel of the card and the search filter "Updated sinc
 then removes the disagreement or, with "I still disagree", keeps it for the new version.
 
 The **My cards** button in the header opens `my-cards.html` (`server/site/my-cards.js`): the bookmark folders
-(create, rename, delete, move cards from one to another by drag and drop or with a list), and the cards
-disagreed with, which can be exported to a JSON file, `[{id, title, reason, version, current_version}]`, where the title is the text of the question.
-Those updated since come first, and can be shown alone.
+(create, rename, delete, move cards from one to another by drag and drop or with a list), the cards
+disagreed with (those updated since come first, and can be shown alone), those with a note and those flagged. These three
+lists can be exported to one JSON file, `[{id, title, disagreed, reason, version, current_version, note, flagged}]`, where the
+title is the text of the question.
+
+My cards also **moves everything to another device** (`server/site/sync.js`, tested in `test/sync.test.js`): bookmarks,
+disagreements, notes, flags and game go in one file, shared (Web Share API) or downloaded, then imported on
+the other device. An import replaces everything, after a warning; nothing is merged. The file is a `.zip` by default, or the same zip
+named `.zip.txt`, or a `.txt` (its JSON), because some browsers, Chrome among them, refuse to share a zip; the choice is
+remembered. The page tells when the last export was made, from which kind of device, and whether anything changed
+since, with a note that this may be inaccurate (a download is recorded when it starts). This history travels with the
+data (key `sync`).
+
+`storage.html` (`server/site/storage.js`), linked from My cards and from the messages of a full storage, shows the room used:
+by kind of data, by the other sites of the same address (their total only), and an estimate of what is left (browsers
+do not tell their limit). Each kind can be removed, after a warning that offers to export first, and so can each of the 20 longest
+notes and reasons.
 
 All this stays in the browser, in `localStorage`, through `server/site/store.js` (tested in
-`test/store.test.js`): keys `fc-folders` and `fc-reasons` (the reason, or `[version, reason]` after version 1), kept small, with ids that follow a card moved
-to another deck. The arrays of the first version (`fc-bookmarks`, `fc-disagreements`) are merged in. The room a text
-may need is reserved before it can be typed (`fc-reserve`), and a full or disabled storage is reported beside
-the control used. The storage is shared by all the sites of the same `<user>.github.io`.
+`test/store.test.js`): keys `folders`, `reasons` (the reason, or `[version, reason]` after version 1), `notes`, `flags`, `game`, ..., all with the prefix `flashcards-tree:`, kept small, with ids that follow a card moved
+to another deck. The keys used before there was this prefix (`fc-...`) are moved to the new ones when a page opens. The room a text
+may need is reserved before it can be typed (key `reserve`), and a full or disabled storage is reported beside
+the control used. The storage is shared by all the sites of the same `<user>.github.io`: an export takes only
+the keys with the prefix, and an import clears only those. `KEY_REGISTRY`, in `store.js`, lists every key with its former names and the
+shape of its value: a key that is not in it can't be written, an old key without the expected shape is not moved, and a file
+with a value of another shape is refused. An import stores only the keys of the registry, after moving the former names in the file.
 
 The **Game** button in the header opens `game.html`, a game for several players run by a game
 master (`server/site/game.js`, rules in `server/site/game-logic.js`, tested in

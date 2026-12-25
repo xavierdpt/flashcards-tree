@@ -14,8 +14,8 @@
   'use strict';
   var G = window.FcGame;
   var C = window.FcCards;
-  var KEY_GAME = 'fc-game';
-  var KEY_SETUP = 'fc-game-setup';
+  var KEY_GAME = window.FcStore.GAME_KEY;
+  var KEY_SETUP = window.FcStore.SETUP_KEY;
   var S = window.FcStore && window.FcStore.local;
   var rng = Math.random;
 
@@ -59,14 +59,14 @@
     try { S.write(key, value); } catch (e) {
       text = e.code === 'OFF' ? 'This browser does not let the site store data: reloading the page will lose the game.'
         : key === KEY_GAME ? 'This browser’s storage is full, so the game can no longer be saved: reloading the page will lose the latest turns. ' +
-          'You can make room in My cards.'
+          'You can make room in {storage}.'
           : 'This browser’s storage is full: this setup will not be remembered.';
     }
     if (!warning) {
       warning = h('p', { class: 'error', role: 'alert' });
       root.before(warning);
     }
-    warning.textContent = text;
+    C.tell(warning, text);
     warning.hidden = !text;
   }
 
@@ -376,10 +376,16 @@
       h('span', { class: 'tag', text: (cur.mode === 'drawn' ? 'drawn deck: ' : 'picked deck: ') + points + ' points' })]));
     var list = h('ol', { class: 'cards game-card' });
     var status = h('p', { class: 'muted', text: 'Loading the card…' });
+    function judge(correct) {
+      if (!C.saveNotes(list)) return; // a note being typed; its panel says why it could not be saved
+      G.answer(state, correct, rng);
+      saveGame();
+      render();
+    }
     var verdict = h('div', { class: 'verdict', hidden: true }, [
       h('span', { class: 'muted', text: 'Game master: ' }),
-      button('Correct (+' + points + ')', function () { G.answer(state, true, rng); saveGame(); render(); }, 'btn correct'),
-      button('Wrong (0)', function () { G.answer(state, false, rng); saveGame(); render(); }, 'btn wrong'),
+      button('Correct (+' + points + ')', function () { judge(true); }, 'btn correct'),
+      button('Wrong (0)', function () { judge(false); }, 'btn wrong'),
     ]);
     panel.appendChild(status);
     panel.appendChild(list);

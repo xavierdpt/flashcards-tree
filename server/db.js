@@ -1516,7 +1516,7 @@ export class FlashcardsTree {
   }
 
   root() {
-    return this.db.prepare('SELECT id, title FROM nodes WHERE parent_id IS NULL').get() || null;
+    return this.db.prepare('SELECT id, title, lang FROM nodes WHERE parent_id IS NULL').get() || null;
   }
 
   summary(id) {

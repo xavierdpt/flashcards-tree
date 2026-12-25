@@ -86,8 +86,16 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .mark[aria-pressed="true"] svg { fill: currentColor; }
 .mark-bookmark:hover, .mark-bookmark[aria-pressed="true"] { color: var(--primary); }
 .mark-disagree:hover, .mark-disagree[aria-pressed="true"] { color: #c62828; }
+.mark-note:hover, .mark-note[aria-pressed="true"] { color: var(--primary); }
+.mark-flag:hover, .mark-flag[aria-pressed="true"] { color: #b26a00; }
 .mark-folders { padding: 2px 6px 2px 0; font-size: 1rem; }
-/* typed or chosen under the question: the reason of a disagreement, the bookmark folder */
+/* typed or chosen under the question: the reason of a disagreement, the note, the bookmark folder;
+   the dialog asks what to do with the reason of a disagreement removed */
+.mark-dialog { width: min(560px, calc(100vw - 32px)); border: none; box-shadow: 0 6px 30px rgba(22, 33, 66, 0.35); }
+.mark-dialog.mark-panel { margin: auto; padding: 16px 18px; background: var(--white); }
+.mark-dialog::backdrop { background: rgba(22, 33, 66, 0.45); }
+.mark-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.why { white-space: pre-line; overflow-wrap: anywhere; }
 .mark-panel { margin: 10px 0; padding: 10px 12px; background: var(--bg); border-radius: 8px; font-size: 0.9rem; clear: right; }
 .mark-panel p { margin: 0 0 6px; }
 .updated-since { font-size: 0.85rem; font-weight: 700; }
@@ -145,7 +153,16 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .js .my-cards .question { font-size: 1rem; }
 .my-cards .where { font-size: 0.8rem; }
 .my-cards .where a { color: var(--grey); }
-.my-cards .why { margin: 6px 0; overflow-wrap: anywhere; }
+.my-cards .why { margin: 6px 0; }
+.storage-bar { display: flex; height: 14px; margin: 0 0 8px; border-radius: 7px; overflow: hidden; background: var(--white); border: 1px solid var(--grey-light); }
+.storage-bar .own { background: var(--primary); }
+.storage-bar .others { background: var(--grey); }
+.storage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; margin-bottom: 4px; background: var(--white); border-radius: 8px; }
+.storage-row strong { flex: 1 1 200px; }
+.sync-status { margin: 0 0 8px; }
+.sync-status p { margin: 0 0 4px; }
+.sync-status .sync-note { margin-top: 6px; font-size: 0.85rem; }
+.my-cards .sync-status ul { margin: 4px 0 0; padding-left: 20px; list-style: disc; font-size: 0.9rem; }
 .drag-count { position: absolute; top: -100px; left: 0; background: var(--primary); color: var(--white); border-radius: 12px; padding: 4px 12px; font-weight: 600; }
 .leave-out { display: block; margin: 10px 0 0; cursor: pointer; }
 

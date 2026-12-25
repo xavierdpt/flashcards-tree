@@ -1,7 +1,7 @@
 // Card search (search.html): the cards whose question has every word typed (case and accents
 // ignored), optionally only those with an image or a 3D scene, only those that are fact-checked, only
-// those bookmarked in the current folder, only those the reader disagrees with, or only those updated
-// since the reader disagreed (all kept in the browser, store.js).
+// those bookmarked in the current folder, only those the reader disagrees with, only those updated
+// since the reader disagreed, only those with a note, or only those flagged (all kept in the browser, store.js).
 //   - The address holds the search: ?in=<node id> limits it to a subtree (the links of the category
 //     and deck pages), q=<words> and <filter>=1 are written by each search, so that reloading, or
 //     coming back from a card, runs it again.
@@ -224,6 +224,8 @@
       var lists = [];
       if (filters.bookmarked.checked) lists.push(FcCards.marked('bookmark'));
       if (filters.disagreed.checked) lists.push(FcCards.marked('disagree'));
+      if (filters.noted.checked) lists.push(FcCards.marked('note'));
+      if (filters.flagged.checked) lists.push(FcCards.marked('flag'));
       if (filters.updated.checked) {
         var mine = root.FcStore.local.disagreements();
         lists.push(index.cards.filter(function (c) { return mine[c.id] && c.version > mine[c.id].version; })

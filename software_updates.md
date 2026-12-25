@@ -10,7 +10,8 @@ SFT2 Add "direct verbatim citations" to bibliographical references
 
 SFT3 Add search by keywords with autocomplete.
 
-SFT4 Add the possibility to add notes without disagreeing (so notes become independent to disagreeing) and a yes/no boolean that can be used for anything.
+[In progress]
+SFT4 (done) Add the possibility to add notes without disagreeing (so notes become independent to disagreeing) and a yes/no boolean that can be used for anything.
 
 SFT5 Search by verbatim facts and sources.
 
@@ -21,6 +22,6 @@ SFT7 Add a meeting preparation system : local storage, space allocation using da
 
 SFT8 Prepare a documentation link for this website features and the process used to attempt to verify information, the documentation itself will be multiple pages.
 
-SFT9 Add possibility to export local storage to zip file, and if possible share that zip file when on mobile phone using appropriate sharing apis.
+SFT9 (done) Add possibility to export local storage to zip file, and if possible share that zip file when on mobile phone using appropriate sharing apis.
 
-SFT10 Add a local storage audit and cleanup features to see and remove what takes too much space.
+SFT10 (done) Add a local storage audit and cleanup features to see and remove what takes too much space.

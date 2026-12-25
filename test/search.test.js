@@ -44,7 +44,7 @@ test('search: search.html has the form with the exact size of the index, which h
   const page = read('search.html');
   assert.match(page, new RegExp(`data-root="${s.root}" data-src="data/search.json\\?v=[0-9a-f]{10}" data-bytes="${s.json.length}"`));
   for (const f of ['labels.js', 'card-view.js', 'search.js']) assert.ok(page.includes(`src="assets/${f}"`), f);
-  assert.deepEqual([...page.matchAll(/data-filter="(\w+)"/g)].map((m) => m[1]), ['media', 'checked', 'bookmarked', 'disagreed', 'updated']);
+  assert.deepEqual([...page.matchAll(/data-filter="(\w+)"/g)].map((m) => m[1]), ['media', 'checked', 'bookmarked', 'disagreed', 'updated', 'noted', 'flagged']);
   assert.deepEqual(JSON.parse(s.json).cards.filter((c) => c.version).map((c) => [c.id, c.version]), [[s.hem, 2]]); // 1 is left out
   assert.deepEqual([s.seam, s.hem].map((id) => s.index.cards.find((c) => c.id === id).version), [1, 2]);
   assert.doesNotMatch(s.json.toString(), /secret/);
