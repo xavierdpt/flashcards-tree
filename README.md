@@ -180,6 +180,16 @@ remembered. The page tells when the last export was made, from which kind of dev
 since, with a note that this may be inaccurate (a download is recorded when it starts). This history travels with the
 data (key `sync`).
 
+The **user guide** (`guide.html`, linked at the bottom of every page) has one page per Markdown file of `docs/`, listed in
+`GUIDE_SECTIONS` (`server/guide.js`, which also gives the format). `{{checked}}` and the like are replaced by the numbers of the site
+at each export; a link or a number that does not exist stops it. The labels of the cards link to its sections. The pages under
+"Health and personal care" say that they are not medical advice (`MEDICAL_ROOT`).
+
+`log.html` (`server/check-log.js`, `server/site/check-log.js`) shows the last 1,000 entries of the log of the fact-checking, with what
+changed in the text (compared by words with [jsdiff](https://github.com/kpdecker/jsdiff) at the export), shown one above the other, side by side or
+in the text, as the reader chooses. The entries are written by the `log_*` triggers of `server/db.js` in the table `check_log`, which is kept under 50 MB
+(`MAX_LOG_SIZE`); the reason of a change reaches them through `fc_reason`, filled for the time of a transaction (`_withReason`).
+
 `stats.html` (`server/stats.js`), linked at the bottom of the main page, gives the number of everything (nodes, cards, words,
 images, citations, sources...) and the size of things. It is computed at each export.
 

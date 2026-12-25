@@ -14,8 +14,9 @@ import { exportSite } from './export.js';
 import {
   addFulltext, collectFulltexts, findFulltexts, FULLTEXT_OUTCOMES, FULLTEXT_STATUSES, fulltextCandidates, recordFulltext, resetFulltexts,
 } from './fulltexts.js';
-import { MAX_CARD_QUOTES, MAX_FULLTEXT_NOTE, MAX_QUOTE, QUOTE_ORIGINS } from './limits.js';
+import { MAX_CARD_QUOTES, MAX_FULLTEXT_NOTE, MAX_LOG_REASON, MAX_QUOTE, QUOTE_ORIGINS } from './limits.js';
 import { setQuotes } from './quotes.js';
+import { LOG_KINDS, readLog } from './check-log.js';
 
 const id = z.number().int().positive();
 const tags = z.array(z.string()).min(MIN_TAGS).max(MAX_TAGS);
@@ -44,6 +45,10 @@ function refuseIfDumped(fc, ids, what) {
 }
 
 const deckOfCards = (fc, ids) => [...new Set(ids.map((c) => fc._card(c).deck_id))];
+
+/** The reason of a change that the log of the fact-checking records. */
+const logReason = (when) => z.string().max(MAX_LOG_REASON).optional()
+  .describe(`required (REASON_REQUIRED) ${when}: why, in one or two sentences for a reader; published in the log`);
 
 export const ops = {
   list_tags: {
@@ -186,10 +191,12 @@ export const ops = {
     description: 'Change the question, its plain-text version, short answer and/or explanation of one card. A ' +
       'handwritten question_text is kept when the question changes: update it too. To change several ' +
       'cards, use an editing session.',
-    input: { id, question: z.string().optional(), question_text: questionText, short_answer: z.string().optional(), explanation: z.string().optional() },
+    input: { id, question: z.string().optional(), question_text: questionText, short_answer: z.string().optional(), explanation: z.string().optional(),
+      reason: logReason('when the card is fact-checked') },
     run: (fc, a) => {
       refuseIfDumped(fc, deckOfCards(fc, [a.id]), 'changing its cards');
-      return fc.updateCard(a.id, { question: a.question, question_text: a.question_text, short_answer: a.short_answer, explanation: a.explanation });
+      return fc.updateCard(a.id, { question: a.question, question_text: a.question_text, short_answer: a.short_answer, explanation: a.explanation },
+        { reason: a.reason });
     },
   },
 
@@ -197,8 +204,8 @@ export const ops = {
     write: true,
     description: 'Delete cards. Refused (CARD_HAS_FACTS) for a card that carries verbatim facts: attach them to another ' +
       'card, then detach them from this one, first.',
-    input: { ids: z.array(id).min(1) },
-    run: (fc, a) => { refuseIfDumped(fc, deckOfCards(fc, a.ids), 'deleting its cards'); return fc.deleteCards(a.ids); },
+    input: { ids: z.array(id).min(1), reason: logReason('when a card is fact-checked, cited or marked "to be fact-checked"') },
+    run: (fc, a) => { refuseIfDumped(fc, deckOfCards(fc, a.ids), 'deleting its cards'); return fc.deleteCards(a.ids, { reason: a.reason }); },
   },
 
   move_cards: {
@@ -515,8 +522,8 @@ export const ops = {
     write: true,
     description: 'Remove a citation from a card. Refused when it would leave a fact-checked card without ' +
       'supporting or nuancing source (reset_fact_check first).',
-    input: { card_id: id, source_id: id },
-    run: (fc, a) => fc.uncite(a.card_id, a.source_id),
+    input: { card_id: id, source_id: id, reason: logReason('when the card is fact-checked') },
+    run: (fc, a) => fc.uncite(a.card_id, a.source_id, { reason: a.reason }),
   },
 
   record_fact_check: {
@@ -529,15 +536,23 @@ export const ops = {
       card_id: id,
       verdict: z.enum(VERDICTS),
       summary: z.string().min(1).max(MAX_FACT_CHECK_SUMMARY),
+      reason: z.string().min(1).max(MAX_LOG_REASON).describe('published in the log: in one or two sentences for a reader, what was wrong and what the card says now, or what confirms it'),
     },
-    run: (fc, a) => fc.recordFactCheck({ cardId: a.card_id, verdict: a.verdict, summary: a.summary }),
+    run: (fc, a) => fc.recordFactCheck({ cardId: a.card_id, verdict: a.verdict, summary: a.summary, reason: a.reason }),
   },
 
   reset_fact_check: {
     write: true,
     description: 'Drop the fact-check verdicts of cards (their citations stay): they are marked "to be fact-checked" and become candidates again.',
-    input: { ids: z.array(id).min(1).describe('card ids') },
-    run: (fc, a) => fc.resetFactCheck(a.ids),
+    input: { ids: z.array(id).min(1).describe('card ids'), reason: z.string().min(1).max(MAX_LOG_REASON).describe('why the check no longer holds; published in the log') },
+    run: (fc, a) => fc.resetFactCheck(a.ids, { reason: a.reason }),
+  },
+
+  check_log: {
+    description: 'The log of the fact-checking, newest first (references.md, "The log"): verdicts, changes of the text or of the citations of ' +
+      'checked cards, resets, deletions, assessments of facts; with the values before and after, and the reason. Written by the database only.',
+    input: { card_id: id.optional(), kind: z.enum(LOG_KINDS).optional(), limit: z.number().int().min(1).max(200).default(20) },
+    run: (fc, a) => readLog(fc, { cardId: a.card_id, kind: a.kind, limit: a.limit }),
   },
 
   // ---- reading sources in a visible browser (references.md, "Reading a source")
@@ -746,8 +761,9 @@ export const ops = {
     input: {
       discard: z.boolean().default(false).describe('drop all edits instead of committing them'),
       allow_delete: z.boolean().default(false).describe('delete the cards that are in no file'),
+      reason: logReason('when the text of a fact-checked card changes, or a card in fact-checking is deleted; it is logged for each of them'),
     },
-    run: (fc, a) => editClose(fc, { discard: a.discard ?? false, allowDelete: a.allow_delete ?? false }),
+    run: (fc, a) => editClose(fc, { discard: a.discard ?? false, allowDelete: a.allow_delete ?? false, reason: a.reason }),
   },
 
   check: {

@@ -102,20 +102,20 @@ test('fact check needs a supporting or nuancing source; the last one cannot be r
   const s1 = src();
   const s2 = src({ url: 'https://example.org/2' });
   fc.cite({ cardId: ids[0], sourceId: s1, stance: 'contradicts', justification: 'finds no effect' });
-  assert.equal(code(() => fc.recordFactCheck({ cardId: ids[0], verdict: 'confirmed', summary: 'searched both ways' })), 'SOURCE_REQUIRED');
+  assert.equal(code(() => fc.recordFactCheck({ cardId: ids[0], verdict: 'confirmed', summary: 'searched both ways', reason: 'r' })), 'SOURCE_REQUIRED');
   assert.ok(fc.check().problems.some((p) => p.includes(`card ${ids[0]} is cited only by contradicting`)));
   fc.cite({ cardId: ids[0], sourceId: s2, stance: 'supports', justification: 'finds an effect' });
-  assert.equal(code(() => fc.recordFactCheck({ cardId: ids[0], verdict: 'confirmed', summary: ' ' })), 'INVALID_FACT_CHECK');
-  assert.equal(code(() => fc.recordFactCheck({ cardId: ids[0], verdict: 'ok', summary: 's' })), 'INVALID_VERDICT');
-  const r = fc.recordFactCheck({ cardId: ids[0], verdict: 'confirmed', summary: 'for: "x effect"; against: "x no effect"' });
+  assert.equal(code(() => fc.recordFactCheck({ cardId: ids[0], verdict: 'confirmed', summary: ' ', reason: 'r' })), 'INVALID_FACT_CHECK');
+  assert.equal(code(() => fc.recordFactCheck({ cardId: ids[0], verdict: 'ok', summary: 's', reason: 'r' })), 'INVALID_VERDICT');
+  const r = fc.recordFactCheck({ cardId: ids[0], verdict: 'confirmed', summary: 'for: "x effect"; against: "x no effect"', reason: 'r' });
   assert.equal(r.verdict, 'confirmed');
   assert.equal(code(() => fc.uncite(ids[0], s2)), 'SOURCE_REQUIRED');
   assert.equal(code(() => fc.cite({ cardId: ids[0], sourceId: s2, stance: 'contradicts', justification: 'x' })), 'SOURCE_REQUIRED');
-  fc.uncite(ids[0], s1); // a contradicting source can go
+  fc.uncite(ids[0], s1, { reason: 'r' }); // a contradicting source can go
   assert.deepEqual(fc.check().problems, []);
   // the triggers hold even for raw writes
   assert.throws(() => fc.db.prepare("INSERT INTO card_fact_check(card_id, verdict, summary, card_hash) VALUES (?, 'confirmed', 's', 'h')").run(ids[1]), /SOURCE_REQUIRED/);
-  fc.resetFactCheck([ids[0]]);
+  fc.resetFactCheck([ids[0]], { reason: 'r' });
   fc.uncite(ids[0], s2);
 });
 
@@ -123,14 +123,14 @@ test('an edited card is flagged stale; deleting a card drops its citations and v
   const { fc, ids, src } = setup();
   const s = src();
   fc.cite({ cardId: ids[0], sourceId: s, stance: 'supports', justification: 'yes' });
-  fc.recordFactCheck({ cardId: ids[0], verdict: 'confirmed', summary: 's' });
+  fc.recordFactCheck({ cardId: ids[0], verdict: 'confirmed', summary: 's', reason: 'r' });
   assert.deepEqual(fc.check().warnings.filter((w) => w.includes('fact check')), []);
-  fc.updateCard(ids[0], { short_answer: 'changed' });
+  fc.updateCard(ids[0], { short_answer: 'changed' }, { reason: 'r' });
   assert.ok(fc.check().warnings.some((w) => w.includes(`card ${ids[0]} changed since its fact check`)));
   assert.equal(fc.getNode(fc._card(ids[0]).deck_id).cards[0].fact_check.stale, true);
-  fc.recordFactCheck({ cardId: ids[0], verdict: 'corrected', summary: 's2' });
+  fc.recordFactCheck({ cardId: ids[0], verdict: 'corrected', summary: 's2', reason: 'r' });
   assert.equal(fc.getNode(fc._card(ids[0]).deck_id).cards[0].fact_check.stale, undefined);
-  fc.deleteCards([ids[0]]);
+  fc.deleteCards([ids[0]], { reason: 'r' });
   assert.equal(fc.db.prepare('SELECT count(*) FROM card_sources').pluck().get(), 0);
   assert.equal(fc.db.prepare('SELECT count(*) FROM card_fact_check').pluck().get(), 0);
   assert.ok(fc.check().warnings.some((w) => w.includes(`source ${s} `) && w.includes('cited by no card')));
@@ -143,7 +143,7 @@ test('candidates leave out "no source" and fact-checked cards; marks exclude cit
   assert.equal(code(() => fc.cite({ cardId: ids[0], sourceId: s, stance: 'supports', justification: 'x' })), 'NO_SOURCE_MARKED');
   fc.cite({ cardId: ids[1], sourceId: s, stance: 'supports', justification: 'x' });
   assert.equal(code(() => fc.markNoSource([ids[1]])), 'HAS_SOURCES');
-  fc.recordFactCheck({ cardId: ids[1], verdict: 'confirmed', summary: 's' });
+  fc.recordFactCheck({ cardId: ids[1], verdict: 'confirmed', summary: 's', reason: 'r' });
   fc.cite({ cardId: ids[2], sourceId: s, stance: 'nuances', justification: 'x' });
   const c = fc.sourceCandidates(50);
   assert.deepEqual(c.cards.map((x) => x.id).sort((a, b) => a - b), [ids[2], ids[3]]);
@@ -160,7 +160,7 @@ test('ops: the tools validate their input and run', async () => {
   assert.equal(s.kind, 'guideline');
   assert.equal(await acode(runOp(fc, 'add_source', { title: 'X', url: 'https://x', kind: 'blog' })), 'INVALID_INPUT');
   await runOp(fc, 'cite', { card_id: ids[0], source_id: s.id, stance: 'supports', justification: 'states it' });
-  await runOp(fc, 'record_fact_check', { card_id: ids[0], verdict: 'confirmed', summary: 'both ways' });
+  await runOp(fc, 'record_fact_check', { card_id: ids[0], verdict: 'confirmed', summary: 'both ways', reason: 'r' });
   await runOp(fc, 'mark_no_source', { ids: [ids[1]], reason: 'vocabulary' });
   const c = await runOp(fc, 'source_candidates', { count: 10 });
   assert.equal(c.cards.length, 2);
@@ -171,7 +171,7 @@ test('ops: the tools validate their input and run', async () => {
   assert.equal(await acode(runOp(fc, 'get_source', { id: s.id })), 'INVALID_INPUT'); // include_cards has no default
   assert.equal((await runOp(fc, 'find_sources', {})).length, 1);
   assert.equal((await runOp(fc, 'update_source', { id: s.id, year: 2024 })).year, 2024);
-  assert.deepEqual((await runOp(fc, 'reset_fact_check', { ids: [ids[0]] })).reset, [ids[0]]);
+  assert.deepEqual((await runOp(fc, 'reset_fact_check', { ids: [ids[0]], reason: 'r' })).reset, [ids[0]]);
   await runOp(fc, 'uncite', { card_id: ids[0], source_id: s.id });
   await runOp(fc, 'unmark_no_source', { ids: [ids[1]] });
   assert.deepEqual(await runOp(fc, 'delete_source', { id: s.id }), { deleted: s.id });
@@ -257,11 +257,11 @@ test('"to be fact-checked" marks: exclusive with "no source" and verdicts, drawn
   fc.cite({ cardId: ids[1], sourceId: s, stance: 'supports', justification: 'x' });
   assert.equal(card(1).to_check, 'health claim');
   assert.deepEqual([fc.sourceStats().in_progress, fc.sourceStats().to_check, fc.sourceStats().unreviewed], [1, 0, 2]);
-  fc.recordFactCheck({ cardId: ids[1], verdict: 'confirmed', summary: 's' });
+  fc.recordFactCheck({ cardId: ids[1], verdict: 'confirmed', summary: 's', reason: 'r' });
   assert.equal(card(1).to_check, undefined);
   assert.equal(code(() => fc.markToCheck([ids[1]])), 'ALREADY_CHECKED');
   assert.deepEqual(fc.check().problems, []);
-  fc.resetFactCheck([ids[1], ids[2]]);
+  fc.resetFactCheck([ids[1], ids[2]], { reason: 'r' });
   assert.ok(card(1).to_check);
   assert.equal(card(2).to_check, undefined); // it was not checked
   const r = await runOp(fc, 'unmark_to_check', { ids: [ids[1], ids[2]] });
@@ -284,14 +284,14 @@ test('site: cards to be fact-checked, or edited since their check, are flagged a
   };
   fc.cite({ cardId: ids[1], sourceId: s, stance: 'supports', justification: 'x' });
   assert.deepEqual(out().checked, []); // cited, but no verdict yet
-  fc.recordFactCheck({ cardId: ids[1], verdict: 'confirmed', summary: 's' });
+  fc.recordFactCheck({ cardId: ids[1], verdict: 'confirmed', summary: 's', reason: 'r' });
   let r = out();
   assert.deepEqual(r.checked, [ids[1]]); // the "Fact-checked only" filter of the search
   assert.match(r.search, /data-filter="checked"> Fact-checked only/);
   assert.deepEqual(r.flags, [undefined, undefined, undefined, undefined]);
   assert.doesNotMatch(r.page, /to-check/);
   fc.markToCheck([ids[0]]);
-  fc.updateCard(ids[1], { short_answer: 'changed' });
+  fc.updateCard(ids[1], { short_answer: 'changed' }, { reason: 'r' });
   r = out();
   assert.deepEqual(r.flags, [true, true, undefined, undefined]);
   assert.deepEqual(r.checked, []);

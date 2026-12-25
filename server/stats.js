@@ -12,7 +12,7 @@ const TOP = 5;
 
 const TEXT = {
   en: {
-    title: 'Statistics', link: 'Statistics for nerds', intro: 'The number of everything, and the size of things, when this site was generated.',
+    title: 'Statistics', link: 'Statistics for nerds', intro: 'The number of everything, and the size of things, when this site was generated, on {date}.',
     tree: 'The tree', nodes: 'Nodes', categories: 'Categories', decks: 'Decks', levels: 'Levels, the root included', depth: 'Average level of a deck', deepest: 'Deepest deck',
     links: 'Links between nodes', tags: 'Different tags', topTags: 'Most used tags', languages: 'Decks by language',
     cards: 'The cards', total: 'Cards', perDeck: 'Cards per deck, on average', range: 'Smallest and largest deck', words: 'Words', chars: 'Characters', reading: 'Time to read everything',
@@ -26,7 +26,7 @@ const TEXT = {
     hours: 'h', minutes: 'min', cited: 'citations',
   },
   fr: {
-    title: 'Statistiques', link: 'Statistiques pour les curieux', intro: 'Le nombre de chaque chose, et leur taille, au moment où ce site a été généré.',
+    title: 'Statistiques', link: 'Statistiques pour les curieux', intro: 'Le nombre de chaque chose, et leur taille, au moment où ce site a été généré, le {date}.',
     tree: 'L’arbre', nodes: 'Nœuds', categories: 'Catégories', decks: 'Paquets', levels: 'Niveaux, racine comprise', depth: 'Niveau moyen d’un paquet', deepest: 'Paquet le plus profond',
     links: 'Liens entre nœuds', tags: 'Mots-clés différents', topTags: 'Mots-clés les plus utilisés', languages: 'Paquets par langue',
     cards: 'Les cartes', total: 'Cartes', perDeck: 'Cartes par paquet, en moyenne', range: 'Plus petit et plus grand paquet', words: 'Mots', chars: 'Caractères', reading: 'Temps pour tout lire',
@@ -64,7 +64,7 @@ function filesOf(dir) {
  * The body of the page. `nodes`: the nodes exported, by id (getNode); `sources`: those cited, with their
  * cards; `isChecked`, `needsCheck`: the state of a card, as the site labels it; `sourceKinds`: their names.
  */
-export function statsBody(fc, { lang, nodes, sources, href, dir, esc, isChecked, needsCheck, sourceKinds }) {
+export function statsBody(fc, { lang, date, nodes, sources, href, dir, esc, isChecked, needsCheck, sourceKinds }) {
   const T = statsText(lang);
   const num = (n, digits = 0) => n.toLocaleString(lang, { maximumFractionDigits: digits });
   const size = (n) => (n < 1e6 ? `${num(n / 1000, 1)} kB` : `${num(n / 1e6, 1)} MB`);
@@ -172,5 +172,5 @@ export function statsBody(fc, { lang, nodes, sources, href, dir, esc, isChecked,
     bigDeck && [T.largestDeck, `${nodeLink(nodes.get(Number(path.basename(bigDeck.name, '.json'))))} (${size(bigDeck.size)})`],
     database && [T.database, size(database)],
   ]);
-  return `<h1>${esc(T.title)}</h1>\n<p class="muted">${esc(T.intro)}</p>\n${sections.join('\n')}`;
+  return `<h1>${esc(T.title)}</h1>\n<p class="muted">${esc(T.intro.replace('{date}', date))}</p>\n${sections.join('\n')}`;
 }

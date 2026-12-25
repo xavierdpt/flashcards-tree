@@ -159,6 +159,47 @@ button { font: inherit; cursor: pointer; border: none; border-radius: 6px; paddi
 .storage-bar .others { background: var(--grey); }
 .storage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; margin-bottom: 4px; background: var(--white); border-radius: 8px; }
 .storage-row strong { flex: 1 1 200px; }
+/* the user guide (server/guide.js), and the line under the pages on health */
+.guide-list { list-style: none; padding: 0; }
+.guide-list li { margin: 0 0 8px; padding: 10px 14px; background: var(--white); border-radius: 8px; }
+.guide h2 { margin: 28px 0 8px; font-size: 1.25rem; }
+.guide h3 { margin: 20px 0 6px; font-size: 1.05rem; }
+.guide li { margin: 4px 0; }
+.guide td, .guide th { background: var(--white); padding: 8px 12px; text-align: left; vertical-align: top; }
+.guide blockquote { margin: 10px 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--grey-light); font-style: italic; }
+.not-advice { margin: 24px 0 0; font-size: 0.85rem; color: var(--grey); }
+.ref-help { margin: 8px 0 0; font-size: 0.85rem; }
+
+/* log.html (server/site/check-log.js) */
+.log-list { list-style: none; padding: 0; margin: 12px 0; }
+.log-entry { margin: 0 0 8px; padding: 10px 14px; background: var(--white); border-radius: 8px; overflow-wrap: anywhere; }
+.log-entry p { margin: 4px 0; }
+.log-kind { border-radius: 10px; padding: 1px 9px; font-size: 0.75rem; font-weight: 700; background: var(--primary-light); color: var(--primary-dark); }
+.log-confirmed { background: #dcefdc; color: #1b5e20; }
+.log-corrected { background: #fff3cd; color: #7a5b00; }
+.log-deleted { background: #f8dcdb; color: #8e2420; }
+.log-seed { margin-left: 8px; padding: 0 8px; border: 1px dashed var(--grey); border-radius: 10px; font-size: 0.75rem; color: var(--grey); }
+.log-note { padding: 8px 14px; border: 1px dashed var(--grey); border-radius: 8px; font-size: 0.9rem; }
+.log-question { font-weight: 600; }
+.log-field { font-size: 0.8rem; font-weight: 700; color: var(--grey); }
+.log-diff { font-size: 0.9rem; border: 1px solid var(--grey-light); border-radius: 6px; overflow: hidden; }
+.log-entry .log-diff p { position: relative; margin: 0; padding: 6px 10px 6px 28px; }
+.log-diff p::before { position: absolute; left: 10px; font-weight: 700; }
+.log-before { background: #ffebe9; }
+.log-before::before { content: "−"; color: #b42318; }
+.log-after { background: #e6f6e9; }
+.log-after::before { content: "+"; color: #1b6e2c; }
+.log-diff del, .log-diff ins { text-decoration: none; border-radius: 3px; padding: 1px 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.log-side { display: grid; grid-template-columns: 1fr 1fr; }
+@media (max-width: 600px) { .log-side { grid-template-columns: 1fr; } }
+.log-entry .log-inline p { padding-left: 10px; }
+.log-inline p::before { content: none; }
+.log-inline del { text-decoration: line-through; }
+.log-inline ins { text-decoration: underline; }
+.log-diff del { background: #ffb8b0; }
+.log-diff ins { background: #9be3a9; }
+.log-evidence { margin: 4px 0; padding-left: 20px; font-size: 0.9rem; }
+
 /* stats.html (server/stats.js) */
 .stats { margin: 0 0 20px; }
 .stats div { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 6px 12px; margin-bottom: 3px; background: var(--white); border-radius: 8px; }

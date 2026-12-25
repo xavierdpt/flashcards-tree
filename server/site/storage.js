@@ -107,7 +107,11 @@
       summary.appendChild(el('p', null, L.storageUsed.replace('{used}', amount(total)).replace('{percent}', percent(total, CAPACITY))
         .replace('{left}', amount(Math.max(0, CAPACITY - total)))));
       summary.appendChild(el('p', null, L.storageOwn + ' ' + amount(a.own) + '. ' + L.storageOthers + ' ' + amount(a.others) + '.'));
-      summary.appendChild(el('p', 'muted', L.storageEstimate));
+      var estimate = el('p', 'muted', L.storageEstimate + ' ');
+      var guide = el('a', null, L.learnMore);
+      guide.href = 'guide-data.html#making-room';
+      estimate.appendChild(guide);
+      summary.appendChild(estimate);
     }
 
     function drawCategories(a) {

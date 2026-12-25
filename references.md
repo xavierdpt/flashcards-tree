@@ -23,6 +23,7 @@ asking first: the rule of CLAUDE.md against web searches does not apply to fact-
 | `card_no_source` | cards judged not to need fact-checking, with a short reason |
 | `card_to_check` | cards judged to need fact-checking and not checked yet, with a short reason: the site labels them "To be fact-checked" |
 | `fulltexts` | each full text collected: its source, and whether it was analysed (see "Analysing the collected full texts") |
+| `check_log` | the **log** of the fact-checking, written by the database only (see "The log") |
 | `card_fact_check` | a card's **verdict** (`confirmed`, `corrected`), the summary of the searches run, the date, and the card's text at that time |
 
 A source cited by several cards is one row of `sources`: `fc_get_source` with `include_cards: true` lists every card that
@@ -52,7 +53,7 @@ reports it once no card cites it.
    too, not only the supporting ones.
 6. **Decide** (see "Verdicts"): confirm, correct or delete the card. Correct it with
    `fc_update_card`, or an editing session for several cards (CLAUDE.md), following
-   `writing_style.md`. Then `fc_record_fact_check` with the verdict and the summary.
+   `writing_style.md`. Then `fc_record_fact_check` with the verdict, the summary, and the reason, which is published (see "The log").
 7. `fc_check`: no problem, and no warning about the cards of this draw.
 8. **Report**: for each checked card, its id, question and deck path, the verdict, what changed,
    the sources cited (with stance); the cards deleted and why; the cards marked "no source" with
@@ -535,6 +536,32 @@ from a checked card (`SOURCE_REQUIRED`); `fc_reset_fact_check` first.
 The **summary** of `fc_record_fact_check` (at most 2000 characters) lists the supporting and the
 contradicting queries run, and in one or two sentences how the evidence was weighed.
 
+## The log
+
+Every event of the fact-checking leaves an entry in `check_log`, written by triggers of the database, whatever the tool: nothing
+has to be called for it, and nothing can avoid it. The site publishes the last 1,000 (`log.html`). The table holds at most
+50 MB: past that, the database removes the oldest entries. No logged entry can be changed or deleted otherwise.
+
+| kind | when | reason |
+|---|---|---|
+| `confirmed`, `corrected` | `fc_record_fact_check`; with the text before the check (since the previous verdict) and after, and the sources | required |
+| `changed` | the text of a card with a verdict changes, which makes its check out of date (`fc_update_card`, `fc_edit_close`) | required |
+| `evidence` | a citation of a card with a verdict is added, removed, or gets another stance or justification | required to remove (`fc_uncite`) |
+| `reset` | `fc_reset_fact_check` | required |
+| `deleted` | a card with a verdict, a citation or a "to be fact-checked" mark is deleted | required |
+| `assessed` | the assessment of a verbatim fact changes | none: the assessment says it |
+
+- **Without a reason, the change is refused** (`REASON_REQUIRED`) and nothing is written. The other changes (writing, moving,
+  reordering, images, new cards) are not logged.
+- **The reason is published**: write it for a reader, in one or two sentences (500 characters at most), in the language of the card. Say what
+  was wrong and what the card says now, or what confirms it: "The dose was 25 to 35 mg, not 25 to 30: the full text gives it." Not
+  "updated after check", nor how the source was reached, nor an undisclosed source. The searches go in the `summary`, which the site does not show.
+- **To correct a checked card**: `fc_update_card` with a reason, `fc_cite`, then `fc_record_fact_check` with the reason of the whole. The site
+  shows them as one entry.
+- `fc_check_log` reads the log (`card_id`, `kind`): look at the history of a card before checking it again.
+- The entries with the origin `reconstructed` ("illustrative" on the site) were deduced from the git history on 2026-12-25, before the log
+  existed: their reasons come from the summaries, and some changes are missing.
+
 ## Life of a fact check
 
 - A card edited after its fact check gets a warning in `fc_check` ("changed since its fact
@@ -561,9 +588,10 @@ contradicting queries run, and in one or two sentences how the evidence was weig
 | `fc_delete_source` | `id` | deletes a source no card cites |
 | `fc_cite` | `card_id`, `source_id`, `stance`, `justification`, `locator?` | adds or replaces the citation |
 | `fc_quote` | `card_id`, `source_id`, `quotes[{start, end?, origin, locator?}]`, `file?` | sets the quotes of the citation (`[]` removes them), checked word for word in the source |
-| `fc_uncite` | `card_id`, `source_id` | removes the citation and its quotes |
-| `fc_record_fact_check` | `card_id`, `verdict`, `summary` | records the verdict and the card's text |
-| `fc_reset_fact_check` | `ids[]` | drops verdicts (citations stay), and marks the cards "to be fact-checked" |
+| `fc_uncite` | `card_id`, `source_id`, `reason` (checked card) | removes the citation and its quotes |
+| `fc_record_fact_check` | `card_id`, `verdict`, `summary`, `reason` | records the verdict and the card's text; the reason is published in the log |
+| `fc_check_log` | `card_id?`, `kind?`, `limit`=20 | the log, newest first, with the texts before and after |
+| `fc_reset_fact_check` | `ids[]`, `reason` | drops verdicts (citations stay), and marks the cards "to be fact-checked" |
 | `fc_read_page` | `url?`, `tab?`, `wait_seconds`=180, `offset`=0, `limit`=20000 | text of a page read in a new tab of the visible browser, its `full_text_links`, `outcome`, `tab` and `tab_open`; without url, the tab given or the one in front |
 | `fc_open_page` | `url` | opens the page in a new tab and returns at once |
 | `fc_list_tabs` | — | the open tabs: `tab`, `title`, `url`, `asked`, `outcome`, `reason` |

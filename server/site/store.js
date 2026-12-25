@@ -9,6 +9,7 @@
 //     order they were added]]]}. The empty name is the first folder, shown as "Bookmarks";
 //   - game, game-setup: the game under way and its last setup (game.js);
 //   - sync: the exports and the import of all this (sync.js);
+//   - log-view: how log.html shows the changes, {v: view};
 //   - reserve: room held while a text is typed (reserve() below), as spaces.
 // Every key starts with PREFIX, because the storage is shared by all the sites of the same address
 // (<user>.github.io), and is listed in KEY_REGISTRY, with the names it had before: a key that is not
@@ -23,7 +24,7 @@
   'use strict';
   var PREFIX = 'flashcards-tree:';
   var REASONS = PREFIX + 'reasons', NOTES = PREFIX + 'notes', FLAGS = PREFIX + 'flags', FOLDERS = PREFIX + 'folders';
-  var GAME = PREFIX + 'game', GAME_SETUP = PREFIX + 'game-setup', SYNC = PREFIX + 'sync', RESERVE = PREFIX + 'reserve';
+  var GAME = PREFIX + 'game', GAME_SETUP = PREFIX + 'game-setup', SYNC = PREFIX + 'sync', LOG_VIEW = PREFIX + 'log-view', RESERVE = PREFIX + 'reserve';
 
   function isMap(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function isIds(v) { return Array.isArray(v) && v.every(function (id) { return typeof id === 'number'; }); }
@@ -50,6 +51,7 @@
   KEY_REGISTRY[GAME] = { data: true, valid: isGame, old: { 'fc-game': isGame } };
   KEY_REGISTRY[GAME_SETUP] = { data: true, valid: isSetup, old: { 'fc-game-setup': isSetup } };
   KEY_REGISTRY[SYNC] = { data: false, valid: isMap, old: {} };
+  KEY_REGISTRY[LOG_VIEW] = { data: false, valid: isMap, old: {} };
   KEY_REGISTRY[RESERVE] = { data: false, valid: null, old: {} }; // spaces; its former name is only removed
 
   var MAX_REASON = 1000;
@@ -503,7 +505,7 @@
   }
 
   root.FcStore = { create: create, clean: clean, cleanLines: cleanLines, MAX_REASON: MAX_REASON, MAX_NOTE: MAX_NOTE, MAX_FOLDER: MAX_FOLDER,
-    PREFIX: PREFIX, KEY_REGISTRY: KEY_REGISTRY, isData: isData, SYNC_KEY: SYNC, GAME_KEY: GAME, SETUP_KEY: GAME_SETUP,
+    PREFIX: PREFIX, KEY_REGISTRY: KEY_REGISTRY, isData: isData, SYNC_KEY: SYNC, LOG_VIEW_KEY: LOG_VIEW, GAME_KEY: GAME, SETUP_KEY: GAME_SETUP,
     KEYS: { bookmark: [FOLDERS], disagree: [REASONS], note: [NOTES], flag: [FLAGS] } };
   if (typeof document === 'undefined') return;
   root.FcStore.local = create(function () { return root.localStorage; });

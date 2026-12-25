@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_LANG, MAX_ANSWER, MAX_CARDS, MAX_CHILDREN, MAX_DESCRIPTION, MAX_EXPLANATION, MAX_QUESTION, MAX_QUESTION_TEXT,
   MAX_TAGS, MIN_CARDS_WARN, MIN_TAGS, TARGET_CARDS,
-  MAX_FACT_CHECK_SUMMARY, MAX_CARD_QUOTES, MAX_JUSTIFICATION, MAX_QUOTE, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
+  MAX_FACT_CHECK_SUMMARY, MAX_CARD_QUOTES, MAX_LOG_REASON, MAX_LOG_SIZE, MAX_JUSTIFICATION, MAX_QUOTE, MAX_LOCATOR, MAX_SOURCE_FIELD, MAX_SOURCE_NOTE, MAX_SOURCE_TITLE,
   MAX_FACT_ASSESSMENT, MAX_FACT_SOURCE, MAX_FACT_TEXT,
 } from './limits.js';
 import { sceneFile, sceneIds, sceneProblems, sceneTitle } from '../shared/scene.js';
@@ -265,6 +265,36 @@ CREATE TABLE IF NOT EXISTS card_facts (
 );
 CREATE INDEX IF NOT EXISTS card_facts_fact ON card_facts(fact_id);
 
+-- The log of the fact-checking (server/check-log.js), written by the log_* triggers only: what
+-- happened to a card whose facts are checked, with the values before and after as JSON. Entries are never
+-- changed, and only the oldest are deleted, by the database, when the table passes MAX_LOG_SIZE bytes. Those with
+-- the origin "reconstructed", deduced from the git history, can be deleted.
+-- card_id is not a foreign key: the entries of a deleted card stay.
+CREATE TABLE IF NOT EXISTS check_log (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  at        TEXT NOT NULL DEFAULT (datetime('now')),
+  kind      TEXT NOT NULL CHECK (kind IN ('confirmed', 'corrected', 'changed', 'evidence', 'reset', 'deleted', 'assessed')),
+  origin    TEXT NOT NULL DEFAULT 'logged' CHECK (origin IN ('logged', 'reconstructed')),
+  card_id   INTEGER,
+  source_id INTEGER,
+  fact_id   INTEGER,
+  reason    TEXT NOT NULL DEFAULT '',
+  before    TEXT,
+  after     TEXT,
+  summary   TEXT NOT NULL DEFAULT '',
+  sources   TEXT,
+  size      INTEGER GENERATED ALWAYS AS (100 + length(CAST(reason || summary || coalesce(before, '') || coalesce(after, '') || coalesce(sources, '') AS BLOB))) STORED
+);
+CREATE INDEX IF NOT EXISTS check_log_card ON check_log(card_id);
+CREATE INDEX IF NOT EXISTS check_log_size ON check_log(id, size);
+-- The text a card had before its check under way: the "before" of the verdict to come.
+CREATE TABLE IF NOT EXISTS card_text_before (
+  card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE,
+  text    TEXT NOT NULL
+);
+-- The reason of the change under way; set only inside a transaction, never committed (_withReason).
+CREATE TABLE IF NOT EXISTS fc_reason (reason TEXT NOT NULL);
+
 -- Set only inside a bulk transaction (split, retire, editing session), never committed: lets
 -- nodes and cards pass through a full parent or deck; the counts are checked again at the end.
 CREATE TABLE IF NOT EXISTS fc_bulk (flag INTEGER PRIMARY KEY);
@@ -297,7 +327,59 @@ END;
 // Rule triggers: they embed the limits, so they are dropped and re-created at every open. A
 // change in server/limits.js then applies to an existing database; `check` reports any content
 // that breaks a lowered limit.
+const CHECKED = (id) => `EXISTS (SELECT 1 FROM card_fact_check WHERE card_id = ${id})`;
+const IN_CHECKING = (id) => `(${CHECKED(id)} OR EXISTS (SELECT 1 FROM card_sources WHERE card_id = ${id})
+      OR EXISTS (SELECT 1 FROM card_to_check WHERE card_id = ${id}))`;
+const TEXT_CHANGED = 'NEW.question <> OLD.question OR NEW.short_answer <> OLD.short_answer OR NEW.explanation <> OLD.explanation';
+const TEXT_JSON = (c) => `json_object('question', ${c}.question, 'short_answer', ${c}.short_answer, 'explanation', ${c}.explanation)`;
+const SOURCES_JSON = (id) => `(SELECT json_group_array(json_object('id', source_id, 'stance', stance)) FROM card_sources WHERE card_id = ${id})`;
+const REASON = "coalesce((SELECT reason FROM fc_reason), '')";
+const NEEDS_REASON = `SELECT RAISE(ABORT, 'REASON_REQUIRED: this change concerns the fact-checking of a card and is logged: give its reason')
+      WHERE NOT EXISTS (SELECT 1 FROM fc_reason)`;
+const LOG_VERDICT = `INSERT INTO check_log(kind, card_id, reason, before, after, summary, sources)
+      SELECT NEW.verdict, NEW.card_id, ${REASON}, (SELECT text FROM card_text_before WHERE card_id = NEW.card_id), ${TEXT_JSON('c')},
+        NEW.summary, ${SOURCES_JSON('NEW.card_id')} FROM cards c WHERE c.id = NEW.card_id;
+      DELETE FROM card_text_before WHERE card_id = NEW.card_id;`;
+const EVIDENCE = (c) => `json_object('stance', ${c}.stance, 'justification', ${c}.justification)`;
+
 const RULE_TRIGGERS = {
+  // the log of the fact-checking: nothing it covers can be done without leaving an entry
+  log_text_reason: `BEFORE UPDATE OF question, short_answer, explanation ON cards WHEN (${TEXT_CHANGED}) AND ${CHECKED('OLD.id')}
+    BEGIN ${NEEDS_REASON}; END`,
+  log_text_before: `AFTER UPDATE OF question, short_answer, explanation ON cards WHEN (${TEXT_CHANGED}) AND ${IN_CHECKING('OLD.id')}
+    BEGIN INSERT OR IGNORE INTO card_text_before(card_id, text) VALUES (OLD.id, ${TEXT_JSON('OLD')}); END`,
+  log_text: `AFTER UPDATE OF question, short_answer, explanation ON cards WHEN (${TEXT_CHANGED}) AND ${CHECKED('OLD.id')}
+    BEGIN INSERT INTO check_log(kind, card_id, reason, before, after) VALUES ('changed', OLD.id, ${REASON}, ${TEXT_JSON('OLD')}, ${TEXT_JSON('NEW')}); END`,
+  log_verdict_reason_ins: `BEFORE INSERT ON card_fact_check BEGIN ${NEEDS_REASON}; END`,
+  log_verdict_reason_upd: `BEFORE UPDATE ON card_fact_check BEGIN ${NEEDS_REASON}; END`,
+  log_verdict_ins: `AFTER INSERT ON card_fact_check BEGIN ${LOG_VERDICT} END`,
+  log_verdict_upd: `AFTER UPDATE ON card_fact_check BEGIN ${LOG_VERDICT} END`,
+  log_reset: `BEFORE DELETE ON card_fact_check WHEN EXISTS (SELECT 1 FROM cards WHERE id = OLD.card_id)
+    BEGIN ${NEEDS_REASON}; INSERT INTO check_log(kind, card_id, reason) VALUES ('reset', OLD.card_id, ${REASON}); END`,
+  log_delete: `BEFORE DELETE ON cards WHEN ${IN_CHECKING('OLD.id')}
+    BEGIN ${NEEDS_REASON}; INSERT INTO check_log(kind, card_id, reason, before, sources)
+      VALUES ('deleted', OLD.id, ${REASON}, ${TEXT_JSON('OLD')}, ${SOURCES_JSON('OLD.id')}); END`,
+  log_cite: `AFTER INSERT ON card_sources WHEN ${CHECKED('NEW.card_id')}
+    BEGIN INSERT INTO check_log(kind, card_id, source_id, reason, after) VALUES ('evidence', NEW.card_id, NEW.source_id, ${REASON}, ${EVIDENCE('NEW')}); END`,
+  log_recite: `AFTER UPDATE OF stance, justification ON card_sources
+    WHEN ${CHECKED('NEW.card_id')} AND (NEW.stance <> OLD.stance OR NEW.justification <> OLD.justification)
+    BEGIN INSERT INTO check_log(kind, card_id, source_id, reason, before, after)
+      VALUES ('evidence', NEW.card_id, NEW.source_id, ${REASON}, ${EVIDENCE('OLD')}, ${EVIDENCE('NEW')}); END`,
+  log_uncite: `BEFORE DELETE ON card_sources WHEN ${CHECKED('OLD.card_id')} AND EXISTS (SELECT 1 FROM cards WHERE id = OLD.card_id)
+    BEGIN ${NEEDS_REASON}; INSERT INTO check_log(kind, card_id, source_id, reason, before)
+      VALUES ('evidence', OLD.card_id, OLD.source_id, ${REASON}, ${EVIDENCE('OLD')}); END`,
+  log_assess: `AFTER UPDATE OF assessment ON facts WHEN NEW.assessment <> OLD.assessment
+    BEGIN INSERT INTO check_log(kind, card_id, fact_id, before, after)
+      VALUES ('assessed', (SELECT min(card_id) FROM card_facts WHERE fact_id = NEW.id), NEW.id,
+        json_object('assessment', OLD.assessment), json_object('assessment', NEW.assessment)); END`,
+  check_log_fixed_upd: `BEFORE UPDATE ON check_log
+    BEGIN SELECT RAISE(ABORT, 'LOG_FIXED: the log of the fact-checking is never changed'); END`,
+  check_log_fixed_del: `BEFORE DELETE ON check_log WHEN OLD.origin = 'logged'
+    AND (SELECT sum(size) FROM check_log WHERE id >= OLD.id) <= ${MAX_LOG_SIZE}
+    BEGIN SELECT RAISE(ABORT, 'LOG_FIXED: the log of the fact-checking is only trimmed when it is over its size'); END`,
+  check_log_trim: `AFTER INSERT ON check_log WHEN (SELECT sum(size) FROM check_log) > ${MAX_LOG_SIZE}
+    BEGIN DELETE FROM check_log WHERE id IN
+      (SELECT id FROM (SELECT id, sum(size) OVER (ORDER BY id DESC) AS total FROM check_log) WHERE total > ${MAX_LOG_SIZE}); END`,
   nodes_max_children_ins: `BEFORE INSERT ON nodes WHEN NEW.parent_id IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM fc_bulk)
     AND (SELECT count(*) FROM nodes WHERE parent_id = NEW.parent_id) >= ${MAX_CHILDREN}
@@ -1382,8 +1464,8 @@ export class FlashcardsTree {
     });
   }
 
-  uncite(cardId, sourceId) {
-    return this.tx(() => {
+  uncite(cardId, sourceId, { reason } = {}) {
+    return this._withReason(reason, () => {
       this._card(cardId);
       if (!this.db.prepare('SELECT 1 FROM card_sources WHERE card_id = ? AND source_id = ?').get(cardId, sourceId)) {
         throw new FcError('NOT_FOUND', `card ${cardId} does not cite source ${sourceId}`);
@@ -1395,8 +1477,8 @@ export class FlashcardsTree {
   }
 
   /** Record (or replace) the verdict of a card's fact check, with the card's current text. */
-  recordFactCheck({ cardId, verdict, summary }) {
-    return this.tx(() => {
+  recordFactCheck({ cardId, verdict, summary, reason }) {
+    return this._withReason(reason, () => {
       const card = this._card(cardId);
       if (!VERDICTS.includes(verdict)) throw new FcError('INVALID_VERDICT', `verdict must be one of ${VERDICTS.join(', ')}`);
       const s = String(summary ?? '').trim();
@@ -1419,11 +1501,11 @@ export class FlashcardsTree {
   }
 
   /** Drop fact-check verdicts (citations stay): the cards are marked "to be fact-checked" again. */
-  resetFactCheck(ids) {
-    return this.tx(() => {
+  resetFactCheck(ids, { reason } = {}) {
+    return this._withReason(reason, () => {
       const del = this.db.prepare('DELETE FROM card_fact_check WHERE card_id = ?');
       const reset = ids.filter((i) => del.run(i).changes > 0);
-      this._setToCheck(reset, 'fact check reset');
+      this._setToCheck(reset, String(reason).trim());
       return { reset, not_checked: ids.filter((i) => !reset.includes(i)), stats: this.sourceStats() };
     });
   }
@@ -1473,6 +1555,18 @@ export class FlashcardsTree {
     } catch (e) {
       throw wrapSqlite(e);
     }
+  }
+
+  /** Run fn in a transaction with the reason of its changes, for the log. Without one, what must be logged is refused (REASON_REQUIRED). */
+  _withReason(reason, fn) {
+    return this.tx(() => {
+      const r = String(reason ?? '').trim();
+      if (r.length > MAX_LOG_REASON) throw new FcError('REASON_TOO_LARGE', `the reason is ${r.length} characters, the maximum is ${MAX_LOG_REASON}`);
+      if (r) this.db.prepare('INSERT INTO fc_reason(reason) VALUES (?)').run(r);
+      const result = fn();
+      if (r) this.db.prepare('DELETE FROM fc_reason').run();
+      return result;
+    });
   }
 
   /** Run fn in a transaction; with dryRun, return its result and roll everything back. */
@@ -2174,8 +2268,8 @@ export class FlashcardsTree {
     });
   }
 
-  updateCard(id, fields) {
-    return this.tx(() => {
+  updateCard(id, fields, { reason } = {}) {
+    return this._withReason(reason, () => {
       this._card(id);
       fields = trimCard(fields);
       checkCard(fields, { partial: true, what: `card ${id}` });
@@ -2191,8 +2285,8 @@ export class FlashcardsTree {
     });
   }
 
-  deleteCards(ids) {
-    return this.tx(() => {
+  deleteCards(ids, { reason } = {}) {
+    return this._withReason(reason, () => {
       const cards = ids.map((i) => this._card(i));
       const decks = new Set(cards.map((c) => c.deck_id));
       const del = this.db.prepare('DELETE FROM cards WHERE id = ?');

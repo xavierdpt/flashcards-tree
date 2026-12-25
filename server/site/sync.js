@@ -230,7 +230,11 @@
     }
     function describe(e) { return when(e[0]) + ', ' + (e[2] === 'phone' ? L.syncPhone : L.syncComputer) + ', .' + e[1]; }
 
-    box.appendChild(el('p', 'muted', L.syncIntro));
+    var intro = el('p', 'muted', L.syncIntro + ' ');
+    var guide = el('a', null, L.learnMore);
+    guide.href = 'guide-data.html#moving-to-another-device';
+    intro.appendChild(guide);
+    box.appendChild(intro);
     var status = el('div', 'sync-status');
     box.appendChild(status);
     var row = el('div', 'toolbar');

@@ -169,7 +169,8 @@
     parent.appendChild(box);
   }
 
-  function references(parent, refs, L) {
+  /** `history`: the id of the card when the log of the fact-checking has entries on it. */
+  function references(parent, refs, L, history) {
     if (!refs || !refs.length) return;
     var d = el('details', 'references');
     var sum = el('summary');
@@ -199,6 +200,16 @@
       ul.appendChild(li);
     });
     d.appendChild(ul);
+    var help = el('p', 'muted ref-help');
+    explain(help, 'the-references', L);
+    if (history) {
+      var log = el('a');
+      log.href = 'log.html?card=' + history;
+      log.textContent = L.history;
+      help.appendChild(document.createTextNode(' · '));
+      help.appendChild(log);
+    }
+    d.appendChild(help);
     parent.appendChild(d);
   }
 
@@ -636,6 +647,17 @@
     return marks;
   }
 
+  /** A link to the section of the user guide that explains a label, in another tab: a game or a text may be under way here. */
+  function explain(parent, section, L) {
+    var a = el('a');
+    a.href = 'guide-labels.html#' + section;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = L.guideMean;
+    parent.appendChild(document.createTextNode(' '));
+    parent.appendChild(a);
+  }
+
   /** The verbatim facts of a card: what their source states, whatever the card says. */
   function verbatim(parent, facts, L) {
     if (!facts || !facts.length) return;
@@ -659,6 +681,7 @@
     });
     var note = el('p', 'muted');
     note.textContent = L.factNote;
+    explain(note, 'verbatim-facts', L);
     box.appendChild(note);
     parent.appendChild(box);
   }
@@ -676,6 +699,7 @@
       label.textContent = L.toCheck;
       note.appendChild(label);
       note.appendChild(document.createTextNode(' ' + L.toCheckNote));
+      explain(note, 'the-state-of-a-card', L);
       li.appendChild(note);
     }
     var q = el('div', 'question', card.question);
@@ -695,7 +719,7 @@
       image(ex, card.image, null, L);
       scene(ex, card.scene, L);
       verbatim(ex, card.facts, L);
-      references(ex, card.references, L);
+      references(ex, card.references, L, card.history && card.id);
       li.appendChild(ex);
     }
     li.addEventListener('click', function (e) {

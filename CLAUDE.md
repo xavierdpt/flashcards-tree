@@ -152,6 +152,11 @@ source**: it shows "Undisclosed source no. 1".
 - **To check them** (every fact of a list is in the tree, with exactly its text, on a card):
   `bin/facts check <source> <list.md>`. `bin/facts report <source> work/facts.md` writes every fact with the cards that carry it.
 
+**The log of the fact-checking.** The database logs by itself every verdict, and every change that touches a card in fact-checking
+(`references.md`, "The log"); the site publishes the last 1,000 entries. Changing the text of a fact-checked card, removing one of its
+citations, resetting its check, or deleting a card that is checked, cited or marked needs a `reason` (`REASON_REQUIRED` otherwise), in
+`fc_update_card`, `fc_delete_cards`, `fc_edit_close`, `fc_uncite` and `fc_reset_fact_check`. It is published: write it for a reader.
+
 ## Card illustrations
 
 A card can have one SVG image, shown under its explanation: `svg/<card id>.svg`, built from a
@@ -457,6 +462,9 @@ container cannot write outside the project), serve it over HTTP
 files, which browsers refuse from `file://`), then open `index.html`. The site also has a game
 mode (`game.html`, the **Game** button in the header); how it works is in `README.md`.
 
+**User guide**: the pages of `docs/` explain the site to its readers. When a feature, a label or the fact-checking process
+changes, update the page that describes it in the same piece of work.
+
 **Retiring a document** (a plan, a progress tracker, a source map, or any other file of the
 project that is no longer used) means archiving it, not deleting it: it moves to the
 **`archive` branch**, an orphan branch that holds only retired documents and shares no history
@@ -488,8 +496,8 @@ permission prompt; the others ask.
 | `fc_add_link` / `fc_remove_link` | `from_id`, `to_id`, `note`="" | the link / `{removed: true}` |
 | `fc_delete_node` | `id` (no children, no cards) | `{deleted: id}` (its links are deleted too) |
 | `fc_add_cards` | `deck_id`, `cards[{question, short_answer, explanation, question_text?, to_check?, facts?}]` | `{deck_id, added[ids], card_count}`, appended at the end |
-| `fc_update_card` | `id`, `question?`, `question_text?`, `short_answer?`, `explanation?` | `{deck_id, card}` |
-| `fc_delete_cards` | `ids[]` | `{deleted[], orphaned_images?[]}` (image files to delete, see `svg_images.md`) |
+| `fc_update_card` | `id`, `question?`, `question_text?`, `short_answer?`, `explanation?`, `reason?` | `{deck_id, card}` |
+| `fc_delete_cards` | `ids[]`, `reason?` | `{deleted[], orphaned_images?[]}` (image files to delete, see `svg_images.md`) |
 | `fc_move_cards` | `ids[]`, `to`, `dry_run`=false | `{moved[], to, card_counts{deck: count}}`: appended to `to` in the order given |
 | `fc_order_cards` | `deck_id`, `ids[]` (every card of the deck once) | `{deck_id, order[]}` |
 | `fc_image_candidates` | `count`=15, `root_ids?[]` | `{stats{cards, with_image, no_image, unreviewed, scope?}, cards[{id, deck_id, deck, lang, question, short_answer, explanation}]}`: random cards with no image or 3D scene and no "no image" verdict, from the whole tree or the subtrees given (`stats.scope` counts them) |
@@ -500,7 +508,7 @@ permission prompt; the others ask.
 | `fc_attach_facts` / `fc_detach_facts` | `card_id`, `codes[]` | `{card_id, facts[]}`; a fact can't leave its last card |
 | `fc_assess_fact` | `fact_id` (`facts[].id`, not the code), `assessment` | the fact; only during fact-checking; writes the assessment only (`""` clears it) |
 | `fc_find_facts` | `query`="", `unattached`=false, `unassessed`=false, `limit`=50 | `{total, unattached, assessed, facts[{id, code, text, source_id, source?, assessment, assessed_at, cards[]}]}` |
-| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_list_venues`, `fc_set_venues`, `fc_cite`, `fc_quote`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_read_page`, `fc_open_page`, `fc_list_tabs`, `fc_close_tabs`, `fc_fulltext_candidates`, `fc_find_fulltexts`, `fc_collect_fulltexts`, `fc_add_fulltext`, `fc_record_fulltext`, `fc_reset_fulltexts` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser; analysing the collected full texts |
+| `fc_source_candidates`, `fc_mark_no_source`, `fc_unmark_no_source`, `fc_mark_to_check`, `fc_unmark_to_check`, `fc_find_sources`, `fc_add_source`, `fc_update_source`, `fc_get_source`, `fc_delete_source`, `fc_list_venues`, `fc_set_venues`, `fc_cite`, `fc_quote`, `fc_uncite`, `fc_record_fact_check`, `fc_reset_fact_check`, `fc_check_log`, `fc_read_page`, `fc_open_page`, `fc_list_tabs`, `fc_close_tabs`, `fc_fulltext_candidates`, `fc_find_fulltexts`, `fc_collect_fulltexts`, `fc_add_fulltext`, `fc_record_fulltext`, `fc_reset_fulltexts` | see `references.md` | sources, citations and fact-check verdicts; reading sources in a visible browser; analysing the collected full texts |
 | `fc_retire_node` | `id`, `into`, `dry_run`=false | `{retired, into, children_moved[], links_moved_out[], links_moved_in[], links_dropped[{was, reason}]}` |
 | `fc_copy_links` | `from`, `to`, `direction`="out" \| "in", `ids?[]`, `move`=false, `dry_run`=false | `{copied[], skipped[{from_id, to_id, reason}], moved}` |
 | `fc_snapshot` | `label` | `{file, nodes, cards, links, created_at}`: copy in `data/snapshots/<label>.db`; never overwrites |
@@ -508,7 +516,7 @@ permission prompt; the others ask.
 | `fc_edit_start` | `discard`=false | `{dir, started}` |
 | `fc_edit_dump` | `ids[]` | `[{id, title, kind, file, card_count?}]` |
 | `fc_edit_status` | — | `{dir, started_at, nodes[{id, title, kind, file, modified, card_count, problems[]}], unknown_files}` |
-| `fc_edit_close` | `discard`=false, `allow_delete`=false | `{closed, updated[], cards_created[], cards_moved[{id, from, to}], cards_deleted[], unchanged[], orphaned_images?[]}` |
+| `fc_edit_close` | `discard`=false, `allow_delete`=false, `reason?` | `{closed, updated[], cards_created[], cards_moved[{id, from, to}], cards_deleted[], unchanged[], orphaned_images?[]}` |
 | `fc_check` | — | `{problems: [], warnings: []}` |
 | `fc_export_site` | `dir` (new or empty) | `{dir, pages, decks, cards}` |
 

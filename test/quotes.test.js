@@ -78,7 +78,7 @@ test('quotes: 255 characters, start and end together; 3 per card, all sources to
   assert.equal(await acode(quote(99, [q('We gave')], { file })), 'NOT_FOUND');
   fc.uncite(card, a);
   assert.equal(fc.db.prepare('SELECT count(*) FROM card_quotes').pluck().get(), 1);
-  fc.deleteCards([card]);
+  fc.deleteCards([card], { reason: 'r' });
   assert.equal(fc.db.prepare('SELECT count(*) FROM card_quotes').pluck().get(), 0);
 });
 

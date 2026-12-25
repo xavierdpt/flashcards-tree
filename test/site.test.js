@@ -41,10 +41,10 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   const ids = sample(fc);
   const dir = path.join(tmp('fc-export-'), 'site');
   const r = exportSite(fc, dir, { now: new Date('2026-01-02T00:00:00Z') });
-  assert.deepEqual({ pages: r.pages, decks: r.decks, cards: r.cards }, { pages: 10, decks: 2, cards: 2 });
+  assert.deepEqual({ pages: r.pages, decks: r.decks, cards: r.cards }, { pages: 22, decks: 2, cards: 2 });
   const files = fs.readdirSync(dir).sort();
   assert.deepEqual(files, ['.nojekyll', `${ids.maths}-maths.html`, `${ids.deck}-integrals.html`, `${ids.fr}-francais.html`,
-    `${ids.frDeck}-conjugaison.html`, 'assets', 'data', 'game.html', 'index.html', 'my-cards.html', 'search.html', 'stats.html', 'storage.html'].sort());
+    `${ids.frDeck}-conjugaison.html`, 'assets', 'data', 'game.html', 'guide.html', 'log.html', ...['checking', 'confidence', 'control', 'data', 'game', 'labels', 'limits', 'marks', 'reading', 'writing'].map((g) => `guide-${g}.html`), 'index.html', 'my-cards.html', 'search.html', 'stats.html', 'storage.html'].sort());
   const deckPage = fs.readFileSync(path.join(dir, `${ids.deck}-integrals.html`), 'utf8');
   assert.match(deckPage, /<html lang="en">/);
   assert.match(deckPage, /<a href="index.html">My flashcards<\/a> › <a href="\d+-maths.html">Maths<\/a>/);
@@ -95,9 +95,10 @@ test('export: one page per node, deck cards in JSON only, relative links, langua
   for (const f of ['my-cards.html', 'search.html', 'stats.html', 'storage.html']) assert.match(fs.readFileSync(path.join(dir, f), 'utf8'), /<html lang="en">/, f);
 
   const index = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-  assert.match(index, /Generated on 2026-01-02 · <a href="stats.html">Statistics for nerds<\/a>/);
+  assert.match(index, /<footer class="muted"><a href="guide.html">User guide<\/a> · <a href="stats.html">Statistics for nerds<\/a><\/footer>/);
   assert.doesNotMatch(frPage, /stats\.html/); // on the main page only
   const stats = fs.readFileSync(path.join(dir, 'stats.html'), 'utf8');
+  assert.match(stats, /generated, on 2026-01-02\./);
   const stat = (name) => new RegExp(`<dt>${name}</dt><dd>(.*?)</dd>`).exec(stats)?.[1];
   assert.deepEqual(['Decks', 'Cards', 'Pages', 'Decks by language', 'Sources', 'Images'].map(stat), ['2', '2', String(r.pages - 1), 'en (1), fr (1)', undefined, undefined]);
   const size = fs.readdirSync(dir, { recursive: true }).map((f) => path.join(dir, f)).filter((f) => fs.statSync(f).isFile() && !f.endsWith('stats.html'))

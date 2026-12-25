@@ -133,7 +133,7 @@ export function editStatus(fc) {
   return { dir, started_at: manifest.started_at, nodes: nodes.map(publicState), unknown_files: unknown };
 }
 
-export function editClose(fc, { discard = false, allowDelete = false } = {}) {
+export function editClose(fc, { discard = false, allowDelete = false, reason } = {}) {
   const dir = dirOf(fc);
   const manifest = readManifest(dir);
   if (discard) {
@@ -191,7 +191,7 @@ export function editClose(fc, { discard = false, allowDelete = false } = {}) {
   }
 
   const report = { closed: true, updated: [], cards_created: [], cards_moved: [], cards_deleted: missing, unchanged: [] };
-  fc.tx(() => {
+  fc._withReason(reason, () => {
     fc._bulk(() => {
       const del = fc.db.prepare('DELETE FROM cards WHERE id = ?');
       for (const c of missing) del.run(c);

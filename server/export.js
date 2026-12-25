@@ -13,6 +13,10 @@
 //                             linked from my-cards.html and from the messages of a full storage
 //   stats.html                the number of everything and the size of things (server/stats.js); linked
 //                             at the bottom of the main page
+//   guide.html, guide-<page>.html  the user guide (docs/, server/guide.js); linked at the bottom of
+//                             every page and from the labels of the cards
+//   log.html                  the last entries of the fact-checking log (server/check-log.js), from
+//                             data/check-log.json; linked from the main page, the guide and the cards
 //   data/tree.json            the outline of the tree: every node, with its card count, no cards
 //   data/cards.json           the card ids of every deck, for the game (the cards to leave out)
 //   data/search.json          the search index: the outline and the question of every card, loaded by
@@ -53,6 +57,8 @@ import { MATHJAX_URL, mathjaxConfig } from '../shared/mathjax-config.js';
 import { imageKey, SLOTS } from '../shared/svg-image.js';
 import { threeBundle } from '../shared/scene.js';
 import { statsBody, statsText } from './stats.js';
+import { logText, publishedLog } from './check-log.js';
+import { guideNumbers, guidePages, MEDICAL_ROOT } from './guide.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -191,6 +197,9 @@ ${[filter('media', L.searchMedia), filter('checked', L.searchChecked), filter('b
 <div class="search-results"></div>`;
 }
 
+/** The bottom of every page: the user guide, and `more`. */
+const footer = (L, more = '') => `<footer class="muted"><a href="guide.html">${esc(L.guide)}</a>${more}</footer>`;
+
 /** The quotes of a citation, as card-view.js shows them; the words are those of the source, whatever the language of the page. */
 function quotesHtml(quotes, L) {
   if (!quotes) return '';
@@ -235,6 +244,16 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       });
     }
   }
+  // the log of the fact-checking, and the cards that have a history in it
+  const deckOf = new Map([...nodes.values()].flatMap((n) => (n.cards ?? []).map((c) => [c.id, n.id])));
+  const cardHref = (id) => (deckOf.has(id) ? `${href(deckOf.get(id))}#card-${id}` : null);
+  const titles = new Map(sources.map((s) => [s.id, s.title]));
+  const questionText = fc.db.prepare('SELECT question_text FROM cards WHERE id = ?').pluck();
+  const log = publishedLog(fc, {
+    href: cardHref, sourceTitle: (id) => titles.get(id),
+    questionOf: (id) => questionText.get(id),
+  });
+  const logged = new Set(log.map((e) => e.card));
   const searchJson = JSON.stringify(searchIndex(fc, nodes, root.id, href));
   const search = { bytes: Buffer.byteLength(searchJson), version: createHash('sha256').update(searchJson).digest('hex').slice(0, 10) };
   fs.mkdirSync(path.join(target, 'data'), { recursive: true });
@@ -315,6 +334,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
           image: images.explanation ?? null,
           ...(scene ? { scene: { src: `scenes/${c.id}.js?v=${scene.version}`, title: scene.title } } : {}),
           ...(needsCheck(c) ? { to_check: true } : {}),
+          ...(logged.has(c.id) ? { history: true } : {}),
           ...(c.facts ? { facts: c.facts.map((f) => ({
             // the site is public: it gives the number of the source, never its name
             text: renderMarkdown(f.text), source_id: f.source_id, ...(f.assessment ? { assessment: renderMarkdown(f.assessment) } : {}),
@@ -337,8 +357,10 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
       parts.push(`<section class="see-also"><h2>${esc(L.seeAlso)}</h2><ul>${links.map((l) =>
         `<li><a href="${href(l.id)}">${esc(l.title)}</a>${l.note ? ` <span class="muted">— ${esc(l.note)}</span>` : ''}</li>`).join('')}</ul></section>`);
     }
-    const stats = node.id === root.id ? ` · <a href="stats.html">${esc(statsText(node.lang).link)}</a>` : '';
-    parts.push(`<footer class="muted">${esc(L.generated)} ${date}${stats}</footer>`);
+    if (node.path.some((p) => p.id === MEDICAL_ROOT)) {
+      parts.push(`<p class="not-advice">${esc(L.notAdvice)} <a href="guide-limits.html">${esc(L.learnMore)}</a></p>`);
+    }
+    parts.push(footer(L, node.id === root.id ? `${log.length ? ` · <a href="log.html">${esc(logText(node.lang).title)}</a>` : ''} · <a href="stats.html">${esc(statsText(node.lang).link)}</a>` : ''));
 
     fs.writeFileSync(path.join(target, href(node.id)), page({
       lang: node.lang, title: node.title, siteTitle: root.title, body: parts.join('\n'), math: cardMath || texts.some(hasMath),
@@ -363,7 +385,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
         `${src.authors ? `<div class="authors muted">${esc(src.authors)}</div>` : ''}` +
         `<div class="muted">${esc(L.citedBy)} ${src.cards.length} ${src.cards.length === 1 ? L.card : L.cards}</div>` +
         `<ul class="citations">${cardsHtml(src)}</ul></li>`),
-      `<footer class="muted">${esc(L.generated)} ${date}</footer>`].join('\n');
+      footer(L)].join('\n');
     fs.writeFileSync(path.join(target, 'references.html'), page({
       lang: root.lang, title: L.references, siteTitle: root.title, body, refs,
       scripts: ['labels.js', 'references.js'],
@@ -375,19 +397,19 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
     const L = labels(root.lang);
     fs.writeFileSync(path.join(target, 'search.html'), page({
       lang: root.lang, title: L.search, siteTitle: root.title, refs, scripts: ['labels.js', 'store.js', 'card-view.js', 'search.js'],
-      body: `${searchBody(root, L, search)}\n<footer class="muted">${esc(L.generated)} ${date}</footer>`,
+      body: `${searchBody(root, L, search)}\n${footer(L)}`,
     }));
     fs.writeFileSync(path.join(target, 'my-cards.html'), page({
       lang: root.lang, title: L.myCards, siteTitle: root.title, refs, math: true,
       scripts: ['labels.js', 'store.js', 'card-view.js', 'sync.js', 'my-cards.js'],
       body: `<h1>${esc(L.myCards)}</h1>\n<p class="muted">${esc(L.myCardsIntro)}</p>\n<noscript><p class="muted">${esc(L.needsJs)}</p></noscript>
-<div id="my-cards" data-src="data/search.json?v=${search.version}"></div>\n<footer class="muted">${esc(L.generated)} ${date}</footer>`,
+<div id="my-cards" data-src="data/search.json?v=${search.version}"></div>\n${footer(L)}`,
     }));
     fs.writeFileSync(path.join(target, 'storage.html'), page({
       lang: root.lang, title: L.storagePage, siteTitle: root.title, refs, math: true,
       scripts: ['labels.js', 'store.js', 'card-view.js', 'sync.js', 'storage.js'],
       body: `<p><a href="my-cards.html">← ${esc(L.myCards)}</a></p>\n<h1>${esc(L.storagePage)}</h1>\n<p class="muted">${esc(L.storageIntro)}</p>\n<noscript><p class="muted">${esc(L.needsJs)}</p></noscript>
-<div id="storage" class="my-cards" data-src="data/search.json?v=${search.version}"></div>\n<footer class="muted">${esc(L.generated)} ${date}</footer>`,
+<div id="storage" class="my-cards" data-src="data/search.json?v=${search.version}"></div>\n${footer(L)}`,
     }));
   }
 
@@ -412,7 +434,7 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
 <noscript><p class="muted">The game needs JavaScript.</p></noscript>`,
   }));
 
-  for (const f of ['style.css', 'store.js', 'card-view.js', 'sync.js', 'my-cards.js', 'storage.js', 'deck.js', 'search.js', 'references.js', 'game-logic.js', 'game.js']) {
+  for (const f of ['style.css', 'store.js', 'card-view.js', 'sync.js', 'my-cards.js', 'storage.js', 'check-log.js', 'deck.js', 'search.js', 'references.js', 'game-logic.js', 'game.js']) {
     fs.copyFileSync(path.join(HERE, 'site', f), path.join(target, 'assets', f));
   }
   if (sceneTotal) {
@@ -422,12 +444,31 @@ export function exportSite(fc, dir, { now = new Date() } = {}) {
   fs.writeFileSync(path.join(target, 'assets', 'mathjax-config.js'), `window.MathJax = ${JSON.stringify(mathjaxConfig, null, 2)};\n`);
   fs.writeFileSync(path.join(target, 'assets', 'labels.js'), `window.FC_LABELS = ${JSON.stringify(LABELS, null, 2)};\n`);
   fs.writeFileSync(path.join(target, '.nojekyll'), '');
+  { // the page is always there, since the guide links to it
+    const L = labels(root.lang), T = logText(root.lang);
+    const json = JSON.stringify({ labels: T, stances: { supports: L.supports, nuances: L.nuances, contradicts: L.contradicts }, entries: log });
+    fs.writeFileSync(path.join(target, 'data', 'check-log.json'), json);
+    const version = createHash('sha256').update(json).digest('hex').slice(0, 10);
+    fs.writeFileSync(path.join(target, 'log.html'), page({
+      lang: root.lang, title: T.title, siteTitle: root.title, refs, scripts: ['store.js', 'check-log.js'],
+      body: `<h1>${esc(T.title)}</h1>\n<p class="muted">${esc(T.intro)}</p>\n${log.some((e) => e.reconstructed) ? `<p class="log-note">${esc(T.seeded)}</p>\n` : ''}` +
+        `<p><a href="guide-control.html">${esc(L.guideMean)}</a></p>\n<noscript><p class="muted">${esc(L.needsJs)}</p></noscript>\n` +
+        `<div id="check-log" data-src="data/check-log.json?v=${version}" data-error="${esc(T.error)}"></div>\n${footer(L)}`,
+    }));
+  }
+  const cards = [...nodes.values()].flatMap((n) => n.cards ?? []);
+  const guide = guidePages(guideNumbers({ cards, sources, isChecked, needsCheck }), esc, {
+    cardHref,
+  });
+  for (const p of guide) {
+    fs.writeFileSync(path.join(target, p.file), page({ lang: 'en', title: p.title, siteTitle: root.title, refs, body: `${p.body}\n${footer(labels('en'))}` }));
+  }
   { // last: it measures the files written
     const L = labels(root.lang);
     fs.writeFileSync(path.join(target, 'stats.html'), page({
       lang: root.lang, title: statsText(root.lang).title, siteTitle: root.title, refs,
-      body: `${statsBody(fc, { lang: root.lang, nodes, sources, href, dir: target, esc, isChecked, needsCheck, sourceKinds: L.sourceKinds })}\n<footer class="muted">${esc(L.generated)} ${date}</footer>`,
+      body: `${statsBody(fc, { lang: root.lang, date, nodes, sources, href, dir: target, esc, isChecked, needsCheck, sourceKinds: L.sourceKinds })}\n${footer(L)}`,
     }));
   }
-  return { dir: target, pages: nodes.size + 5 + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
+  return { dir: target, pages: nodes.size + 6 + guide.length + (refs ? 1 : 0), sources: sources.length, decks: [...nodes.values()].filter((n) => n.kind === 'deck').length, cards: cardTotal, images: imageTotal, scenes: sceneTotal };
 }

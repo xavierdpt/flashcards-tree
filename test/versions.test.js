@@ -61,14 +61,14 @@ test('citations: added, changed, removed; not the source itself, the verdict or 
   cite({ justification: 'other', stance: 'nuances', locator: 'p. 3' });
   assert.equal(version(), 5);
   fc.updateSource(sourceId, { title: 'S2', access: 'full_text' });
-  fc.recordFactCheck({ cardId: card, verdict: 'confirmed', summary: 's' });
-  fc.resetFactCheck([card]);
+  fc.recordFactCheck({ cardId: card, verdict: 'confirmed', summary: 's', reason: 'r' });
+  fc.resetFactCheck([card], { reason: 'r' });
   assert.equal(version(), 5);
   fc.uncite(card, sourceId);
   assert.equal(version(), 6);
   assert.equal(version(other), 1);
   cite();
-  fc.deleteCards([card]); // its citations go with it
+  fc.deleteCards([card], { reason: 'r' }); // its citations go with it
 });
 
 test('media: added, changed, removed, counted once by syncMedia', () => {
