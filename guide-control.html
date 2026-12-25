@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How changes are controlled and logged · Flashcards</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header><a class="site" href="index.html">Flashcards</a><nav class="header-links"><a class="page-link" href="search.html">Search</a><a class="page-link" href="my-cards.html">My cards</a><a class="page-link" href="references.html">References</a><a class="game-link" href="game.html">Game</a></nav></header>
+<main>
+<nav class="breadcrumb"><a href="guide.html">User guide</a></nav>
+<h1>How changes are controlled and logged</h1>
+<article class="guide"><h2 id="tools-instead-of-free-editing">Tools instead of free editing</h2>
+<p>An AI that edits a file directly can change more than it was asked to: rewrite a sentence in passing, drop a source, or call a card
+checked when it is not. To limit this, Claude does not edit the cards directly. It uses a set of tools made for this site, through a
+standard called MCP (Model Context Protocol). Each tool does one thing, such as changing a card, citing a source or recording the result of a
+check, and the rules are enforced by the database behind them.</p>
+<p>For example, the tools refuse to:</p>
+<ul>
+<li>call a card checked without at least one source that supports or nuances it;</li>
+<li>remove the last source that supports a checked card;</li>
+<li>record a software check without the program that was run and what it gave;</li>
+<li>store a quote whose words are not found in the text of the source;</li>
+<li>change the text of a verbatim fact: they only let the AI write its assessment;</li>
+<li>change the text of a checked card, or cancel its check, without a reason.</li>
+</ul>
+<p><strong>This is a barrier, not a lock.</strong> The data is in a file, and whoever can write to that file can change anything in it, Claude included. But no
+tool does it: Claude would have to go out of its way, by bypassing the tools and removing the rules of the database, which its
+instructions forbid. A mistake or a shortcut is stopped; a deliberate bypass is not.</p>
+<p>When the text of a checked card changes, its check no longer counts: the label &quot;To be fact-checked&quot; comes back until the new text is
+checked.</p>
+<h2 id="the-log">The log</h2>
+<p>The <a href="log.html">fact-checking log</a> shows what the checks found and changed. It has an entry for:</p>
+<table>
+<thead>
+<tr>
+<th>Entry</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Confirmed</strong>, <strong>Corrected</strong></td>
+<td>A card was checked, with the sources and the reason</td>
+</tr>
+<tr>
+<td><strong>Text changed</strong></td>
+<td>A checked card was edited, and its new text is not checked yet</td>
+</tr>
+<tr>
+<td><strong>Sources changed</strong></td>
+<td>A source was added to a checked card, removed from it, or given another position</td>
+</tr>
+<tr>
+<td><strong>To be checked again</strong></td>
+<td>A check was cancelled</td>
+</tr>
+<tr>
+<td><strong>Deleted</strong></td>
+<td>A card that was being checked, or was checked, was deleted</td>
+</tr>
+<tr>
+<td><strong>Auto software check</strong></td>
+<td>The code of a card was run, and the card corrected if it was wrong</td>
+</tr>
+<tr>
+<td><strong>Verbatim fact assessed</strong></td>
+<td>The evidence on a fact was summed up</td>
+</tr>
+</tbody></table>
+<p>The entries are written by the database itself, at the moment of the change, with the text before and after. The AI gives the reason, but it
+does not decide what is logged. Under the references of a card, &quot;History of the checks&quot; shows its own entries.</p>
+<p>The changes can be displayed in three ways: the old and the new text one above the other, side by side, or together with the old words
+struck through. Your choice is remembered.</p>
+<p>The last 1,000 entries are published. The whole log has a limited size, and the oldest entries are removed when it is full.</p>
+<p>The entries marked <strong>illustrative</strong> are older than the log. They were rebuilt from the history of the project to show what the log looks like,
+and are less complete than the others.</p>
+<h2 id="what-this-does-not-do">What this does not do</h2>
+<p>The tools control <strong>how</strong> a card is changed, not whether the change is right. The AI can still give a bad reason, or read a source wrongly, and the
+log will record it faithfully. That is its use: a wrong decision leaves a trace that you can read, and
+<a href="guide-marks.html#telling-us">tell us about</a>.</p>
+</article>
+<footer class="muted"><a href="guide.html">User guide</a></footer>
+</main>
+</body>
+</html>

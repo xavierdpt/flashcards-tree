@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repulsion and impact zones · Flashcards</title>
+<link rel="stylesheet" href="assets/style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script defer src="assets/labels.js"></script>
+<script defer src="assets/store.js"></script>
+<script defer src="assets/card-view.js"></script>
+<script defer src="assets/deck.js"></script>
+<script src="assets/mathjax-config.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-chtml.js"></script>
+</head>
+<body>
+<header><a class="site" href="index.html">Flashcards</a><nav class="header-links"><a class="page-link" href="search.html">Search</a><a class="page-link" href="my-cards.html">My cards</a><a class="page-link" href="references.html">References</a><a class="game-link" href="game.html">Game</a></nav></header>
+<main>
+<nav class="breadcrumb"><a href="index.html">Flashcards</a> › <a href="209-computing.html">Computing</a> › <a href="51-computer-graphics-and-simulation.html">Computer graphics and simulation</a> › <a href="71-physics-based-animation.html">Physics-based animation</a> › <a href="80-cloth-collision-handling.html">Cloth collision handling</a></nav>
+<h1>Repulsion and impact zones</h1>
+<div class="tags"><span class="tag">cloth-simulation</span><span class="tag">collision-response</span><span class="tag">constrained-optimization</span><span class="tag">impact-zones</span><span class="tag">physics-simulation</span></div>
+<div class="description"><p>How high-quality cloth solvers guarantee a result with no crossing: cheap repulsion first, then impact zones built from the remaining continuous collisions, moved rigidly or solved as a constrained optimisation, on the CPU or all at once on a GPU. Assumes continuous collision detection and the augmented Lagrangian method.</p>
+</div>
+<p class="search-here"><a href="search.html?in=82">Search the cards of Repulsion and impact zones</a></p>
+<div class="deck-nav" hidden>
+<button type="button" class="nav prev" data-prev>← Previous</button>
+<span class="position" data-position aria-live="polite"></span>
+<button type="button" class="nav next" data-next>Next →</button>
+</div>
+<p class="muted deck-status" data-status hidden></p>
+<noscript><p class="muted">The cards of this deck are shown with JavaScript: turn it on to see them.</p></noscript>
+<ol class="cards" data-src="data/decks/82.json"></ol>
+<section class="see-also"><h2>See also</h2><ul><li><a href="50-constrained-optimisation.html">Constrained optimisation</a> <span class="muted">— Impact zones are solved with the augmented Lagrangian method.</span></li><li><a href="81-contact-constraints-and-particle-collisions.html">Contact constraints and particle collisions</a> <span class="muted">— The cheaper contact constraints used by real-time solvers.</span></li><li><a href="69-continuous-collision-detection.html">Continuous collision detection</a> <span class="muted">— Continuous collision detection finds the impacts and their times.</span></li><li><a href="49-descent-methods-and-line-search.html">Descent methods and line search</a> <span class="muted">— Gradient descent with backtracking line search solves the inner problems of the zone optimisation.</span></li><li><a href="85-landmark-papers-in-cloth-simulation.html">Landmark papers in cloth simulation</a> <span class="muted">— Harmon et al. 2008 and ARCSim, which replaced rigid impact zones.</span></li></ul></section>
+<footer class="muted"><a href="guide.html">User guide</a></footer>
+</main>
+</body>
+</html>

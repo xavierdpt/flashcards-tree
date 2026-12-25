@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 226" width="320" height="226" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Two cable crossings: when the held stitches are in front they cross over the others and the cable leans left; when they are held behind, the other stitches pass on top and it leans right.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="84" y="22" font-size="15" text-anchor="middle" font-weight="600">held in front</text>
+<text x="236" y="22" font-size="15" text-anchor="middle" font-weight="600">held behind</text>
+<text x="84" y="42" font-size="14" text-anchor="middle" fill="#585a5e">C4F</text>
+<text x="236" y="42" font-size="14" text-anchor="middle" fill="#585a5e">C4B</text>
+<rect x="24" y="58" width="120" height="110" fill="#ebf0f7"/>
+<path d="M60 168 L60 150 C60 113 108 113 108 76 L108 58" fill="none" stroke="#ebf0f7" stroke-width="30"/><path d="M60 168 L60 150 C60 113 108 113 108 76 L108 58" fill="none" stroke="#585a5e" stroke-width="24"/><path d="M60 168 L60 150 C60 113 108 113 108 76 L108 58" fill="none" stroke="#ffffff" stroke-width="19"/>
+<path d="M108 168 L108 150 C108 113 60 113 60 76 L60 58" fill="none" stroke="#ebf0f7" stroke-width="30"/><path d="M108 168 L108 150 C108 113 60 113 60 76 L60 58" fill="none" stroke="#1e88e5" stroke-width="24"/><path d="M108 168 L108 150 C108 113 60 113 60 76 L60 58" fill="none" stroke="#d2e7fa" stroke-width="19"/>
+<rect x="176" y="58" width="120" height="110" fill="#ebf0f7"/>
+<path d="M260 168 L260 150 C260 113 212 113 212 76 L212 58" fill="none" stroke="#ebf0f7" stroke-width="30"/><path d="M260 168 L260 150 C260 113 212 113 212 76 L212 58" fill="none" stroke="#1e88e5" stroke-width="24"/><path d="M260 168 L260 150 C260 113 212 113 212 76 L212 58" fill="none" stroke="#d2e7fa" stroke-width="19"/>
+<path d="M212 168 L212 150 C212 113 260 113 260 76 L260 58" fill="none" stroke="#ebf0f7" stroke-width="30"/><path d="M212 168 L212 150 C212 113 260 113 260 76 L260 58" fill="none" stroke="#585a5e" stroke-width="24"/><path d="M212 168 L212 150 C212 113 260 113 260 76 L260 58" fill="none" stroke="#ffffff" stroke-width="19"/>
+<text x="84" y="190" font-size="15" text-anchor="middle" font-weight="600">leans left</text>
+<text x="236" y="190" font-size="15" text-anchor="middle" font-weight="600">leans right</text>
+<text x="160" y="214" font-size="14" text-anchor="middle" fill="#1e88e5">blue: the stitches on the cable needle</text>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 170" width="320" height="170" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Empty squares in a knitting chart: knit on right-side rows and purl on wrong-side rows, so that every stitch looks like a knit on the right side of the fabric.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="12" y="34" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M218 39L224 53L230 39" fill="none" stroke="#f57c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="36" y="34" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M242 39L248 53L254 39" fill="none" stroke="#f57c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="60" y="34" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M266 39L272 53L278 39" fill="none" stroke="#f57c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="84" y="34" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M290 39L296 53L302 39" fill="none" stroke="#f57c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="160" y="51" font-size="15" text-anchor="middle" font-weight="600" fill="#f57c00">WS: purl</text>
+<rect x="12" y="58" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M218 63L224 77L230 63" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="36" y="58" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M242 63L248 77L254 63" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="60" y="58" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M266 63L272 77L278 63" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="84" y="58" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M290 63L296 77L302 63" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="160" y="75" font-size="15" text-anchor="middle" font-weight="600" fill="#1e88e5">RS: knit</text>
+<rect x="12" y="82" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M218 87L224 101L230 87" fill="none" stroke="#f57c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="36" y="82" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M242 87L248 101L254 87" fill="none" stroke="#f57c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="60" y="82" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M266 87L272 101L278 87" fill="none" stroke="#f57c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="84" y="82" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M290 87L296 101L302 87" fill="none" stroke="#f57c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="160" y="99" font-size="15" text-anchor="middle" font-weight="600" fill="#f57c00">WS: purl</text>
+<rect x="12" y="106" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M218 111L224 125L230 111" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="36" y="106" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M242 111L248 125L254 111" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="60" y="106" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M266 111L272 125L278 111" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="84" y="106" width="24" height="24" fill="#ffffff" stroke="#585a5e" stroke-width="1.5"/>
+<path d="M290 111L296 125L302 111" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="160" y="123" font-size="15" text-anchor="middle" font-weight="600" fill="#1e88e5">RS: knit</text>
+<text x="60" y="22" font-size="15" text-anchor="middle" font-weight="600">chart</text>
+<text x="260" y="22" font-size="15" text-anchor="middle" font-weight="600">right side</text>
+<text x="160" y="156" font-size="14" text-anchor="middle">all look like knits on the right side</text>
+</svg>

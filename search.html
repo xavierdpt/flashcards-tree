@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search · Flashcards</title>
+<link rel="stylesheet" href="assets/style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script defer src="assets/labels.js"></script>
+<script defer src="assets/store.js"></script>
+<script defer src="assets/card-view.js"></script>
+<script defer src="assets/search.js"></script>
+</head>
+<body>
+<header><a class="site" href="index.html">Flashcards</a><nav class="header-links"><a class="page-link" href="search.html">Search</a><a class="page-link" href="my-cards.html">My cards</a><a class="page-link" href="references.html">References</a><a class="game-link" href="game.html">Game</a></nav></header>
+<main>
+<h1>Search</h1>
+<p class="search-scope" hidden>Within <a data-scope></a> · <a href="search.html" data-all>Search all the cards</a></p>
+<noscript><p class="muted">The cards of this deck are shown with JavaScript: turn it on to see them.</p></noscript>
+<form class="search" role="search" data-root="1" data-src="data/search.json?v=1196a1aa08" data-bytes="973019" data-mathjax="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-chtml.js">
+<input type="search" aria-label="Words of the question" placeholder="Words of the question">
+<button type="submit" class="btn primary">Search</button>
+<div class="search-filters">
+<label><input type="checkbox" data-filter="media"> With image or 3D scene only</label>
+<label><input type="checkbox" data-filter="checked"> Fact-checked only</label>
+<label><input type="checkbox" data-filter="tested"> Auto software check only</label>
+<label><input type="checkbox" data-filter="bookmarked"> Bookmarked</label>
+<label><input type="checkbox" data-filter="disagreed"> Disagreed</label>
+<label><input type="checkbox" data-filter="updated"> Updated since I disagreed</label>
+<label><input type="checkbox" data-filter="noted"> With a note</label>
+<label><input type="checkbox" data-filter="flagged"> Flagged</label>
+</div>
+</form>
+<div class="search-loading" hidden><progress max="1" value="0" aria-label="Loading the search index…"></progress><span class="muted">Loading the search index… <span data-percent></span></span></div>
+<p class="search-status muted" role="status"></p>
+<div class="search-results"></div>
+<footer class="muted"><a href="guide.html">User guide</a></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 186" width="320" height="186" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>A hand needle with a single thread, one strand and a loose tail, finer and less visible for hems; and with a doubled thread, two strands, stronger for sewing on buttons.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="12" y="22" font-size="15" font-weight="600">single</text>
+<text x="308" y="22" font-size="14" text-anchor="end">finer, less visible: hems</text>
+<path d="M198 54 Q198 49 206 49 L226 50.5 L306 54 L226 57.5 L206 59 Q198 59 198 54Z" fill="#162142"/><ellipse cx="209" cy="54" rx="7" ry="2.4" fill="#ffffff"/>
+<circle cx="20" cy="62" r="5" fill="#585a5e"/>
+<path d="M20 62 C80 72 150 68 209 54" fill="none" stroke="#585a5e" stroke-width="3" stroke-linecap="round"/>
+<path d="M209 54 C186 44 170 40 146 45" fill="none" stroke="#585a5e" stroke-width="3" stroke-linecap="round"/>
+<text x="84" y="48" font-size="14" text-anchor="middle" fill="#585a5e">loose tail</text>
+<text x="12" y="110" font-size="15" font-weight="600" fill="#1e88e5">doubled</text>
+<text x="308" y="110" font-size="14" text-anchor="end" font-weight="600">stronger: buttons</text>
+<path d="M198 142 Q198 137 206 137 L226 138.5 L306 142 L226 145.5 L206 147 Q198 147 198 142Z" fill="#162142"/><ellipse cx="209" cy="142" rx="7" ry="2.4" fill="#ffffff"/>
+<circle cx="20" cy="146" r="5" fill="#1e88e5"/>
+<path d="M20 146 C70 132 150 132 209 142" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linecap="round"/>
+<path d="M20 146 C70 158 150 156 209 142" fill="none" stroke="#1e88e5" stroke-width="3" stroke-linecap="round"/>
+<text x="100" y="174" font-size="14" text-anchor="middle" font-weight="600" fill="#1e88e5">two strands sewn</text>
+</svg>

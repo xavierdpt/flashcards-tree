@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Continuous collision detection · Flashcards</title>
+<link rel="stylesheet" href="assets/style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script defer src="assets/labels.js"></script>
+<script defer src="assets/store.js"></script>
+<script defer src="assets/card-view.js"></script>
+<script defer src="assets/deck.js"></script>
+<script src="assets/mathjax-config.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-chtml.js"></script>
+</head>
+<body>
+<header><a class="site" href="index.html">Flashcards</a><nav class="header-links"><a class="page-link" href="search.html">Search</a><a class="page-link" href="my-cards.html">My cards</a><a class="page-link" href="references.html">References</a><a class="game-link" href="game.html">Game</a></nav></header>
+<main>
+<nav class="breadcrumb"><a href="index.html">Flashcards</a> › <a href="209-computing.html">Computing</a> › <a href="51-computer-graphics-and-simulation.html">Computer graphics and simulation</a> › <a href="62-collision-detection.html">Collision detection</a> › <a href="67-narrow-phase.html">Narrow phase</a></nav>
+<h1>Continuous collision detection</h1>
+<div class="tags"><span class="tag">collision-detection</span><span class="tag">computer-graphics</span><span class="tag">continuous-collision-detection</span><span class="tag">narrow-phase</span><span class="tag">root-finding</span></div>
+<div class="description"><p>Finding whether and when primitives collide during a time step, assuming linear motion: the coplanarity cubic, the time of impact, failures in floating point and robust alternatives. Assumes the discrete vertex–face and edge–edge tests; solving the cubic is covered in the root finding deck.</p>
+</div>
+<p class="search-here"><a href="search.html?in=69">Search the cards of Continuous collision detection</a></p>
+<div class="deck-nav" hidden>
+<button type="button" class="nav prev" data-prev>← Previous</button>
+<span class="position" data-position aria-live="polite"></span>
+<button type="button" class="nav next" data-next>Next →</button>
+</div>
+<p class="muted deck-status" data-status hidden></p>
+<noscript><p class="muted">The cards of this deck are shown with JavaScript: turn it on to see them.</p></noscript>
+<ol class="cards" data-src="data/decks/69.json"></ol>
+<section class="see-also"><h2>See also</h2><ul><li><a href="64-bounding-volume-hierarchies.html">Bounding volume hierarchies</a> <span class="muted">— Swept bounding boxes of the moving triangles feed the continuous tests.</span></li><li><a href="68-discrete-collision-detection.html">Discrete collision detection</a> <span class="muted">— The discrete vertex–face and edge–edge tests are run at each root to confirm a contact.</span></li><li><a href="44-floating-point-arithmetic.html">Floating point arithmetic</a> <span class="muted">— Rounding errors in the cubic's coefficients and roots cause missed collisions; double precision mitigates them.</span></li><li><a href="45-root-finding.html">Root finding</a> <span class="muted">— Solving the coplanarity cubic: bracketing roots in [0, 1] and refining them.</span></li></ul></section>
+<footer class="muted"><a href="guide.html">User guide</a></footer>
+</main>
+</body>
+</html>

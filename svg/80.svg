@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 210" width="320" height="210" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Topstitching: a line of stitching on the right side of the fabric, parallel to the seam at a constant distance; in cross-section it goes through the seam allowances and holds them flat.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#162142"/></marker><marker id="ab" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M10 0L0 5L10 10z" fill="#162142"/></marker></defs>
+<text x="12" y="22" font-size="15" font-weight="600">right side</text>
+<rect x="12" y="32" width="138" height="90" fill="#d2e7fa"/><rect x="150" y="32" width="158" height="90" fill="#ebf0f7"/>
+<line x1="150" y1="32" x2="150" y2="122" stroke="#162142" stroke-width="2"/>
+<line x1="112" y1="35" x2="112" y2="47" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/>
+<line x1="112" y1="53" x2="112" y2="65" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/>
+<line x1="112" y1="71" x2="112" y2="83" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/>
+<line x1="112" y1="89" x2="112" y2="101" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/>
+<line x1="112" y1="107" x2="112" y2="119" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/>
+<line x1="117" y1="49.5" x2="147" y2="49.5" stroke="#162142" stroke-width="1.3" marker-start="url(#ab)" marker-end="url(#a)"/>
+<line x1="117" y1="97.5" x2="147" y2="97.5" stroke="#162142" stroke-width="1.3" marker-start="url(#ab)" marker-end="url(#a)"/>
+<text x="162" y="54" font-size="14">seam</text>
+<text x="162" y="84" font-size="15" font-weight="600" fill="#f57c00">topstitching:</text>
+<text x="162" y="103" font-size="14">constant distance</text>
+<text x="12" y="150" font-size="15" font-weight="600">cross-section</text>
+<path d="M14 166 H141 A6 6 0 0 1 141 178 H86" fill="none" stroke="#1e88e5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M306 166 H157 Q151 166 151 172 V182 Q151 189 143 189 H78" fill="none" stroke="#585a5e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="112" y1="159" x2="112" y2="197" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/>
+<text x="162" y="193" font-size="14">allowances held flat</text>
+</svg>

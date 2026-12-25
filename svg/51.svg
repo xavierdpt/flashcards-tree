@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 118" width="320" height="118" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Running stitch seen from the top and from underneath: the thread passes in and out of the fabric at regular intervals, making evenly spaced stitches.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="12" y="22" font-size="15" font-weight="600">running stitch</text>
+<rect x="72" y="36" width="236" height="24" rx="3" fill="#ebf0f7"/>
+<circle cx="82" cy="48" r="2" fill="#585a5e"/><circle cx="106" cy="48" r="2" fill="#585a5e"/><circle cx="130" cy="48" r="2" fill="#585a5e"/><circle cx="154" cy="48" r="2" fill="#585a5e"/><circle cx="178" cy="48" r="2" fill="#585a5e"/><circle cx="202" cy="48" r="2" fill="#585a5e"/><circle cx="226" cy="48" r="2" fill="#585a5e"/><circle cx="250" cy="48" r="2" fill="#585a5e"/><circle cx="274" cy="48" r="2" fill="#585a5e"/><circle cx="298" cy="48" r="2" fill="#585a5e"/>
+<text x="12" y="53" font-size="14" fill="#585a5e">top</text>
+<line x1="85" y1="48" x2="103" y2="48" stroke="#1e88e5" stroke-width="4" stroke-linecap="round"/>
+<line x1="133" y1="48" x2="151" y2="48" stroke="#1e88e5" stroke-width="4" stroke-linecap="round"/>
+<line x1="181" y1="48" x2="199" y2="48" stroke="#1e88e5" stroke-width="4" stroke-linecap="round"/>
+<line x1="229" y1="48" x2="247" y2="48" stroke="#1e88e5" stroke-width="4" stroke-linecap="round"/>
+<line x1="277" y1="48" x2="295" y2="48" stroke="#1e88e5" stroke-width="4" stroke-linecap="round"/>
+<rect x="72" y="68" width="236" height="24" rx="3" fill="#ebf0f7"/>
+<circle cx="82" cy="80" r="2" fill="#585a5e"/><circle cx="106" cy="80" r="2" fill="#585a5e"/><circle cx="130" cy="80" r="2" fill="#585a5e"/><circle cx="154" cy="80" r="2" fill="#585a5e"/><circle cx="178" cy="80" r="2" fill="#585a5e"/><circle cx="202" cy="80" r="2" fill="#585a5e"/><circle cx="226" cy="80" r="2" fill="#585a5e"/><circle cx="250" cy="80" r="2" fill="#585a5e"/><circle cx="274" cy="80" r="2" fill="#585a5e"/><circle cx="298" cy="80" r="2" fill="#585a5e"/>
+<text x="12" y="85" font-size="14" fill="#585a5e">under</text>
+<line x1="109" y1="80" x2="127" y2="80" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/>
+<line x1="157" y1="80" x2="175" y2="80" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/>
+<line x1="205" y1="80" x2="223" y2="80" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/>
+<line x1="253" y1="80" x2="271" y2="80" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/>
+<text x="190" y="108" font-size="14" text-anchor="middle">in and out at regular intervals</text>
+</svg>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What this site cannot guarantee · Flashcards</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header><a class="site" href="index.html">Flashcards</a><nav class="header-links"><a class="page-link" href="search.html">Search</a><a class="page-link" href="my-cards.html">My cards</a><a class="page-link" href="references.html">References</a><a class="game-link" href="game.html">Game</a></nav></header>
+<main>
+<nav class="breadcrumb"><a href="guide.html">User guide</a></nav>
+<h1>What this site cannot guarantee</h1>
+<article class="guide"><h2 id="not-professional-advice">Not professional advice</h2>
+<p><strong>The content of this site is not endorsed by any institution, nor by any professional of any trade, unless a page explicitly
+says so.</strong> Some cards on computing have been reviewed by computer science professionals, but not systematically. So far, no
+professional of any other trade reviews the cards.</p>
+<p>This matters most for health. The cards are for learning. They cannot tell you what is right for you, and they are not a
+reason to start, stop or change a treatment. For that, talk to a doctor or a pharmacist.</p>
+<h2 id="an-ai-writes-the-cards-and-an-ai-checks-them">An AI writes the cards, and an AI checks them</h2>
+<p>The cards are written by Claude, an artificial intelligence made by Anthropic, on the subjects it is asked to cover. Claude also does the
+fact-checking: it searches for the sources, reads them, and decides whether a card stands.</p>
+<p>An AI can state something false with confidence. It can also misread a source, or miss the one that matters. Checking against
+published sources reduces these errors, but the writer and the checker can share the same blind spots.</p>
+<h2 id="a-card-may-not-have-been-checked">A card may not have been checked</h2>
+<p>A card that was not checked comes from what the AI knows and from the documents it was given, and may be wrong. The labels say which cards were
+compared with published sources, or <a href="guide-checking.html#software-music-and-crafts">tested by running their code</a>: see <a href="guide-labels.html">Reading the labels and the
+references</a>.</p>
+<h2 id="what-can-go-wrong-in-a-checked-card">What can go wrong in a checked card</h2>
+<p>The checker is an AI, and AI tools have their own ways of being wrong. They have no intention to deceive, but the result can look like it: the tone stays
+sure, and the errors look like work well done. This site has <a href="546-how-ai-tools-distort-facts-and-sources.html#card-3861">cards on this subject</a>. Here is what it means for the checks.</p>
+<h3 id="the-ai-can-get-the-check-wrong">The AI can get the check wrong</h3>
+<table>
+<thead>
+<tr>
+<th>What can happen</th>
+<th>How to notice it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>The source exists, but does not say that.</strong> It covers the same subject, or even says the opposite. <a href="546-how-ai-tools-distort-facts-and-sources.html#card-3864">Why it is hard to see</a></td>
+<td>Open the source and find the sentence. A quote, when there is one, tells you where.</td>
+</tr>
+<tr>
+<td><strong>The passage is real, but misread</strong>: out of its context, or without its &quot;not&quot; or its &quot;except&quot;. <a href="546-how-ai-tools-distort-facts-and-sources.html#card-3865">More</a></td>
+<td>Read what comes before and after the quote. The tools check its words, not its meaning.</td>
+</tr>
+<tr>
+<td><strong>The question itself is wrong.</strong> The card asks why something happens, and nobody checked that it does. <a href="546-how-ai-tools-distort-facts-and-sources.html#card-3870">More</a></td>
+<td>Ask yourself if the question takes something for granted, and look for a source on that.</td>
+</tr>
+<tr>
+<td><strong>The sources answer another question</strong>, close to that of the card: another dose, another illness, other people. <a href="546-how-ai-tools-distort-facts-and-sources.html#card-3869">More</a></td>
+<td>Compare the question of the card with what the study measured.</td>
+</tr>
+<tr>
+<td><strong>A guess became a fact.</strong> A &quot;perhaps&quot; was lost on the way, from one card or one check to the next. <a href="547-how-ai-tools-shift-meanings-and-rewrite-the-conversation.html#card-3879">More</a></td>
+<td>See if the source is as sure as the card.</td>
+</tr>
+<tr>
+<td><strong>The work was reported, but not done</strong>, or only in part: &quot;read in full&quot;, &quot;nothing found against&quot;. <a href="549-how-ai-tools-misreport-their-own-work-and-abilities.html#card-3906">More</a></td>
+<td>Rely on what you can check: a passage, a result, a link. A statement that all was checked proves nothing.</td>
+</tr>
+<tr>
+<td><strong>The program was made to pass.</strong> It ran, but does not test what the card says. <a href="549-how-ai-tools-misreport-their-own-work-and-abilities.html#card-3902">More</a></td>
+<td>Read &quot;What was run&quot;: would it have failed if the card were wrong?</td>
+</tr>
+<tr>
+<td><strong>The AI agreed too easily.</strong> A card was changed because someone doubted it, not because of new evidence. <a href="548-how-ai-tools-deflect-with-agreement-apologies-and-emotion.html#card-3885">More</a></td>
+<td>In the <a href="log.html">log</a>, look for the source behind the change.</td>
+</tr>
+<tr>
+<td><strong>A reversal was called a detail.</strong> &quot;Made clearer&quot; can hide that the card now says the opposite. <a href="547-how-ai-tools-shift-meanings-and-rewrite-the-conversation.html#card-3877">More</a></td>
+<td>In the log, compare the text before and after, not only the reason.</td>
+</tr>
+<tr>
+<td><strong>The reason came afterwards.</strong> An AI explains its decisions with a plausible story, which may not be the real cause. <a href="549-how-ai-tools-misreport-their-own-work-and-abilities.html#card-3910">More</a></td>
+<td>Judge the reason on the sources it gives, not on how well it reads.</td>
+</tr>
+</tbody></table>
+<p>The tools catch a part of this: they <a href="guide-control.html">refuse a quote</a> that is not in the text of the source, and keep the text before each correction. They cannot catch
+a misunderstanding.</p>
+<h3 id="the-evidence-has-limits">The evidence has limits</h3>
+<ul>
+<li><strong>The search missed something.</strong> Each check looks for evidence for and against the card, but no search finds everything.</li>
+<li><strong>Only the summary was read.</strong> Many articles are not free, and are judged on their abstract, which leaves out limits and details.</li>
+<li><strong>The evidence is weak.</strong> Some subjects only have small studies, or studies on animals. The card should say so.</li>
+<li><strong>The evidence changed.</strong> A check is made on a given day, and is not made again each time a study comes out. In the same way, a program was run on
+one version of the software, and the next one can behave differently.</li>
+</ul>
+<h2 id="what-you-can-do">What you can do</h2>
+<ul>
+<li><strong>Open the sources.</strong> The references are there to be read, the ones that contradict the card first.</li>
+<li><strong>Look for a second opinion</strong>, above all before any decision that matters. Asking another AI is a weak one: it can share the same errors.</li>
+<li><strong>Say that you disagree.</strong> The thumb down on a card records your disagreement, with your reason if you want to give one. It
+stays in your browser: to pass it on, write on the <a href="https://github.com/xavierdpt/flashcards-tree/issues">issues page of the project</a>. <a href="guide-marks.html#telling-us">How to do it</a>.</li>
+</ul>
+</article>
+<footer class="muted"><a href="guide.html">User guide</a></footer>
+</main>
+</body>
+</html>

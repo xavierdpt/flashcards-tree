@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 310" width="320" height="310" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>A 2D slice of a uniform grid with cell size h at least the particle diameter d: the centres of the particles touching a given particle lie within distance d of its centre, a circle that stays inside the 3 × 3 block of cells around its cell, here reaching a diagonal neighbour; in 3D the block is 3 × 3 × 3 = 27 cells.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="50" y="36" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="50" y="80" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="50" y="124" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="50" y="168" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="50" y="212" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="94" y="36" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="94" y="80" width="44" height="44" fill="#d2e7fa" stroke="#a8acb2" stroke-width="1"/>
+<rect x="94" y="124" width="44" height="44" fill="#d2e7fa" stroke="#a8acb2" stroke-width="1"/>
+<rect x="94" y="168" width="44" height="44" fill="#d2e7fa" stroke="#a8acb2" stroke-width="1"/>
+<rect x="94" y="212" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="138" y="36" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="138" y="80" width="44" height="44" fill="#d2e7fa" stroke="#a8acb2" stroke-width="1"/>
+<rect x="138" y="124" width="44" height="44" fill="#d2e7fa" stroke="#a8acb2" stroke-width="1"/>
+<rect x="138" y="168" width="44" height="44" fill="#d2e7fa" stroke="#a8acb2" stroke-width="1"/>
+<rect x="138" y="212" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="182" y="36" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="182" y="80" width="44" height="44" fill="#d2e7fa" stroke="#a8acb2" stroke-width="1"/>
+<rect x="182" y="124" width="44" height="44" fill="#d2e7fa" stroke="#a8acb2" stroke-width="1"/>
+<rect x="182" y="168" width="44" height="44" fill="#d2e7fa" stroke="#a8acb2" stroke-width="1"/>
+<rect x="182" y="212" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="226" y="36" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="226" y="80" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="226" y="124" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="226" y="168" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="226" y="212" width="44" height="44" fill="#ffffff" stroke="#a8acb2" stroke-width="1"/>
+<rect x="94" y="80" width="132" height="132" fill="none" stroke="#1565c0" stroke-width="2"/>
+<rect x="138" y="124" width="44" height="44" fill="none" stroke="#1565c0" stroke-width="2.5"/>
+<circle cx="173.2" cy="135" r="44" fill="none" stroke="#1565c0" stroke-width="1.5" stroke-dasharray="5 4"/>
+<circle cx="209.24268994871562" cy="109.76263680055398" r="22" fill="#a8acb2" fill-opacity="0.55" stroke="#585a5e" stroke-width="1.5"/>
+<circle cx="173.2" cy="135" r="22" fill="#1e88e5" fill-opacity="0.45" stroke="#1565c0" stroke-width="1.5"/>
+<line x1="173.2" y1="135" x2="209.24" y2="109.76" stroke="#162142" stroke-width="1.5"/>
+<circle cx="173.2" cy="135" r="2.5" fill="#162142"/>
+<circle cx="209.24268994871562" cy="109.76263680055398" r="2.5" fill="#162142"/>
+<text x="198.22" y="139.38" font-size="15" text-anchor="middle" font-weight="700" font-style="italic">d</text>
+<line x1="138" y1="26" x2="182" y2="26" stroke="#585a5e" stroke-width="1"/>
+<line x1="138" y1="22" x2="138" y2="30" stroke="#585a5e" stroke-width="1"/>
+<line x1="182" y1="22" x2="182" y2="30" stroke="#585a5e" stroke-width="1"/>
+<text x="160" y="21" font-size="15" text-anchor="middle" font-weight="700" fill="#585a5e" font-style="italic">h</text>
+<svg x="278" y="140.59" width="36.44" height="12.2" viewBox="0 -694 2429.6 813" overflow="visible" color="#162142"><g stroke="#162142" fill="#162142" stroke-width="0" transform="scale(1,-1)"><g><g><path d="M512 138C489 59 457 19 415 19C402 19 395 28 395 47C395 62 401 85 413 116C453 223 473 296 473 335C473 406 427 445 356 445C303 445 257 423 218 380L291 679C289 688 287 694 274 694C241 694 168 685 155 684C140 682 132 675 132 660C132 650 141 645 159 645C180 645 203 646 205 632L59 43C56 32 55 25 55 21C55 0 66-11 87-11C107-11 121-1 128 18L168 182C180 231 189 268 196 293C199 300 207 314 220 334C256 388 300 415 353 415C386 415 402 393 402 350C402 309 382 236 342 130C333 107 329 89 329 74C329 26 365-11 413-11C457-11 492 14 517 65C536 105 546 132 546 145C546 154 541 159 530 159C527 159 512 150 512 138Z"></path></g><g transform="translate(853.8,0)"><path d="M684 310C694 315 699 322 699 333C699 344 694 352 684 357L110 629C107 630 103 631 99 631C83 631 75 623 75 606C75 597 80 590 89 586L623 333L89 80C80 76 75 69 75 60C75 43 83 35 99 35C103 35 107 36 110 38M678-72L100-72C84-72 76-80 76-95C76-111 84-119 100-119L678-119C694-119 702-111 702-95C702-83 691-72 678-72Z"></path></g><g transform="translate(1909.6,0)"><path d="M429 632L370 389C349 426 320 445 281 445C216 445 159 412 109 345C63 283 40 218 40 151C40 63 91-11 175-11C218-11 260 12 300 59C311 21 345-11 392-11C461-11 483 71 498 145C498 154 493 159 483 159C474 159 468 152 465 138C445 59 421 19 394 19C377 19 368 33 368 60C368 75 370 91 374 107L516 679L516 683C513 690 507 694 499 694C476 694 434 690 374 683C363 682 357 674 357 660C357 650 366 645 384 645C403 645 429 646 429 632M341 376C351 355 356 341 356 332C355 328 354 323 353 316L304 122C301 111 294 99 285 87C248 42 212 19 177 19C138 19 118 49 118 108C118 132 124 168 136 216C157 301 187 359 224 390C244 407 263 415 282 415C309 415 329 402 341 376Z"></path></g></g></g></svg>
+<text x="160" y="278" font-size="14" text-anchor="middle" fill="#585a5e">2D slice: 3 × 3 cells around the particle's cell</text>
+<text x="160" y="297" font-size="14" text-anchor="middle" font-weight="700" fill="#1565c0">in 3D: 3 × 3 × 3 = 27 cells</text>
+</svg>

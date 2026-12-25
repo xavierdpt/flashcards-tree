@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 166" width="320" height="166" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>A serger in one pass: it stitches the seam, trims the raw edge with a knife, and overcasts the trimmed edge with looped threads.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<path d="M12 34H308V126H214V104H12Z" fill="#ebf0f7"/>
+<line x1="12" y1="104" x2="214" y2="104" stroke="#a8acb2" stroke-width="1.5"/>
+<line x1="218" y1="125" x2="218" y2="132" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="224" y1="125" x2="224" y2="130" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="230" y1="125" x2="230" y2="132" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="236" y1="125" x2="236" y2="130" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="242" y1="125" x2="242" y2="132" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="248" y1="125" x2="248" y2="130" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="254" y1="125" x2="254" y2="132" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="260" y1="125" x2="260" y2="130" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="266" y1="125" x2="266" y2="132" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="272" y1="125" x2="272" y2="130" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="278" y1="125" x2="278" y2="132" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="284" y1="125" x2="284" y2="130" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="290" y1="125" x2="290" y2="132" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="296" y1="125" x2="296" y2="130" stroke="#a8acb2" stroke-width="1.2"/>
+<line x1="302" y1="125" x2="302" y2="132" stroke="#a8acb2" stroke-width="1.2"/>
+<path d="M18 74 C22 92 14 109 26 109 S30 92 34 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M34 74 C38 92 30 109 42 109 S46 92 50 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M50 74 C54 92 46 109 58 109 S62 92 66 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M66 74 C70 92 62 109 74 109 S78 92 82 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M82 74 C86 92 78 109 90 109 S94 92 98 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M98 74 C102 92 94 109 106 109 S110 92 114 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M114 74 C118 92 110 109 122 109 S126 92 130 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M130 74 C134 92 126 109 138 109 S142 92 146 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M146 74 C150 92 142 109 154 109 S158 92 162 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M162 74 C166 92 158 109 170 109 S174 92 178 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M178 74 C182 92 174 109 186 109 S190 92 194 74" fill="none" stroke="#f57c00" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="20" y1="74" x2="32" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="36" y1="74" x2="48" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="52" y1="74" x2="64" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="68" y1="74" x2="80" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="84" y1="74" x2="96" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="100" y1="74" x2="112" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="116" y1="74" x2="128" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="132" y1="74" x2="144" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="148" y1="74" x2="160" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="164" y1="74" x2="176" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<line x1="180" y1="74" x2="192" y2="74" stroke="#1e88e5" stroke-width="3.5" stroke-linecap="round"/>
+<path d="M213 104 L190 112 L190 119 L213 107Z" fill="#162142"/>
+<path d="M214 108 C200 122 188 130 170 130 L170 146 C190 146 204 138 214 126Z" fill="#ebf0f7" stroke="#a8acb2"/>
+<text x="18" y="62" font-size="14" font-weight="600" fill="#1e88e5">seam</text>
+<text x="18" y="130" font-size="14" font-weight="600" fill="#f57c00">looped threads</text>
+<text x="308" y="152" font-size="14" text-anchor="end" font-weight="600">edge trimmed</text>
+<text x="300" y="98" font-size="14" text-anchor="end" fill="#585a5e">raw edge</text>
+<text x="160" y="22" font-size="15" text-anchor="middle" font-weight="600">all in one pass</text>
+</svg>

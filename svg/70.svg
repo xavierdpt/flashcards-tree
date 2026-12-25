@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 218" width="320" height="218" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Stitches on a knit fabric, relaxed and stretched: a straight stitch has no give and snaps, while a zigzag opens out with the fabric and holds.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#585a5e"/></marker></defs>
+<text x="12" y="22" font-size="15" font-weight="600" fill="#f57c00">straight stitch</text>
+<text x="308" y="22" font-size="14" text-anchor="end">no give: it snaps</text>
+<rect x="95" y="32" width="130" height="30" rx="2" fill="#ebf0f7" stroke="#a8acb2"/>
+<line x1="101" y1="47" x2="219" y2="47" stroke="#f57c00" stroke-width="3" stroke-dasharray="9 3"/>
+<rect x="45" y="68" width="230" height="30" rx="2" fill="#ebf0f7" stroke="#a8acb2"/>
+<line x1="40" y1="83" x2="16" y2="83" stroke="#585a5e" stroke-width="2" marker-end="url(#a)"/><line x1="280" y1="83" x2="304" y2="83" stroke="#585a5e" stroke-width="2" marker-end="url(#a)"/>
+<line x1="51" y1="83" x2="146" y2="83" stroke="#f57c00" stroke-width="3" stroke-dasharray="9 3"/>
+<line x1="176" y1="83" x2="269" y2="83" stroke="#f57c00" stroke-width="3" stroke-dasharray="9 3"/>
+<path d="M146 83 l5 -6 M176 83 l-5 6" stroke="#f57c00" stroke-width="3" stroke-linecap="round"/>
+<text x="12" y="130" font-size="15" font-weight="600" fill="#1e88e5">zigzag</text>
+<text x="308" y="130" font-size="14" text-anchor="end">opens out and holds</text>
+<rect x="95" y="140" width="130" height="30" rx="2" fill="#ebf0f7" stroke="#a8acb2"/>
+<path d="M101.0 145L109.4 165L117.9 145L126.3 165L134.7 145L143.1 165L151.6 145L160.0 165L168.4 145L176.9 165L185.3 145L193.7 165L202.1 145L210.6 165L219.0 145" fill="none" stroke="#1e88e5" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="45" y="176" width="230" height="30" rx="2" fill="#ebf0f7" stroke="#a8acb2"/>
+<line x1="40" y1="191" x2="16" y2="191" stroke="#585a5e" stroke-width="2" marker-end="url(#a)"/><line x1="280" y1="191" x2="304" y2="191" stroke="#585a5e" stroke-width="2" marker-end="url(#a)"/>
+<path d="M51.0 185L66.6 197L82.1 185L97.7 197L113.3 185L128.9 197L144.4 185L160.0 197L175.6 185L191.1 197L206.7 185L222.3 197L237.9 185L253.4 197L269.0 185" fill="none" stroke="#1e88e5" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

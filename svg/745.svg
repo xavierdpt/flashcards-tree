@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 264" width="320" height="264" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>A row of texels across a 2-texel margin between UV islands A and B, at mipmap levels 0 to 3: each level averages pairs of texels, so no empty texel is left at level 1, where texels tinted by A and by B touch, and at level 3 both islands are averaged into one texel.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="8" y="55" font-size="14" font-weight="600">level 0</text>
+<rect x="72" y="36" width="30" height="28" fill="#64b5f6" stroke="#585a5e" stroke-width="1"/>
+<text x="87" y="55" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">A</text>
+<rect x="102" y="36" width="30" height="28" fill="#64b5f6" stroke="#585a5e" stroke-width="1"/>
+<text x="117" y="55" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">A</text>
+<rect x="132" y="36" width="30" height="28" fill="#64b5f6" stroke="#585a5e" stroke-width="1"/>
+<text x="147" y="55" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">A</text>
+<rect x="162" y="36" width="30" height="28" fill="#ffffff" stroke="#585a5e" stroke-width="1"/>
+<rect x="192" y="36" width="30" height="28" fill="#ffffff" stroke="#585a5e" stroke-width="1"/>
+<rect x="222" y="36" width="30" height="28" fill="#ffb74d" stroke="#585a5e" stroke-width="1"/>
+<text x="237" y="55" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">B</text>
+<rect x="252" y="36" width="30" height="28" fill="#ffb74d" stroke="#585a5e" stroke-width="1"/>
+<text x="267" y="55" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">B</text>
+<rect x="282" y="36" width="30" height="28" fill="#ffb74d" stroke="#585a5e" stroke-width="1"/>
+<text x="297" y="55" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">B</text>
+<text x="192" y="81" font-size="13" text-anchor="middle" font-weight="400" fill="#585a5e">a margin of 2 texels</text>
+<text x="8" y="113" font-size="14" font-weight="600">level 1</text>
+<rect x="72" y="94" width="60" height="28" fill="#64b5f6" stroke="#585a5e" stroke-width="1"/>
+<text x="102" y="113" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">A</text>
+<rect x="132" y="94" width="60" height="28" fill="#b2dafb" stroke="#585a5e" stroke-width="1"/>
+<text x="162" y="113" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">A+gap</text>
+<rect x="192" y="94" width="60" height="28" fill="#ffdba6" stroke="#585a5e" stroke-width="1"/>
+<text x="222" y="113" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">gap+B</text>
+<rect x="252" y="94" width="60" height="28" fill="#ffb74d" stroke="#585a5e" stroke-width="1"/>
+<text x="282" y="113" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">B</text>
+<text x="192" y="139" font-size="13" text-anchor="middle" font-weight="700" fill="#1565c0">no empty texel left: A and B blend</text>
+<text x="8" y="171" font-size="14" font-weight="600">level 2</text>
+<rect x="72" y="152" width="120" height="28" fill="#8bc8f8" stroke="#585a5e" stroke-width="1"/>
+<text x="132" y="171" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">¾A + ¼gap</text>
+<rect x="192" y="152" width="120" height="28" fill="#ffc97a" stroke="#585a5e" stroke-width="1"/>
+<text x="252" y="171" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">¼gap + ¾B</text>
+<text x="192" y="197" font-size="13" text-anchor="middle" font-weight="400" fill="#585a5e">each texel mixes island and margin</text>
+<text x="8" y="229" font-size="14" font-weight="600">level 3</text>
+<rect x="72" y="210" width="240" height="28" fill="#c5c8b9" stroke="#585a5e" stroke-width="1"/>
+<text x="192" y="229" font-size="13" text-anchor="middle" font-weight="600" fill="#162142">⅜A + ¼gap + ⅜B</text>
+<text x="192" y="255" font-size="13" text-anchor="middle" font-weight="400" fill="#585a5e">A and B averaged together</text>
+<rect x="162" y="36" width="60" height="28" fill="none" stroke="#1565c0" stroke-width="2.5"/>
+<line x1="192" y1="90" x2="192" y2="126" stroke="#1565c0" stroke-width="2.5"/>
+<text x="117" y="22" font-size="14" text-anchor="middle" font-weight="700">island A</text>
+<text x="267" y="22" font-size="14" text-anchor="middle" font-weight="700">island B</text>
+</svg>

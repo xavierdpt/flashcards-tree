@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 170" width="320" height="170" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#162142">
+<title>Binding off: knit two stitches, lift the first one over the second and off the needle so that one stitch is left, then knit one more and repeat.</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1e88e5"/></marker></defs>
+<path d="M16 74L30 69L104 69L104 79L30 79Z" fill="#a8acb2"/>
+<text x="58" y="22" font-size="14" text-anchor="middle" font-weight="600">1. knit two</text>
+<path d="M120 74L134 69L208 69L208 79L134 79Z" fill="#a8acb2"/>
+<text x="162" y="22" font-size="14" text-anchor="middle" font-weight="600">2. lift over</text>
+<path d="M224 74L238 69L312 69L312 79L238 79Z" fill="#a8acb2"/>
+<text x="266" y="22" font-size="14" text-anchor="middle" font-weight="600">3. one is left</text>
+<path d="M44 74 C44 88 48 92 46 108 M60 74 C60 88 56 92 58 108" fill="none" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/><path d="M44 76 A8 11 0 0 1 60 76" fill="none" stroke="#f57c00" stroke-width="4"/>
+<path d="M74 74 C74 88 78 92 76 108 M90 74 C90 88 86 92 88 108" fill="none" stroke="#1e88e5" stroke-width="4" stroke-linecap="round"/><path d="M74 76 A8 11 0 0 1 90 76" fill="none" stroke="#1e88e5" stroke-width="4"/>
+<text x="52" y="126" font-size="15" text-anchor="middle" font-weight="600" fill="#f57c00">2nd</text>
+<text x="82" y="126" font-size="15" text-anchor="middle" font-weight="600" fill="#1e88e5">1st</text>
+<path d="M148 74 C148 88 152 92 150 108 M164 74 C164 88 160 92 162 108" fill="none" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/><path d="M148 76 A8 11 0 0 1 164 76" fill="none" stroke="#f57c00" stroke-width="4"/>
+<path d="M178 74 C178 88 182 92 180 108 M194 74 C194 88 190 92 192 108" fill="none" stroke="#1e88e5" stroke-width="4" stroke-linecap="round"/><path d="M178 76 A8 11 0 0 1 194 76" fill="none" stroke="#1e88e5" stroke-width="4"/>
+<text x="156" y="126" font-size="15" text-anchor="middle" font-weight="600" fill="#f57c00">2nd</text>
+<text x="186" y="126" font-size="15" text-anchor="middle" font-weight="600" fill="#1e88e5">1st</text>
+<path d="M186 59 C178 30 134 30 120 62" fill="none" stroke="#1e88e5" stroke-width="2.5" stroke-dasharray="5 3" marker-end="url(#a)"/>
+<path d="M256 97 A14 6 0 0 1 284 97" fill="none" stroke="#1e88e5" stroke-width="4"/>
+<path d="M262 74 C262 88 266 92 264 108 M278 74 C278 88 274 92 276 108" fill="none" stroke="#f57c00" stroke-width="4" stroke-linecap="round"/><path d="M262 76 A8 11 0 0 1 278 76" fill="none" stroke="#f57c00" stroke-width="4"/>
+<path d="M256 97 A14 6 0 0 0 284 97" fill="none" stroke="#1e88e5" stroke-width="4"/>
+<text x="270" y="126" font-size="15" text-anchor="middle" font-weight="600" fill="#f57c00">2nd</text>
+<text x="160" y="156" font-size="15" text-anchor="middle">then knit one more and repeat</text>
+</svg>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel graph algorithms on the GPU · Flashcards</title>
+<link rel="stylesheet" href="assets/style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script defer src="assets/labels.js"></script>
+<script defer src="assets/store.js"></script>
+<script defer src="assets/card-view.js"></script>
+<script defer src="assets/deck.js"></script>
+<script src="assets/mathjax-config.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-chtml.js"></script>
+</head>
+<body>
+<header><a class="site" href="index.html">Flashcards</a><nav class="header-links"><a class="page-link" href="search.html">Search</a><a class="page-link" href="my-cards.html">My cards</a><a class="page-link" href="references.html">References</a><a class="game-link" href="game.html">Game</a></nav></header>
+<main>
+<nav class="breadcrumb"><a href="index.html">Flashcards</a> › <a href="209-computing.html">Computing</a> › <a href="26-software-development.html">Software development</a> › <a href="27-gpu-programming.html">GPU programming</a></nav>
+<h1>Parallel graph algorithms on the GPU</h1>
+<div class="tags"><span class="tag">connected-components</span><span class="tag">cuda</span><span class="tag">gauss-seidel</span><span class="tag">gpu-programming</span><span class="tag">graph-algorithms</span><span class="tag">graph-coloring</span><span class="tag">parallel-computing</span></div>
+<div class="description"><p>Graph colouring to run Gauss-Seidel style solvers in parallel, and connected components without a sequential flood fill. Assumes CUDA atomics and parallel primitives.</p>
+</div>
+<p class="search-here"><a href="search.html?in=32">Search the cards of Parallel graph algorithms on the GPU</a></p>
+<div class="deck-nav" hidden>
+<button type="button" class="nav prev" data-prev>← Previous</button>
+<span class="position" data-position aria-live="polite"></span>
+<button type="button" class="nav next" data-next>Next →</button>
+</div>
+<p class="muted deck-status" data-status hidden></p>
+<noscript><p class="muted">The cards of this deck are shown with JavaScript: turn it on to see them.</p></noscript>
+<ol class="cards" data-src="data/decks/32.json"></ol>
+<section class="see-also"><h2>See also</h2><ul><li><a href="30-cuda-atomics-synchronisation-and-errors.html">CUDA atomics, synchronisation and errors</a> <span class="muted">— Union–find relies on atomicCAS, and randomised colouring on per-thread cuRAND generators.</span></li><li><a href="46-iterative-solvers.html">Iterative solvers</a> <span class="muted">— Jacobi, Gauss-Seidel and their convergence, which multi-colour Gauss-Seidel builds on.</span></li></ul></section>
+<footer class="muted"><a href="guide.html">User guide</a></footer>
+</main>
+</body>
+</html>
