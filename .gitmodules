@@ -1,0 +1,4 @@
+[submodule "sttm"]
+	path = sttm
+	url = https://github.com/xavierdpt/sttm
+	branch = writing

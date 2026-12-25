@@ -1,0 +1,36 @@
+Test iodine
+Look up bibliography about natural dessiccated thyroid
+Look up why it would be denied to people when they claim it's improving their conditions and doctors have nothing better to propose.
+
+Find out who/when banning T3 or natural desiccated thyroid was a thing, what was the first often cited publication about it?
+
+
+Find out if banning natural desiccated thyroid coincide with the introduction of synthetic T4.
+
+Find out if publications by the first companies who sold T4 recommended against natural desiccated thyroid or T3.
+
+A doctor advises against a substance X because he believes that the patients should instead to something that he is not in a position to do (lose weight, do more physical activity, change diet, etc..), even though the situation of the patient keeps deteriorating and substance X improves the situations (even when weighing the risks), is that a form of gaslighting ?
+
+Search for "Inadequate T4-only thyroid treatment"
+
+Add a deck about hypocorticolism
+
+If endocrinology is complicated, why oversimplify with a single TSH test?
+
+Add "direct verbatim citations" to bibliographical references
+
+Add the possibility to add notes without disagreeing (so notes become independent to disagreeing) and a yes/no boolean that can be used for anything.
+
+Blood tests in France, and which can be asked without a doctor note
+
+Test selenium, supplement in selenium
+
+how much iodine in mass in circulating T3 and T4, and how much iodine is lost per day, is there iodine storage ?
+
+How much vitamin D is absorbed per cm² of exposed skin in different exposition of sun ?
+
+How to measure sugar production by the liver ?
+
+Allow to filter on publications that have references on human related studies or animal studies when searching.
+
+Low TSH + lead = erroneous normal TSH ?
